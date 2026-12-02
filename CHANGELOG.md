@@ -3,6 +3,7 @@
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
 ## Unreleased
+- Documented how a flow expresses an optional step (`steps[].when: optional` focusing the skippable node and edges), with a worked fixture and tests. No schema or version change.
 
 ## 0.7.0 - 2026-11-24
 

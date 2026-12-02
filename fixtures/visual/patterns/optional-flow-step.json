@@ -1,0 +1,43 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:optional-flow-step",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.0.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "optional-flow-step",
+      "kind": "flow",
+      "form": "pipeline",
+      "title": "Sign-up path with an optional step",
+      "question": "Which steps does a new user take to start using the workspace, and which can they skip?",
+      "nodes": [
+        {"id": "sign-up", "label": "Signs up", "role": "actor"},
+        {"id": "verify", "label": "Verifies email", "role": "own"},
+        {"id": "invite", "label": "Invites colleagues", "role": "actor"},
+        {"id": "first-project", "label": "Creates a first project", "role": "own"}
+      ],
+      "edges": [
+        {"id": "sign-up--verify", "from": "sign-up", "to": "verify", "kind": "action"},
+        {"id": "verify--invite", "from": "verify", "to": "invite", "kind": "action"},
+        {"id": "invite--first-project", "from": "invite", "to": "first-project", "kind": "action"},
+        {"id": "verify--first-project", "from": "verify", "to": "first-project", "kind": "action", "label": "skips inviting"}
+      ],
+      "steps": [
+        {"id": "step-sign-up", "title": "Sign up", "focus": ["sign-up"]},
+        {"id": "step-verify", "title": "Verify the email address", "focus": ["verify"]},
+        {"id": "step-first-project", "title": "Create a first project", "focus": ["first-project"]},
+        {
+          "id": "step-invite",
+          "title": "Invite colleagues",
+          "caption": "Not required: a user may go straight to the first project.",
+          "focus": ["invite", "verify--invite", "invite--first-project"],
+          "when": "optional"
+        }
+      ]
+    }
+  },
+  "modules": []
+}

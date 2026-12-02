@@ -32,6 +32,13 @@ that draws crow's feet keeps reading the markers, a source's `2..5` survives as 
 and the validator rejects any disagreement instead of choosing one. Field ids are scoped to their
 entity so a schema's column identity need not fit the visual-wide namespace.
 
+Optionality in a flow is carried by the walkthrough's `when: optional`, not by a field on nodes
+or edges. It describes runs of the flow rather than an item's finish, so it does not belong beside
+`status`, and it needs no new version. CONTRACT-083 states the form and renderer expectations;
+`fixtures/visual/patterns/` holds worked examples and `tests/visual/optional-flow-step.test.ts`
+checks them. Adding a node-level flag later is a minor version with a frozen snapshot of the
+previous one.
+
 ## Component Changes
 
 ### New: `spec/extensions/visual/`
