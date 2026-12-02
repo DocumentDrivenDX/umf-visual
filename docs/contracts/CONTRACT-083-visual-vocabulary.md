@@ -162,6 +162,35 @@ words instead of a number and said after the numbered steps. `when` says when it
 without a `when`, is `VISUAL_STEPS`. Renderers draw marks in upper case and may lead the step's
 text with the mark in sentence case ("Throughout: …").
 
+### Optional steps in a flow
+
+The vocabulary has no node-level or edge-level optional marker, and no status, emphasis or edge
+kind that means "optional". A step of a flow that only some runs take is an item the walkthrough
+names with `when: optional` ("only in some runs"):
+
+- Draw the optional step as an ordinary node. Give its alternative an ordinary edge when the path
+  can skip it (`verify` to `first-project`, labelled "skips inviting"), so the graph shows both
+  routes and stays acyclic in `flow/pipeline`.
+- Add a walkthrough step with `when: optional` whose `focus` lists the optional node and, when
+  they exist only for it, the edges into and out of it. `focus` takes any identified item, so the
+  same mechanism covers a skippable edge.
+- Leave the optional step out of the numbered steps. A step with `when` stands outside the
+  numbering, which is how a reader learns it is not on every run.
+
+Optionality is a statement about the flow's runs, so it lives in the walkthrough and not on the
+item: the same node may be required in one visual and optional in another. `status` stays
+`built`, `placeholder`, `decided` or `unknown`, which say how finished an item is. A renderer
+that draws the walkthrough marks the step IF NEEDED (or its `tag`) and SHOULD also mark the
+focused items so the drawing alone shows what can be skipped. How it marks them (dashed
+outline, lighter fill, a badge) is the renderer's choice and never part of the document.
+`fixtures/visual/patterns/optional-flow-step.json` is the worked example;
+`tests/visual/optional-flow-step.test.ts` holds it to the rules above. No schema or version
+change is involved: the form works in every released version that has `steps`.
+
+A node-level `optional` flag would be a new field and so a new minor version (the schema, a frozen
+1.4.0 snapshot, a legacy validator and renderer support). It is not added: the walkthrough form
+above carries the meaning and a producer has not shown a case it cannot express.
+
 ### Form rules (`VISUAL_FORM_RULE`)
 
 | Form | Rule |
