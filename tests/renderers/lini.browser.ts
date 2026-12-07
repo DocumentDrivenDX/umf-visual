@@ -61,4 +61,8 @@ const refused=await renderLiniPresentation({umf:'0.10.0',id:'missing-visual',voc
 const invalidOptions=await renderLiniPresentation(largeDocument,{runtimeBaseUrl:'file:///etc/passwd'});
 const tampered=await renderLiniPresentation(sequenceDocument,{runtimeBaseUrl:'/tampered/lini-runtime/'});
 const tamperedJavascript=await renderLiniPresentation(sequenceDocument,{runtimeBaseUrl:'/tampered-js/lini-runtime/'});
-Object.assign(window,{liniBrowserResult:{renders,custom,refused,invalidOptions,tampered,tamperedJavascript,maliciousLabel}});
+const themed=await renderLiniPresentation(flowDocument);
+const flat=await renderLiniPresentation(flowDocument,{staticColors:true,compact:true});
+const badStatic=await renderLiniPresentation(flowDocument,{staticColors:'yes'} as never);
+const colors={themed:themed.ok?themed.svg.includes('light-dark(')||themed.svg.includes('var(--'):null,flat:flat.ok?{ok:true,css:flat.svg.includes('light-dark(')||flat.svg.includes('var(--'),svg:flat.svg.startsWith('<svg')}:flat,badStatic:badStatic.ok?true:badStatic.diagnostics[0]!.code};
+Object.assign(window,{liniBrowserResult:{colors,renders,custom,refused,invalidOptions,tampered,tamperedJavascript,maliciousLabel}});

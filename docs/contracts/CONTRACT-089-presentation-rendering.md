@@ -801,3 +801,32 @@ equal dimensions, chronology or additional dependencies. Static graph views MAY
 retain a located steps omission while the review's authored-context walkthrough
 preserves exact ordered title/caption/focus identity and when/tag semantics; this
 does not claim native sequencing or animation.
+
+
+## Narrow-column options and the portable timeline drawing
+
+`compilePresentation` and `renderLiniPresentation` accept an optional boolean `compact`.
+It asks for a drawing sized for a page column and changes size and wrapping only:
+smaller default node boxes, wrapped edge captions and detail text, tighter gaps,
+and no renderer-generated `Tier N` caption line (the tier remains in the source and
+is reported as an omission where Lini would otherwise have drawn it). It adds no
+vocabulary, hides no authored text and never changes ordering, containment or
+topology. Absent or `false` leaves every existing output byte-identical.
+Layouts whose node positions are renderer-computed (directed-flow ranks, circular
+placement) are not resized by it.
+
+`renderLiniPresentation` accepts an optional boolean `staticColors`. When true it
+runs the pinned runtime's `compile_static` export, which writes flat colors instead
+of CSS variables and `light-dark()`. The runtime pin, hash verification and SVG
+safety check are unchanged; a runtime without that export fails closed
+(`LINI_STATIC`).
+
+`renderTimelineSvg(document, {width?})`, exported by `/presentation`, draws a
+`timeline/history` or `timeline/milestones` document as a deterministic SVG with no
+native runtime, after the same document and date-history validation as the
+Graphviz and Mermaid history projections. Events appear in chronological order,
+equal dates in source order, one row each with the exact date and label; the
+spacing is categorical and the result's approximation says so. It refuses what the
+history projection refuses and a width outside 320 to 1600. The Graphviz history
+plan declares `execution: neato / fixed`; a host that lays that DOT out with `dot`
+instead of `neato -n2` ignores the fixed positions and stacks the cards.

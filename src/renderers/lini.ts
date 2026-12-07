@@ -8,6 +8,10 @@ import pin from '../../spec/interchange/lini-runtime.json';
 export interface LiniRendererOptions {
   direction?:PresentationOptions['direction'];
   theme?:PresentationOptions['theme'];
+  /** Narrow-column drawing: see PresentationOptions.compact. */
+  compact?:boolean;
+  /** Write flat colors instead of CSS variables and `light-dark()`, for consumers that do not resolve CSS (PDF and Typst SVG import, some email and slide tools). Default false. */
+  staticColors?:boolean;
   /** Base URL containing the pinned Lini runtime assets; relative strings resolve from this module. */
   runtimeBaseUrl?:string|URL;
 }
@@ -18,6 +22,7 @@ interface LiniRuntime {
   version():string;
   diagnostics(source:string,options:unknown):string;
   compile(source:string,options:unknown):string;
+  compile_static?(source:string,options:unknown):string;
 }
 interface NativeDiagnostic {message?:unknown;severity?:unknown;code?:unknown;range?:unknown}
 interface NativeDiagnosticReport {diagnostics?:unknown}
@@ -29,19 +34,21 @@ const errorMessage=(error:unknown)=>error instanceof Error?error.message:String(
 const expectedVersion=pin.version;
 const runtimeAssets=pin.assets;
 
-function optionValues(input:LiniRendererOptions|undefined):{direction?:PresentationOptions['direction'];theme?:PresentationOptions['theme'];runtimeBaseUrl?:string|URL}|undefined {
+function optionValues(input:LiniRendererOptions|undefined):{direction?:PresentationOptions['direction'];theme?:PresentationOptions['theme'];compact?:boolean;staticColors?:boolean;runtimeBaseUrl?:string|URL}|undefined {
   if(input===undefined)return {};
   if(!input||typeof input!=='object'||Array.isArray(input))return;
   const prototype=Object.getPrototypeOf(input);
   if(prototype!==Object.prototype&&prototype!==null)return;
   const descriptors=Object.getOwnPropertyDescriptors(input),keys=Reflect.ownKeys(descriptors);
-  if(keys.some(key=>typeof key!=='string'||!['direction','theme','runtimeBaseUrl'].includes(key)))return;
+  if(keys.some(key=>typeof key!=='string'||!['direction','theme','compact','staticColors','runtimeBaseUrl'].includes(key)))return;
   const values:Record<string,unknown>=Object.create(null);
   for(const key of keys){const descriptor=descriptors[key as keyof typeof descriptors];if(!descriptor||!('value'in descriptor))return;values[key as string]=descriptor.value;}
   if(values.direction!==undefined&&values.direction!=='LR'&&values.direction!=='TB')return;
   if(values.theme!==undefined&&values.theme!=='presentation/1')return;
+  if(values.compact!==undefined&&typeof values.compact!=='boolean')return;
+  if(values.staticColors!==undefined&&typeof values.staticColors!=='boolean')return;
   if(values.runtimeBaseUrl!==undefined&&typeof values.runtimeBaseUrl!=='string'&&!(values.runtimeBaseUrl instanceof URL))return;
-  return values as {direction?:PresentationOptions['direction'];theme?:PresentationOptions['theme'];runtimeBaseUrl?:string|URL};
+  return values as {direction?:PresentationOptions['direction'];theme?:PresentationOptions['theme'];compact?:boolean;staticColors?:boolean;runtimeBaseUrl?:string|URL};
 }
 
 function runtimeBaseUrl(value:string|URL|undefined):URL {
@@ -140,8 +147,8 @@ function safeSvg(svg:string):boolean {
 /** Compile and render one unchanged UMF document with the exact pinned Lini 1.1.0 WASM runtime. */
 export async function renderLiniPresentation(document:Document,options?:LiniRendererOptions):Promise<LiniPresentationResult> {
   const values=optionValues(options);
-  if(!values)return fail('LINI_OPTIONS','Options must be a plain data object containing only direction, theme, and runtimeBaseUrl.');
-  const plan=compilePresentation(document,{backend:'lini',...(values.direction?{direction:values.direction}:{}),...(values.theme?{theme:values.theme}:{})});
+  if(!values)return fail('LINI_OPTIONS','Options must be a plain data object containing only direction, theme, compact, staticColors, and runtimeBaseUrl.');
+  const plan=compilePresentation(document,{backend:'lini',...(values.direction?{direction:values.direction}:{}),...(values.theme?{theme:values.theme}:{}),...(values.compact!==undefined?{compact:values.compact}:{})});
   if(!plan.ok)return plan;
   let base:URL;
   try{base=runtimeBaseUrl(values.runtimeBaseUrl);}catch(error){return fail('LINI_RUNTIME_URL',errorMessage(error));}
@@ -152,7 +159,10 @@ export async function renderLiniPresentation(document:Document,options?:LiniRend
   catch(error){return fail('LINI_DIAGNOSTICS',`Pinned Lini diagnostics failed: ${errorMessage(error)}`);}
   if(diagnostics.length)return {ok:false,diagnostics};
   let svg:string;
-  try{svg=loaded.runtime.compile(plan.source,{});}catch(error){return fail('LINI_COMPILE',`Pinned Lini compilation failed: ${errorMessage(error)}`);}
+  try{
+    if(values.staticColors&&typeof loaded.runtime.compile_static!=='function')return fail('LINI_STATIC','The pinned Lini runtime has no compile_static export.');
+    svg=values.staticColors?loaded.runtime.compile_static!(plan.source,{}):loaded.runtime.compile(plan.source,{});
+  }catch(error){return fail('LINI_COMPILE',`Pinned Lini compilation failed: ${errorMessage(error)}`);}
   if(!safeSvg(svg))return fail('LINI_SVG','Pinned Lini did not return safe, well-formed SVG.');
   return {...plan,svg,nativeVersion:loaded.version};
 }

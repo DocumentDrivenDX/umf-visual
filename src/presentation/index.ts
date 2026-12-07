@@ -6,6 +6,7 @@ import {compileLiniPresentation} from './lini';
 import {circularPlacement} from './circular';
 import {compileStatePresentation} from './state';
 import {compileTimelinePresentation} from './timeline';
+export {renderTimelineSvg,type TimelineSvgOptions,type TimelineSvgResult} from './timeline-svg';
 import {compileLiniQuadrant} from './lini-quadrant';
 import {compileLiniMeter} from './lini-meter';
 import {compileLiniStatPresentation} from './lini-stat';
@@ -19,7 +20,8 @@ import {orderTiered} from './tier-layout';
 import {estimateGraphvizDagOrientation,hasFlatPipelineNodes} from './dag-orientation';
 
 export type PresentationBackend='graphviz'|'mermaid'|'lini';
-export interface PresentationOptions {backend:PresentationBackend;direction?:'LR'|'TB';theme?:'presentation/1';}
+/** `compact` asks for a narrow-column drawing (a page rather than a screen): smaller node boxes, wrapped captions and no generated tier line. It changes size and wrapping only, never meaning. */
+export interface PresentationOptions {backend:PresentationBackend;direction?:'LR'|'TB';theme?:'presentation/1';compact?:boolean;}
 export interface PresentationDiagnostic {code:string;path:string;message:string;severity:'error'|'warning';}
 export interface PresentationExecution {runtime:'graphviz';layoutEngine:'neato';nodePositions:'fixed';}
 export interface PresentationElement {logicalId:string;sourcePath:string;nativeId:string;kind:'visual'|'group'|'node'|'edge'|'layer'|'entity'|'field'|'port'|'reference'|'participant'|'participant-field'|'participant-lifeline'|'message'|'message-caption'|'note'|'annotation'|'transition'|'state-marker'|'state-path-caption'|'event'|'period'|'lane'|'span'|'comparison-item'|'comparison-value'|'comparison-criterion'|'comparison-choice'|'metric-series'|'metric-value'|'metric-reference';}
@@ -92,17 +94,18 @@ export function compilePresentation(document:Document,options:PresentationOption
  try{visual=getVisual(document);}catch{return {ok:false,diagnostics:[diag('PRESENTATION_VISUAL',BASE,'The document has no valid umf.visual payload.')]};}
  let serialized:string;try{serialized=JSON.stringify(visual);}catch{return {ok:false,diagnostics:[diag('PRESENTATION_VISUAL',BASE,'The visual payload cannot be safely serialized.')]};}
  if(serialized.length>250_000)return {ok:false,diagnostics:[diag('PRESENTATION_SIZE',BASE,'The visual payload exceeds the 250,000 UTF-16 code-unit presentation limit.')]};
- let optionValues:{backend?:unknown;direction?:unknown;theme?:unknown};
+ let optionValues:{backend?:unknown;direction?:unknown;theme?:unknown;compact?:unknown};
  try{
   if(!options||typeof options!=='object'||Array.isArray(options))throw new Error();
   const prototype=Object.getPrototypeOf(options);if(prototype!==Object.prototype&&prototype!==null)throw new Error();
   const descriptors=Object.getOwnPropertyDescriptors(options),keys=Reflect.ownKeys(descriptors);
-  if(keys.some(key=>typeof key!=='string'||!['backend','direction','theme'].includes(key)))throw new Error();
+  if(keys.some(key=>typeof key!=='string'||!['backend','direction','theme','compact'].includes(key)))throw new Error();
   for(const key of keys){const descriptor=descriptors[key as keyof typeof descriptors];if(!descriptor||!('value'in descriptor))throw new Error();}
-  optionValues={backend:descriptors.backend?.value,direction:descriptors.direction?.value,theme:descriptors.theme?.value};
- }catch{return {ok:false,diagnostics:[diag('PRESENTATION_OPTIONS','/','Options must be a plain data object containing only backend, direction, and theme values.')]};}
+  optionValues={backend:descriptors.backend?.value,direction:descriptors.direction?.value,theme:descriptors.theme?.value,compact:descriptors.compact?.value};
+ }catch{return {ok:false,diagnostics:[diag('PRESENTATION_OPTIONS','/','Options must be a plain data object containing only backend, direction, theme, and compact values.')]};}
  if(!['graphviz','mermaid','lini'].includes(optionValues.backend as string))return {ok:false,diagnostics:[diag('PRESENTATION_BACKEND','/','Choose backend graphviz, mermaid, or lini.')]};
  if(optionValues.direction!==undefined&&!['LR','TB'].includes(optionValues.direction as string))return {ok:false,diagnostics:[diag('PRESENTATION_DIRECTION','/','Direction must be LR or TB.')]};
+ if(optionValues.compact!==undefined&&typeof optionValues.compact!=='boolean')return {ok:false,diagnostics:[diag('PRESENTATION_COMPACT','/','compact must be a boolean.')]};
  if(optionValues.theme!==undefined&&optionValues.theme!=='presentation/1')return {ok:false,diagnostics:[diag('PRESENTATION_THEME','/','Only the versioned presentation/1 theme is supported.')]};
  const strings:{value:string;path:string}[]=[];const pending:{value:unknown;path:string}[]=[{value:visual,path:BASE}];
  while(pending.length){const current=pending.pop()!;if(typeof current.value==='string'){strings.push({value:current.value,path:current.path});continue;}if(Array.isArray(current.value)){for(let i=0;i<current.value.length;i++)pending.push({value:current.value[i],path:current.path+'/'+i});}else if(current.value&&typeof current.value==='object'){for(const[k,v]of Object.entries(current.value))pending.push({value:v,path:current.path+'/'+ptr(k)});}}
@@ -125,6 +128,7 @@ export function compilePresentation(document:Document,options:PresentationOption
   ||visual.kind==='metric'&&(visual.form==='meter'||visual.form==='stat'||visual.form==='bar'||visual.form==='line');
  if(!supported)return {ok:false,diagnostics:[diag('PRESENTATION_FORM',BASE+'/form','No presentation projection is qualified for '+visual.kind+'/'+visual.form+'.')]};
 
+ const compact=optionValues.compact===true;
  const backend=optionValues.backend as PresentationBackend,dir=(optionValues.direction??'LR') as 'LR'|'TB';
  if(visual.kind==='structure'&&visual.form==='nested'&&backend!=='lini')return compileNestedPresentation(visual,backend,dir);
  if(visual.kind==='timeline'&&visual.form==='roadmap'){
@@ -162,7 +166,7 @@ export function compilePresentation(document:Document,options:PresentationOption
  if(rich&&backend!=='lini')return {ok:false,diagnostics:[diag('PRESENTATION_BACKEND_SUBSET',BASE+'/form','This tree or sequence presentation is currently qualified only for the native Lini backend.')]};
  if(visual.kind==='state'&&(visual.form==='machine'||visual.form==='lifecycle')&&backend!=='lini')return compileStatePresentation(visual,backend,dir);
  if(visual.kind==='timeline'&&(visual.form==='history'||visual.form==='milestones')&&backend!=='lini')return compileTimelinePresentation(visual,backend);
- if(backend==='lini')return compileLiniPresentation(visual,dir);
+ if(backend==='lini')return compileLiniPresentation(visual,dir,compact);
  const errors:PresentationDiagnostic[]=[];
  const map:PresentationElement[]=[],omissions:PresentationOmission[]=[],approximations:PresentationApproximation[]=[];
  const addMap=(logicalId:string,sourcePath:string,nativeId:string,kind:PresentationElement['kind'])=>map.push({logicalId,sourcePath,nativeId,kind});
@@ -189,7 +193,7 @@ export function compilePresentation(document:Document,options:PresentationOption
  const layerIds=new Map((visual.structure?.layers??[]).map((l,i)=>[l.id,safeId('l',i)]));
  const wrap=(text:string,limit=22)=>text.split('\n').flatMap(line=>{const words=line.split(/\s+/);const out:string[]=[];let current='';for(const word of words){if(current&&current.length+1+word.length>limit){out.push(current);current=word;}else current=current?current+' '+word:word;}if(current)out.push(current);return out;}).join('\n');
  const labelNode=(n:VisualNode)=>[n.icon?wrap('Icon: '+n.icon):undefined,wrap(n.label),n.detail?wrap(n.detail,38):undefined,processRoleCaption(n),...(n.ports??[]).map(port=>wrap('Port '+portCaption(port),32))].filter(Boolean).join('\n');
- const labelGroup=(g:VisualGroup)=>{const generatedTier=visual.kind==='flow'&&visual.form==='zoned'&&g.tier!==undefined?'Tier '+g.tier:undefined;return[wrap(g.label),g.detail?wrap(g.detail,38):undefined,generatedTier&&g.label!==generatedTier?generatedTier:undefined].filter(Boolean).join('\n');};
+ const labelGroup=(g:VisualGroup)=>{const generatedTier=!compact&&visual.kind==='flow'&&visual.form==='zoned'&&g.tier!==undefined?'Tier '+g.tier:undefined;return[wrap(g.label),g.detail?wrap(g.detail,38):undefined,generatedTier&&g.label!==generatedTier?generatedTier:undefined].filter(Boolean).join('\n');};
  const orderedFlowItems=(items:Array<VisualGroup|VisualNode>,order:string[]|undefined,authoredLayout=false):Array<VisualGroup|VisualNode>=>{
   if(visual.kind!=='flow'||visual.form!=='zoned'||order||authoredLayout)return ordered(items,order);
   return orderTiered(items.map(item=>({id:item.id,tier:groups.find(group=>group.id===item.id)?.tier,item}))).map(entry=>entry.item);
@@ -466,7 +470,7 @@ export function compilePresentation(document:Document,options:PresentationOption
   const circle=circular.length?circularPlacement(circleSizes,0.38):undefined;
   const circlePosition=new Map(circle?.positions.map(position=>[position.id,{x:position.x*72,y:-position.y*72}])??[]);
   const splines=routeMode==='curved'&&!mixedRouteIntent?'curved':routeMode==='straight'&&!mixedRouteIntent?'line':'true';
-  const nodeDefaults=circle?'margin="0.12,0.10"':'margin="0.22,0.17", width=2.35, height=1.08';
+  const nodeDefaults=circle?'margin="0.12,0.10"':(compact?'margin="0.16,0.12", width=1.5, height=0.8':'margin="0.22,0.17", width=2.35, height=1.08');
   const lines=['digraph UMFPresentation {','  graph ['+(circle?'layout="neato",':'rankdir='+dot(flowDirection)+',')+' bgcolor="transparent", pad="0.34", nodesep="0.46", ranksep="'+(verticalDiamondFlowTypography?'0.22':graphvizDefaultRanksep.toFixed(2))+'", splines='+splines+', overlap=false, compound=true, fontname="Arial", fontsize=22, fontcolor="#203746", labelloc="t", label='+dot(displayTitle(visual))+'];','  node [shape=box, style="rounded,filled", fillcolor="#e8f2f3", color="#577782", penwidth=1.7, fontname="Arial", fontsize=16, fontcolor="#203746", '+nodeDefaults+'];','  edge [fontname="Arial", fontsize='+(verticalDiamondFlowTypography?'18':zonedFlow?'16':'12')+', color="#617984", fontcolor="#304652", penwidth=1.7, arrowsize=0.85];'];
   if(zonedDefaultTb)approx(path('/form'),'Default Graphviz direction TB for zoned groups','The renderer selects top-to-bottom placement when no caller direction or root layout is authored; literal tier values remain ordinal labels, not distance or timing.');
   if(pipelineOrientation)approx(path('/form'),'Default Graphviz direction '+pipelineOrientation.direction+' for a pipeline without an authored layout','A private text-and-rank extent estimate compares left-to-right and top-to-bottom fit in a 1600×900 presentation frame. The selected direction is a renderer placement choice; authored node and edge content, including return links, remains unchanged.');
@@ -540,7 +544,7 @@ export function compilePresentation(document:Document,options:PresentationOption
    const style=e.kind==='data'?'dashed':e.kind==='control'?'dotted':e.kind==='return'?'bold':'solid';
    const inferredBoundarySides=e.routing?.kind==='curved'&&!mixedRouteIntent&&!fromPort&&!toPort;
    const graphUsesCurvedSplines=routeMode==='curved'&&!mixedRouteIntent;
-   const attrs=[e.label?(graphUsesCurvedSplines?'xlabel':'label')+'='+dot(e.label):undefined,graphUsesCurvedSplines&&e.label?'minlen='+graphvizCurvedLabelMinlen(e.label):undefined,e.why?'tooltip='+dot(e.why):undefined,'style='+dot(style),e.directed===false?'dir=none':undefined,inferredBoundarySides?'tailport=e':undefined,inferredBoundarySides?'headport=s':undefined,e.status==='placeholder'?'color="#ba8745"':e.status==='built'?'color="#668f78"':undefined,e.emphasis==='focus'?'penwidth=2.8':e.emphasis==='muted'?'color="#b8c4c7"':undefined].filter(Boolean).join(', ');
+   const attrs=[e.label?(graphUsesCurvedSplines?'xlabel':'label')+'='+dot(compact?wrap(e.label,20):e.label):undefined,graphUsesCurvedSplines&&e.label?'minlen='+graphvizCurvedLabelMinlen(e.label):undefined,e.why?'tooltip='+dot(e.why):undefined,'style='+dot(style),e.directed===false?'dir=none':undefined,inferredBoundarySides?'tailport=e':undefined,inferredBoundarySides?'headport=s':undefined,e.status==='placeholder'?'color="#ba8745"':e.status==='built'?'color="#668f78"':undefined,e.emphasis==='focus'?'penwidth=2.8':e.emphasis==='muted'?'color="#b8c4c7"':undefined].filter(Boolean).join(', ');
    const sideCode={north:'n',east:'e',south:'s',west:'w'} as const;
    const fromNative=nodeIds.get(e.from)!+(fromPort?':p'+(fromNode!.ports!.indexOf(fromPort)+1)+(fromPort.side?':'+sideCode[fromPort.side]:''):inferredBoundarySides?':e':''),toNative=nodeIds.get(e.to)!+(toPort?':p'+(toNode!.ports!.indexOf(toPort)+1)+(toPort.side?':'+sideCode[toPort.side]:''):inferredBoundarySides?':s':'');
    lines.push('  '+fromNative+' -> '+toNative+' [id='+dot(edgeIds.get(e.id)!) +(attrs?', '+attrs:'')+'];');
