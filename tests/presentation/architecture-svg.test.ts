@@ -237,9 +237,11 @@ describe('architecture SVG',()=>{
    expect(route.label.x-route.label.w/2,'pill '+route.label.text+' clipped left').toBeGreaterThanOrEqual(0);
    expect(route.label.x+route.label.w/2,'pill '+route.label.text+' clipped right').toBeLessThanOrEqual(eco.layout.width);
   }
-  expect(eco.layout.implicitEdges).toHaveLength(7);
+  expect(eco.layout.implicitEdges).toHaveLength(8);
   expect(eco.layout.hasPlanned).toBe(true);
   expect(eco.layout.boxes.find(b=>b.id==='studio')?.parts).toHaveLength(2);
+  expect(eco.layout.boxes.some(b=>b.id==='users')).toBe(true);
+  expect(eco.layout.boxes.some(b=>b.id==='apps')).toBe(true);
   expect(eco.svg).toContain('var(--umf-arch-');
   expect(eco.svg).toContain('data-role="foundation"');
   expect(eco.svg).toContain('data-reveal="on-focus"');
