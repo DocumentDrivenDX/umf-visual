@@ -229,6 +229,7 @@ describe('architecture SVG',()=>{
   expect(r.omissions.some(o=>o.sourcePath.endsWith('/flows'))).toBe(true);
  });
  it('renders AIQ Studio ecosystem and internals with foundation bar, implicit edges, planned links, CSS vars, and compact mode',()=>{
+  const ecoFull=draw(aiqEco());wellFormed(ecoFull.svg);expectClean(ecoFull.layout,true);
   const eco=renderArchitectureSvg(aiqEco(),{compact:true,staticColors:false,transparentBackground:true,edgeLabels:'on-focus',showLegend:false});
   expect(eco.ok).toBe(true);if(!eco.ok)throw new Error();
   wellFormed(eco.svg);expectClean(eco.layout,false);

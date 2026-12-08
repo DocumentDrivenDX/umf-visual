@@ -12,16 +12,23 @@
       "kind": "flow",
       "form": "architecture",
       "title": "Platform Ecosystem",
-      "question": "How do users, published apps, UX Builder Studio, Batten, Arras, TableSpec, Weft, Truss, and Ashlar connect?",
-      "takeaway": "Users interact through Published Apps, UX Builder Studio, Arras, and TableSpec; everything below lowers onto PostgreSQL 18, Databricks, and Weft over a single UMF foundation.",
+      "question": "How do users, UX Builder Studio, published Apps, Batten, Arras, TableSpec, Weft, Truss, and Ashlar connect?",
+      "takeaway": "Users interface with UX Builder Studio, Published Apps, Arras, and TableSpec; Studio publishes Apps to Batten, while engines and query compilation lower onto PostgreSQL 18, Databricks, and Weft over UMF.",
       "audience": "developer",
       "invariants": [
         {
           "id": "inv-user-entry",
           "label": "User-Facing Surfaces",
           "value": "Apps • Studio • Arras • TableSpec",
-          "detail": "Users never touch storage engines directly; business users run Published Apps, builders author in UX Builder Studio, operators use Arras Console/MCP, and data engineers use TableSpec.",
+          "detail": "Every user-facing component sits in one layer directly below Users: business users run Apps, builders author in UX Builder Studio, operators use Arras Console/MCP, and data engineers run TableSpec.",
           "scope": ["users", "apps", "studio", "arras", "tablespec", "users--apps", "users--studio", "users--arras", "users--tablespec"]
+        },
+        {
+          "id": "inv-publish-to-batten",
+          "label": "Publish to Batten",
+          "value": "Studio → Apps → Batten",
+          "detail": "Builders author apps purely as UMF definitions in UX Builder Studio and publish them to Batten, which hosts and runs live Apps.",
+          "scope": ["users", "studio", "apps", "batten", "users--studio", "users--apps", "studio--apps", "studio--batten", "apps--batten"]
         },
         {
           "id": "inv-umf-single-source",
@@ -36,13 +43,6 @@
           "value": "Weft (Rust)",
           "detail": "Batten, Arras, Truss, and Ashlar all delegate logical query compilation to Weft rather than reimplementing SQL lowering.",
           "scope": ["weft", "batten", "arras", "truss", "ashlar", "batten--weft", "arras--weft", "truss--weft", "ashlar--weft"]
-        },
-        {
-          "id": "inv-dual-plane",
-          "label": "Two Data Planes",
-          "value": "PG18 + Databricks",
-          "detail": "Transactional/local workloads run on PostgreSQL 18 / Lakebase (Truss, Batten, Studio); lakehouse workloads run on Unity Catalog Delta (Ashlar, TableSpec, Studio).",
-          "scope": ["postgres", "databricks", "truss--postgres", "ashlar--databricks", "studio--postgres", "studio--databricks"]
         }
       ],
       "groups": [
@@ -53,26 +53,50 @@
           "tier": 1
         },
         {
-          "id": "platform",
-          "label": "Apps, SDK & Ontology",
+          "id": "app_surf",
+          "label": "Apps & Authoring",
           "role": "zone",
           "tier": 2
         },
         {
-          "id": "runtimes",
-          "label": "Studio, Graph Engines & Table Toolkit",
+          "id": "ont_surf",
+          "label": "Ontology Interface",
+          "role": "zone",
+          "tier": 2
+        },
+        {
+          "id": "ts_z",
+          "label": "Table Toolkit",
+          "role": "zone",
+          "tier": 2
+        },
+        {
+          "id": "host",
+          "label": "App Host & SDK",
           "role": "zone",
           "tier": 3
         },
         {
-          "id": "data",
-          "label": "Data Planes",
+          "id": "engines",
+          "label": "Graph Engines",
+          "role": "zone",
+          "tier": 3
+        },
+        {
+          "id": "pg_z",
+          "label": "PostgreSQL Plane",
           "role": "zone",
           "tier": 4
         },
         {
           "id": "query",
           "label": "Query Compiler",
+          "role": "zone",
+          "tier": 4
+        },
+        {
+          "id": "dbx_z",
+          "label": "Databricks Plane",
           "role": "zone",
           "tier": 4
         },
@@ -95,58 +119,10 @@
           "group": "users_z",
           "summary": "All human and AI-agent entry points into the platform: business users operate live Published Apps, builders design apps in UX Builder Studio, operators query the ontology in Arras, and data engineers profile tables with TableSpec.",
           "attributes": [
-            { "label": "Business Users", "value": "Use live published UMF apps (with act-as-user identity)" },
-            { "label": "App Builders", "value": "Author & preview apps conversationally in UX Builder Studio" },
+            { "label": "Business Users", "value": "Run live published UMF Apps (act-as-user identity)" },
+            { "label": "App Builders", "value": "Author & preview apps in UX Builder Studio, then publish to Batten" },
             { "label": "Operators / Agents", "value": "Inspect ontology via Arras Console, Graph Browser, GraphQL & MCP" },
             { "label": "Data Engineers", "value": "Profile Spark/Delta tables and manage table UMF via TableSpec" }
-          ]
-        },
-        {
-          "id": "apps",
-          "label": "Apps",
-          "detail": "Published UMF business apps",
-          "role": "own",
-          "provider": "custom",
-          "status": "built",
-          "statusLabel": "Live UMF applications",
-          "group": "platform",
-          "summary": "Live business applications defined purely as UMF documents (umf.app / ux / connect), published by UX Builder Studio and hosted by Batten (or Databricks Apps) without per-app generated code.",
-          "attributes": [
-            { "label": "Definition", "value": "Pure UMF specs (umf.app, umf.ux, umf.connect)" },
-            { "label": "Rendering", "value": "app-runtime + ux-builder tokens, themes & widgets" },
-            { "label": "Hosting", "value": "Batten local/ASGI host or Databricks Apps" }
-          ]
-        },
-        {
-          "id": "batten",
-          "label": "Batten",
-          "detail": "App SDK, host runtime, batten.*",
-          "role": "own",
-          "provider": "custom",
-          "status": "built",
-          "statusLabel": "Alpha (0.1.0a3)",
-          "group": "platform",
-          "summary": "Python application SDK & local host on UMF/Weft/PG18. Hosts published Apps and owns batten.application, batten.host, batten.environment vocabularies and the service inventory.",
-          "attributes": [
-            { "label": "Vocabularies", "value": "batten.application, batten.host, batten.environment" },
-            { "label": "Local DB", "value": "pgserver-pg18 over private Unix socket" },
-            { "label": "Roadmap", "value": "ux-builder UI binding, Arras ontology provider, Truss graph storage" }
-          ]
-        },
-        {
-          "id": "arras",
-          "label": "Arras",
-          "detail": "Ontology API, GraphQL, Browser & MCP",
-          "role": "own",
-          "provider": "custom",
-          "status": "built",
-          "statusLabel": "Beta (0.x)",
-          "group": "platform",
-          "summary": "Embeddable Python ontology interface over UMF types & actions. Exposes GraphQL, operator console, Graph Browser, and MCP with freshness-stating Weft reads.",
-          "attributes": [
-            { "label": "Interfaces", "value": "Python library, GraphQL, React console, Graph Browser, MCP" },
-            { "label": "Authoritative Backend", "value": "Truss (PostgreSQL 18)" },
-            { "label": "Experimental Backend", "value": "Ashlar (Databricks Delta replica)" }
           ]
         },
         {
@@ -157,9 +133,9 @@
           "provider": "custom",
           "status": "built",
           "statusLabel": "Active (Databricks App & local)",
-          "group": "runtimes",
+          "group": "app_surf",
           "drilldown": "aiq-studio-internals",
-          "summary": "Builds and publishes business Apps strictly as UMF definitions via an AI App Expert, rendered with ux-builder widgets/themes and OUI realtime rooms, backed by Lakebase/PG or Unity Catalog.",
+          "summary": "Builders author business Apps purely as UMF definitions via an AI App Expert, rendered with ux-builder widgets/themes and OUI realtime rooms, and publish them to Batten. Drill into Studio Internals to see its internal Lakebase and Unity Catalog services.",
           "parts": [
             {
               "id": "studio-uxb",
@@ -174,8 +150,71 @@
           ],
           "attributes": [
             { "label": "Vocabularies", "value": "umf.app, umf.ux, umf.connect" },
-            { "label": "Embedded Dependencies", "value": "ux-builder (vendor submodule), @ouispec/* realtime & agent worker" },
-            { "label": "Deployment", "value": "Databricks App (Lakebase + UC) or local PG / PGlite" }
+            { "label": "Publishes To", "value": "Batten (batten.application / batten.bundle/2) as live Apps" },
+            { "label": "Embedded Dependencies", "value": "ux-builder (vendor submodule), @ouispec/* realtime & agent worker" }
+          ]
+        },
+        {
+          "id": "apps",
+          "label": "Apps",
+          "detail": "Published UMF business apps",
+          "role": "own",
+          "provider": "custom",
+          "status": "built",
+          "statusLabel": "Live UMF applications",
+          "group": "app_surf",
+          "summary": "Live business applications authored in UX Builder Studio purely as UMF definitions (umf.app / ux / connect) and hosted by Batten without per-app generated code.",
+          "attributes": [
+            { "label": "Authored In", "value": "UX Builder Studio (pure UMF specs)" },
+            { "label": "Hosted By", "value": "Batten runtime (local host, ASGI, or Databricks Apps)" },
+            { "label": "Rendering", "value": "app-runtime + ux-builder tokens, themes & widgets" }
+          ]
+        },
+        {
+          "id": "arras",
+          "label": "Arras",
+          "detail": "Ontology API, GraphQL, Browser & MCP",
+          "role": "own",
+          "provider": "custom",
+          "status": "built",
+          "statusLabel": "Beta (0.x)",
+          "group": "ont_surf",
+          "summary": "Embeddable Python ontology interface over UMF types & actions. Exposes GraphQL, operator console, Graph Browser, and MCP with freshness-stating Weft reads.",
+          "attributes": [
+            { "label": "Interfaces", "value": "Python library, GraphQL, React console, Graph Browser, MCP" },
+            { "label": "Authoritative Backend", "value": "Truss (PostgreSQL 18)" },
+            { "label": "Experimental Backend", "value": "Ashlar (Databricks Delta replica)" }
+          ]
+        },
+        {
+          "id": "tablespec",
+          "label": "TableSpec",
+          "detail": "Spark/GX table UMF toolkit",
+          "role": "own",
+          "provider": "custom",
+          "status": "built",
+          "statusLabel": "Peer library",
+          "group": "ts_z",
+          "summary": "Python toolkit for table-level UMF schemas: PySpark profiling & bootstrap, Great Expectations baselines, SQL/JSON DDL, Excel sync, and sample data.",
+          "attributes": [
+            { "label": "Runtime", "value": "PySpark / Databricks Spark Connect & local Delta" },
+            { "label": "Validation", "value": "Great Expectations baselines + UMF schema validation" }
+          ]
+        },
+        {
+          "id": "batten",
+          "label": "Batten",
+          "detail": "App SDK, host runtime, batten.*",
+          "role": "own",
+          "provider": "custom",
+          "status": "built",
+          "statusLabel": "Alpha (0.1.0a3)",
+          "group": "host",
+          "summary": "Python application SDK & host runtime on UMF/Weft/PG18. Receives published UMF apps from UX Builder Studio, hosts live Apps, and owns batten.application, batten.host, batten.environment vocabularies.",
+          "attributes": [
+            { "label": "Vocabularies", "value": "batten.application, batten.host, batten.environment" },
+            { "label": "Local DB", "value": "pgserver-pg18 over private Unix socket" },
+            { "label": "Roadmap", "value": "Databricks env publishing, Arras ontology provider, Truss graph storage" }
           ]
         },
         {
@@ -186,7 +225,7 @@
           "provider": "postgres",
           "status": "built",
           "statusLabel": "Experimental (umf-truss)",
-          "group": "runtimes",
+          "group": "engines",
           "summary": "Embeddable property-oriented graph store on PostgreSQL 18.6. Stores UMF types as catalog rows (no per-type DDL), keeps per-property history, and emits an ACK change feed.",
           "attributes": [
             { "label": "Storage Model", "value": "Generic catalog rows + JSONB property map + history journal" },
@@ -202,27 +241,12 @@
           "provider": "databricks",
           "status": "built",
           "statusLabel": "Dev toolkit",
-          "group": "runtimes",
+          "group": "engines",
           "summary": "Domain-independent property graphs on Unity Catalog managed Delta tables. Ingests Truss feeds locally, runs publication-bound Weft queries, and exports GraphFrames/PuppyGraph.",
           "attributes": [
             { "label": "Storage", "value": "Unity Catalog managed Delta tables" },
             { "label": "Feed Source", "value": "Truss ACK feed ingestion" },
             { "label": "Query Path", "value": "Publication-bound Weft execution adapter" }
-          ]
-        },
-        {
-          "id": "tablespec",
-          "label": "TableSpec",
-          "detail": "Spark/GX table UMF toolkit",
-          "role": "own",
-          "provider": "custom",
-          "status": "built",
-          "statusLabel": "Peer library",
-          "group": "runtimes",
-          "summary": "Python toolkit for table-level UMF schemas: PySpark profiling & bootstrap, Great Expectations baselines, SQL/JSON DDL, Excel sync, and sample data.",
-          "attributes": [
-            { "label": "Runtime", "value": "PySpark / Databricks Spark Connect & local Delta" },
-            { "label": "Validation", "value": "Great Expectations baselines + UMF schema validation" }
           ]
         },
         {
@@ -233,19 +257,8 @@
           "provider": "postgres",
           "status": "built",
           "statusLabel": "Data plane",
-          "group": "data",
-          "summary": "Relational & graph persistence layer used by Truss, Batten local host (pgserver-pg18), and UX Builder Studio (Lakebase on Databricks or local PG/PGlite)."
-        },
-        {
-          "id": "databricks",
-          "label": "Databricks / Unity Catalog",
-          "detail": "Delta • SQL Warehouse • Model Serving",
-          "role": "platform",
-          "provider": "databricks",
-          "status": "built",
-          "statusLabel": "Cloud platform",
-          "group": "data",
-          "summary": "Enterprise data & AI plane: Unity Catalog tables (read as signed-in user), Delta storage for Ashlar & TableSpec, Databricks Apps hosting, and Model Serving."
+          "group": "pg_z",
+          "summary": "Relational & graph persistence layer backing Batten's local host (pgserver-pg18), Truss property graphs, and Studio/App schemas (Lakebase on Databricks or local PG/PGlite)."
         },
         {
           "id": "weft",
@@ -263,6 +276,17 @@
           ]
         },
         {
+          "id": "databricks",
+          "label": "Databricks / Unity Catalog",
+          "detail": "Delta • SQL Warehouse • Model Serving",
+          "role": "platform",
+          "provider": "databricks",
+          "status": "built",
+          "statusLabel": "Cloud platform",
+          "group": "dbx_z",
+          "summary": "Enterprise data & AI plane: Unity Catalog tables (read as signed-in user), Delta storage for Ashlar & TableSpec, Databricks Apps hosting, and Model Serving."
+        },
+        {
           "id": "umf",
           "label": "UMF — Universal Metadata Format (Core 0.10.x)",
           "detail": "Shared foundation: schemas, vocabularies (umf.app/ux/connect, batten.*, umf.tablespec), validation & DDL",
@@ -275,28 +299,26 @@
         }
       ],
       "edges": [
-        { "id": "users--apps", "from": "users", "to": "apps", "label": "use live apps", "kind": "action", "emphasis": "focus" },
         { "id": "users--studio", "from": "users", "to": "studio", "label": "author & preview", "kind": "action", "emphasis": "focus" },
+        { "id": "users--apps", "from": "users", "to": "apps", "label": "use live apps", "kind": "action", "emphasis": "focus" },
         { "id": "users--arras", "from": "users", "to": "arras", "label": "Console & MCP", "kind": "action" },
         { "id": "users--tablespec", "from": "users", "to": "tablespec", "label": "table CLI", "kind": "action" },
         { "id": "studio--apps", "from": "studio", "to": "apps", "label": "publish UMF app", "kind": "action" },
-        { "id": "apps--batten", "from": "apps", "to": "batten", "label": "host & runtime", "kind": "control" },
-        { "id": "studio--batten", "from": "studio", "to": "batten", "label": "batten.* specs", "kind": "control" },
+        { "id": "studio--batten", "from": "studio", "to": "batten", "label": "publish to host", "kind": "control" },
+        { "id": "apps--batten", "from": "apps", "to": "batten", "label": "runs on Batten", "kind": "control" },
         { "id": "batten--arras", "from": "batten", "to": "arras", "label": "ontology (roadmap)", "status": "decided" },
         { "id": "batten--weft", "from": "batten", "to": "weft", "label": "table SQL", "kind": "data" },
         { "id": "batten--truss", "from": "batten", "to": "truss", "label": "graph (roadmap)", "status": "decided" },
+        { "id": "batten--postgres", "from": "batten", "to": "postgres", "label": "PG18 host", "kind": "data" },
         { "id": "arras--truss", "from": "arras", "to": "truss", "label": "authoritative", "kind": "data", "emphasis": "focus" },
         { "id": "arras--weft", "from": "arras", "to": "weft", "label": "freshness SQL", "kind": "data" },
         { "id": "arras--ashlar", "from": "arras", "to": "ashlar", "label": "replica (exp.)", "status": "decided" },
         { "id": "truss--weft", "from": "truss", "to": "weft", "label": "graph SQL", "kind": "data" },
+        { "id": "truss--postgres", "from": "truss", "to": "postgres", "label": "PG18 catalog", "kind": "data", "emphasis": "focus" },
         { "id": "ashlar--truss", "from": "ashlar", "to": "truss", "label": "feed & ACK", "kind": "data" },
         { "id": "ashlar--weft", "from": "ashlar", "to": "weft", "label": "pub-bound SQL", "kind": "data" },
-        { "id": "truss--postgres", "from": "truss", "to": "postgres", "label": "PG18 catalog", "kind": "data", "emphasis": "focus" },
         { "id": "ashlar--databricks", "from": "ashlar", "to": "databricks", "label": "UC Delta", "kind": "data" },
-        { "id": "batten--postgres", "from": "batten", "to": "postgres", "label": "PG18 host", "kind": "data" },
         { "id": "tablespec--databricks", "from": "tablespec", "to": "databricks", "label": "Spark/GX", "kind": "data" },
-        { "id": "studio--postgres", "from": "studio", "to": "postgres", "label": "app tables", "kind": "data" },
-        { "id": "studio--databricks", "from": "studio", "to": "databricks", "label": "UC & Apps", "kind": "data" },
         { "id": "apps--umf", "from": "apps", "to": "umf", "label": "pure UMF app definition (umf.app / ux / connect)", "presentation": "implicit" },
         { "id": "studio--umf", "from": "studio", "to": "umf", "label": "registers umf.app / ux / connect & deploys tables", "presentation": "implicit" },
         { "id": "batten--umf", "from": "batten", "to": "umf", "label": "umf-access / umf-codegen & batten.* vocabularies", "presentation": "implicit" },
@@ -309,27 +331,27 @@
       "flows": [
         {
           "id": "flow-studio-app",
-          "title": "1. Build, Publish & Run an App",
-          "summary": "Builders author UMF apps in UX Builder Studio, publish them as live Apps hosted by Batten, and business users run them against PG18/Lakebase and Unity Catalog.",
-          "invariant": "Apps are pure UMF definitions — never per-app generated code.",
+          "title": "1. Build, Publish to Batten & Run",
+          "summary": "Builders author UMF apps in UX Builder Studio, publish them to Batten as live Apps, and business users run them backed by Weft and PostgreSQL 18.",
+          "invariant": "Apps are pure UMF definitions published from UX Builder Studio to Batten — never per-app generated code.",
           "steps": [
             {
               "id": "step-stu-1",
               "title": "Builder authors & previews in Studio",
-              "caption": "Builders converse with the App Expert in UX Builder Studio to edit umf.app / umf.ux / umf.connect specs and emit batten.* manifests.",
-              "focus": ["users", "studio", "batten", "users--studio", "studio--batten"]
+              "caption": "Builders converse with the App Expert in UX Builder Studio to edit umf.app / umf.ux / umf.connect specs.",
+              "focus": ["users", "studio", "users--studio"]
             },
             {
               "id": "step-stu-2",
-              "title": "Publish live App on Batten runtime",
-              "caption": "Studio publishes the validated UMF bundle as a live App hosted by Batten (or Databricks Apps), with schemas deployed to PG18 / Lakebase and UC.",
-              "focus": ["studio", "apps", "batten", "postgres", "databricks", "studio--apps", "apps--batten", "studio--postgres", "studio--databricks", "batten--postgres"]
+              "title": "Studio publishes App to Batten",
+              "caption": "UX Builder Studio packages the validated UMF definitions (batten.bundle/2) and publishes the live App onto Batten.",
+              "focus": ["studio", "apps", "batten", "studio--apps", "studio--batten", "apps--batten"]
             },
             {
               "id": "step-stu-3",
-              "title": "Business users operate the live App",
-              "caption": "End users interact with the published App; catalog and model calls run strictly as the signed-in user.",
-              "focus": ["users", "apps", "batten", "users--apps", "apps--batten"]
+              "title": "Business users run the live App on Batten",
+              "caption": "End users interact with the published App; Batten runs table queries through Weft against PostgreSQL 18 / Lakebase.",
+              "focus": ["users", "apps", "batten", "weft", "postgres", "users--apps", "apps--batten", "batten--weft", "batten--postgres"]
             }
           ]
         },
