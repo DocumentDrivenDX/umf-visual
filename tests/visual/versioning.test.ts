@@ -13,7 +13,7 @@ test('released schema, manifest and validator bytes remain frozen',()=>{
  expect(hash(readFileSync('spec/extensions/visual/1.0.0/schema.json'))).toBe('659ec61d834d4a410f06405fb4197e152f954d280b9265f71be32e992b038ec8');
  expect(hash(readFileSync('spec/extensions/visual/1.0.0/package.json'))).toBe('839e69d63dd784f23e655a8a4227602fe96abe3cdf8687231f3974f8de9f01b8');
  expect(hash(readFileSync('src/extensions/visual/legacy-1-0.ts','utf8').replace('../../../spec/extensions/visual/1.0.0/package.json','../../../spec/extensions/visual/package.json'))).toBe('fab32123da58330e7d4c290743b746363913b5fa23cbb7491e931343eda29cb1');
-  expect(VISUAL_VERSION).toBe('1.0.0');expect(LATEST_VISUAL_VERSION).toBe('1.4.0');expect(visualPackage.version).toBe('1.0.0');expect(latestVisualPackage.version).toBe('1.4.0');
+  expect(VISUAL_VERSION).toBe('1.0.0');expect(LATEST_VISUAL_VERSION).toBe('1.5.0');expect(visualPackage.version).toBe('1.0.0');expect(latestVisualPackage.version).toBe('1.5.0');
 });
 
 test('1.1 size admission is explicit and does not broaden native profiles',()=>{

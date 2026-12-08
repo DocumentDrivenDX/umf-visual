@@ -1,0 +1,323 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:telemetry-lakehouse",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.5.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "telemetry-lakehouse",
+      "kind": "flow",
+      "form": "architecture",
+      "title": "Event Telemetry Lakehouse Architecture",
+      "question": "How do stateless collectors, micro-batch compactors, a PostgreSQL metadata store, and an S3 object lake coordinate event ingestion and queries?",
+      "takeaway": "Collectors write immutable raw event batches straight to object storage without forwarding to query nodes; compactors merge batches into Parquet tables coordinated through PostgreSQL.",
+      "audience": "developer",
+      "invariants": [
+        {
+          "id": "inv-no-direct-rpc",
+          "label": "Decoupled Tiers",
+          "value": "No Collector → Query RPC",
+          "detail": "Collectors never call compactor or query workers directly; all handoff passes through immutable raw objects in S3 and metadata rows in PostgreSQL.",
+          "scope": ["collector", "processor", "no-direct-rpc"]
+        },
+        {
+          "id": "inv-pg-metadata",
+          "label": "Metadata Store",
+          "value": "PostgreSQL Only",
+          "detail": "Schemas, tenant quotas, compaction work items, and subscriber offsets live in PostgreSQL; compute nodes remain stateless.",
+          "scope": ["meta-db", "collector--meta", "processor--meta"]
+        },
+        {
+          "id": "inv-immutable-archive",
+          "label": "Immutable Raw Archive",
+          "value": "S3 Object Store",
+          "detail": "Every acknowledged event batch is persisted as an immutable archive object before ack, allowing deterministic replay and direct external analytics.",
+          "scope": ["object-lake", "collector--lake", "processor--lake", "lake--processor", "notebooks--lake"]
+        }
+      ],
+      "groups": [
+        {
+          "id": "tier-clients",
+          "label": "Producers & Consumers",
+          "role": "zone",
+          "tier": 1
+        },
+        {
+          "id": "tier-compute",
+          "label": "Stateless Compute Fleet",
+          "role": "zone",
+          "tier": 2
+        },
+        {
+          "id": "tier-meta",
+          "label": "Metadata Plane",
+          "role": "zone",
+          "tier": 3
+        },
+        {
+          "id": "tier-lake",
+          "label": "Durable Storage Plane",
+          "role": "zone",
+          "tier": 3
+        }
+      ],
+      "nodes": [
+        {
+          "id": "producers",
+          "label": "Telemetry Producers",
+          "detail": "SDKs • Gateways • Batch Uploads",
+          "role": "external",
+          "provider": "kafka",
+          "status": "built",
+          "statusLabel": "External producers",
+          "group": "tier-clients",
+          "summary": "Client SDKs, edge gateways, and batch uploaders sending structured telemetry events into any healthy collector behind the load balancer.",
+          "parts": [
+            {
+              "id": "part-stream-ingest",
+              "label": "Streaming Events",
+              "detail": "Kafka / gRPC"
+            },
+            {
+              "id": "part-batch-ingest",
+              "label": "Batch Uploads",
+              "detail": "HTTPS NDJSON"
+            }
+          ],
+          "attributes": [
+            { "label": "Routing", "value": "Any healthy collector behind L4/L7 load balancer" },
+            { "label": "Durability Mode", "value": "Ack returned after immutable S3 raw batch PUT" }
+          ]
+        },
+        {
+          "id": "dashboards",
+          "label": "BI & SQL Clients",
+          "detail": "Dashboards • Alerting • Ad-hoc SQL",
+          "role": "actor",
+          "provider": "user",
+          "status": "built",
+          "statusLabel": "Interactive readers",
+          "group": "tier-clients",
+          "summary": "Operational dashboards, alert rules, and ad-hoc SQL sessions running read-only queries against curated Parquet partitions.",
+          "attributes": [
+            { "label": "Protocol", "value": "HTTPS SQL API & Postgres-compatible read endpoint" },
+            { "label": "Isolation", "value": "Scoped to one tenant workspace per session" }
+          ]
+        },
+        {
+          "id": "subscribers",
+          "label": "Downstream Subscribers",
+          "detail": "Webhooks • Event Streams",
+          "role": "external",
+          "provider": "kafka",
+          "status": "built",
+          "statusLabel": "Async consumers",
+          "group": "tier-clients",
+          "summary": "External webhooks and stream consumers subscribing to committed rollup notifications in partition order.",
+          "attributes": [
+            { "label": "Delivery", "value": "At-least-once ordered by committed snapshot version" }
+          ]
+        },
+        {
+          "id": "notebooks",
+          "label": "External Analytics",
+          "detail": "Spark • DuckDB • Trino",
+          "role": "external",
+          "provider": "external",
+          "status": "built",
+          "statusLabel": "Direct lake readers",
+          "group": "tier-clients",
+          "summary": "External query engines reading curated Parquet tables directly from object storage using published table manifests.",
+          "attributes": [
+            { "label": "Read Path", "value": "Direct object-store access with zero compute-fleet hop" }
+          ]
+        },
+        {
+          "id": "quota-gate",
+          "label": "Quota & Schema Gate",
+          "detail": "Per-tenant rate limits & schema checks",
+          "role": "own",
+          "provider": "rust",
+          "status": "decided",
+          "statusLabel": "Ingress policy",
+          "group": "tier-compute",
+          "summary": "Rejects malformed payloads or over-quota bursts at the edge before buffering raw event batches.",
+          "attributes": [
+            { "label": "Policy Source", "value": "Cached tenant limits refreshed from PostgreSQL" }
+          ],
+          "artifacts": ["telemetry-edge::quota", "telemetry-edge::validator"]
+        },
+        {
+          "id": "collector",
+          "label": "Edge Collector",
+          "detail": "Stateless ingest • Batch staging",
+          "role": "own",
+          "provider": "rust",
+          "status": "built",
+          "statusLabel": "Stateless fleet",
+          "group": "tier-compute",
+          "summary": "Receives streaming and batch events, validates against cached schemas, buffers briefly in memory/local disk, and flushes immutable raw archive objects to S3.",
+          "parts": [
+            {
+              "id": "part-ingest-api",
+              "label": "Ingest API",
+              "detail": "Auth & framing"
+            },
+            {
+              "id": "part-schema-check",
+              "label": "Schema Check",
+              "detail": "Type validation"
+            },
+            {
+              "id": "part-batch-buffer",
+              "label": "Batch Flush",
+              "detail": "Compressed S3 PUT"
+            }
+          ],
+          "attributes": [
+            { "label": "Flush Trigger", "value": "64 MB compressed batch or 250 ms max latency" },
+            { "label": "Failure Mode", "value": "Any collector can crash without losing acknowledged batches" }
+          ],
+          "artifacts": ["telemetry-collector::api", "telemetry-collector::flusher"]
+        },
+        {
+          "id": "processor",
+          "label": "Compactor & Query Worker",
+          "detail": "Micro-batch rollups • SQL • Cache",
+          "role": "own",
+          "provider": "rust",
+          "status": "built",
+          "statusLabel": "Stateless workers",
+          "group": "tier-compute",
+          "summary": "Claims pending raw batches from PostgreSQL, compacts and deduplicates events into partitioned Parquet files, serves SQL queries from an LRU cache, and emits subscriber notifications.",
+          "parts": [
+            {
+              "id": "part-compactor",
+              "label": "Compactor",
+              "items": ["Claim pending batches", "Deduplicate & rollup", "Write Parquet & manifest", "Emit subscriber events"]
+            },
+            {
+              "id": "part-query-cache",
+              "label": "Query & LRU Cache",
+              "items": ["Read-only SQL engine", "Local NVMe file cache", "Manifest version check", "Direct S3 fallback"]
+            }
+          ],
+          "attributes": [
+            { "label": "Concurrency", "value": "Lease-based work claims in PostgreSQL with optimistic manifest commits" },
+            { "label": "Cache Policy", "value": "Strictly derived from immutable Parquet objects; safe to wipe on restart" }
+          ],
+          "artifacts": ["telemetry-worker::compactor", "telemetry-worker::query", "telemetry-worker::cache"]
+        },
+        {
+          "id": "meta-db",
+          "label": "Metadata Store (PostgreSQL)",
+          "detail": "Schemas • Work queue • Watermarks",
+          "role": "store",
+          "provider": "postgres",
+          "status": "built",
+          "statusLabel": "Control plane",
+          "group": "tier-meta",
+          "summary": "Transactional relational store holding tenant schema versions, raw batch pointers, compaction leases, table manifest versions, and subscriber watermarks.",
+          "parts": [
+            {
+              "id": "part-schema-reg",
+              "label": "Schema Registry",
+              "items": ["Tenant namespaces", "Event schemas", "Quota policies"]
+            },
+            {
+              "id": "part-work-queue",
+              "label": "Work & Offsets",
+              "items": ["Pending raw batches", "Compaction leases", "Subscriber offsets"]
+            }
+          ],
+          "attributes": [
+            { "label": "Recovery", "value": "Backed up continuously and reconstructible from S3 checkpoint snapshots" }
+          ],
+          "artifacts": ["telemetry-meta::postgres", "telemetry-meta::migrations"]
+        },
+        {
+          "id": "object-lake",
+          "label": "Object Storage Lake (S3)",
+          "detail": "Raw archive • Parquet • Checkpoints",
+          "role": "store",
+          "provider": "s3",
+          "status": "built",
+          "statusLabel": "Durable authority",
+          "group": "tier-lake",
+          "summary": "Durable system of record storing immutable raw event archives, compacted partitioned Parquet tables with versioned manifests, and periodic metadata checkpoints.",
+          "parts": [
+            {
+              "id": "part-raw-archive",
+              "label": "Raw Archive",
+              "items": ["Immutable NDJSON/Zstd", "Checksums", "Replay source"]
+            },
+            {
+              "id": "part-curated-parquet",
+              "label": "Curated Parquet",
+              "items": ["Partitioned by day", "Deduplicated rows", "Versioned manifests"]
+            },
+            {
+              "id": "part-checkpoints",
+              "label": "Checkpoints",
+              "items": ["Metadata snapshots", "Schema history", "DR restore anchor"]
+            }
+          ],
+          "attributes": [
+            { "label": "Atomicity", "value": "Conditional object creation prevents silent manifest overwrites" }
+          ],
+          "artifacts": ["telemetry-storage::s3", "telemetry-storage::parquet"]
+        }
+      ],
+      "edges": [
+        { "id": "producers--collector", "from": "producers", "to": "collector", "label": "ingest events", "kind": "action", "emphasis": "focus" },
+        { "id": "dashboards--processor", "from": "dashboards", "to": "processor", "label": "SQL queries", "kind": "action" },
+        { "id": "processor--subscribers", "from": "processor", "to": "subscribers", "label": "notify batches", "kind": "control" },
+        { "id": "notebooks--lake", "from": "notebooks", "to": "object-lake", "label": "direct Parquet read", "kind": "data" },
+        { "id": "no-direct-rpc", "from": "collector", "to": "processor", "label": "No direct RPC", "kind": "forbidden" },
+        { "id": "collector--lake", "from": "collector", "to": "object-lake", "label": "write raw archive", "kind": "data", "emphasis": "focus" },
+        { "id": "collector--meta", "from": "collector", "to": "meta-db", "label": "register batch", "kind": "control" },
+        { "id": "processor--meta", "from": "processor", "to": "meta-db", "label": "claim & commit jobs", "kind": "control", "bidirectional": true },
+        { "id": "lake--processor", "from": "object-lake", "to": "processor", "label": "read raw & Parquet", "kind": "data" },
+        { "id": "processor--lake", "from": "processor", "to": "object-lake", "label": "commit Parquet", "kind": "data", "emphasis": "focus" }
+      ],
+      "flows": [
+        {
+          "id": "flow-ingest",
+          "title": "1. Event Ingestion",
+          "goal": "Validate incoming telemetry batches, persist immutable raw archives in object storage, and index batch metadata in PostgreSQL.",
+          "invariant": "Collectors never forward events to compactor nodes; ack happens only after the raw S3 object is durable.",
+          "steps": [
+            { "id": "ing-1", "title": "Producer -> Edge Collector", "caption": "Producers send streaming or batch events to any healthy collector; auth and schema checks run against cached metadata.", "focus": ["producers", "producers--collector", "collector"] },
+            { "id": "ing-2", "title": "Flush Compressed Raw Archive", "caption": "On size or latency threshold, the collector writes one immutable compressed archive object to S3 and returns ack.", "focus": ["collector", "collector--lake", "object-lake"] },
+            { "id": "ing-3", "title": "Register Batch in PostgreSQL", "caption": "The collector records the new object key and tenant partition in PostgreSQL so compactors can claim it asynchronously.", "focus": ["collector", "collector--meta", "meta-db"] }
+          ]
+        },
+        {
+          "id": "flow-compact",
+          "title": "2. Micro-Batch Compaction",
+          "goal": "Compact raw archive files into deduplicated, day-partitioned Parquet tables and notify downstream subscribers.",
+          "invariant": "Conditional manifest commits prevent overlapping compactors from clobbering table state.",
+          "steps": [
+            { "id": "cmp-1", "title": "Claim Pending Work", "caption": "A compactor worker claims a bounded lease on pending raw batch rows from PostgreSQL.", "focus": ["processor", "processor--meta", "meta-db"] },
+            { "id": "cmp-2", "title": "Read Raw Archive & Merge", "caption": "The worker fetches the raw batch objects from S3, deduplicates records, and computes rollups.", "focus": ["object-lake", "lake--processor", "processor"] },
+            { "id": "cmp-3", "title": "Commit Parquet & Notify", "caption": "The worker writes new Parquet files and manifest to S3, updates PostgreSQL watermarks, and emits subscriber notifications.", "focus": ["processor", "processor--lake", "object-lake", "processor--subscribers", "subscribers"] }
+          ]
+        },
+        {
+          "id": "flow-query",
+          "title": "3. Interactive & External Queries",
+          "goal": "Serve low-latency dashboard SQL while letting external Spark and DuckDB jobs read identical Parquet tables directly.",
+          "invariant": "Worker NVMe caches are strictly version-validated against S3 table manifests.",
+          "steps": [
+            { "id": "qry-1", "title": "Dashboard SQL Query", "caption": "BI clients query any worker node; the worker resolves the latest manifest version and serves cached or S3-backed Parquet files.", "focus": ["dashboards", "dashboards--processor", "processor", "lake--processor", "object-lake"] },
+            { "id": "qry-2", "title": "Direct External Analytics", "caption": "Spark and DuckDB read the published Parquet manifests straight from S3 without touching the compute fleet.", "focus": ["notebooks", "notebooks--lake", "object-lake"] }
+          ]
+        }
+      ]
+    }
+  },
+  "modules": []
+}
