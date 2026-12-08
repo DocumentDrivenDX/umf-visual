@@ -7,6 +7,8 @@ import {circularPlacement} from './circular';
 import {compileStatePresentation} from './state';
 import {compileTimelinePresentation} from './timeline';
 export {renderTimelineSvg,type TimelineSvgOptions,type TimelineSvgResult} from './timeline-svg';
+export {renderArchitectureSvg,type ArchitectureSvgOptions,type ArchitectureSvgResult} from './architecture-svg';
+export {layoutArchitecture,type ArchLayout,type ArchBox,type ArchRoute,type ArchZone} from './architecture-layout';
 import {compileLiniQuadrant} from './lini-quadrant';
 import {compileLiniMeter} from './lini-meter';
 import {compileLiniStatPresentation} from './lini-stat';

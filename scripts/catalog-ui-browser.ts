@@ -19,7 +19,7 @@ const featured=gallery.items.filter(item=>item.featured);
 const formExamples=catalog.items.filter(item=>item.sourcePath.startsWith('fixtures/visual/forms/'));
 const formCount=catalog.language.forms.kinds.reduce((count,kind)=>count+kind.forms.length,0);
 const secondaryCount=catalog.items.length-featured.length;
-if(catalog.language.forms.kinds.length!==7||formCount!==22||catalog.items.length!==53)throw new Error('Expected independent totals of 7 kinds, 22 forms, and 53 sample instances.');
+if(catalog.language.forms.kinds.length!==7||formCount!==23||catalog.items.length!==53)throw new Error('Expected independent totals of 7 kinds, 23 forms (22 with a catalog example), and 53 sample instances.');
 if(gallery.items.length!==53||featured.length!==22||new Set(featured.map(item=>item.kind+'/'+item.form)).size!==22||
     Buffer.byteLength(galleryText)>256*1024||gallery.items.some(item=>item.document!==undefined))throw new Error('Gallery index is missing coverage or includes full evidence payloads');
 for (const [index, example] of gallery.items.entries()) {

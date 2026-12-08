@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import {describe,expect,it} from 'bun:test';
+import {readFileSync} from 'node:fs';
+import {SaxesParser} from 'saxes';
+import type {Document} from '@umf/core';
+import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
+import {renderArchitectureSvg,type ArchLayout,type ArchitectureSvgResult} from '../../src/presentation';
+
+const slate=()=>JSON.parse(readFileSync('fixtures/visual/architecture/slate-components.json','utf8')) as Document;
+const wellFormed=(svg:string)=>{const p=new SaxesParser({xmlns:true});let error:unknown;p.on('error',e=>{error=e;});p.write(svg).close();expect(error).toBeUndefined();};
+const draw=(doc:Document,width?:number)=>{const r=renderArchitectureSvg(doc,width?{width}:{});expect(r.ok).toBe(true);if(!r.ok)throw new Error(JSON.stringify(r.diagnostics));return r as Extract<ArchitectureSvgResult,{ok:true}>;};
+
+type Rect={x0:number;y0:number;x1:number;y1:number};
+const rect=(x:number,y:number,w:number,h:number):Rect=>({x0:x,y0:y,x1:x+w,y1:y+h});
+const overlaps=(a:Rect,b:Rect,pad=0)=>a.x0<b.x1+pad&&b.x0<a.x1+pad&&a.y0<b.y1+pad&&b.y0<a.y1+pad;
+const segments=(layout:ArchLayout)=>layout.routes.flatMap(r=>r.points.slice(1).map((q,i)=>({route:r,a:r.points[i]!,b:q})));
+const segRect=(s:{a:[number,number];b:[number,number]})=>rect(Math.min(s.a[0],s.b[0]),Math.min(s.a[1],s.b[1]),Math.abs(s.a[0]-s.b[0]),Math.abs(s.a[1]-s.b[1]));
+
+/** Every geometric rule the drawing promises, checked on any layout. */
+function expectClean(layout:ArchLayout,strict=true){
+ if(strict)expect(layout.warnings).toEqual([]);
+ const boxes=layout.boxes.map(b=>({b,r:rect(b.x,b.y,b.w,b.h)}));
+ // boxes never overlap, and lie inside their zone and inside the canvas
+ for(const[i,p]of boxes.entries()){
+  expect(p.r.x0).toBeGreaterThanOrEqual(0);expect(p.r.x1).toBeLessThanOrEqual(layout.width);expect(p.r.y1).toBeLessThanOrEqual(layout.height);
+  const zone=layout.zones.find(z=>z.id===p.b.zone)!;expect(overlaps(p.r,rect(zone.x,zone.y,zone.w,zone.h))).toBe(true);
+  expect(p.r.x0).toBeGreaterThanOrEqual(zone.x);expect(p.r.x1).toBeLessThanOrEqual(zone.x+zone.w);expect(p.r.y0).toBeGreaterThanOrEqual(zone.y);expect(p.r.y1).toBeLessThanOrEqual(zone.y+zone.h);
+  for(const q of boxes.slice(i+1))expect(overlaps(p.r,q.r),p.b.id+' overlaps '+q.b.id).toBe(false);
+ }
+ // zones of one band sit side by side; bands never overlap
+ for(const[i,z]of layout.zones.entries())for(const w of layout.zones.slice(i+1))expect(overlaps(rect(z.x,z.y,z.w,z.h),rect(w.x,w.y,w.w,w.h)),z.id+' overlaps '+w.id).toBe(false);
+ // every line is axis-aligned and passes through no box except at its two ends
+ const segs=segments(layout);
+ for(const s of segs){
+  expect(s.a[0]===s.b[0]||s.a[1]===s.b[1],s.route.id+' has a diagonal').toBe(true);
+  for(const p of boxes){
+   const inner=rect(p.r.x0+1,p.r.y0+1,p.r.x1-p.r.x0-2,p.r.y1-p.r.y0-2);
+   expect(overlaps(segRect(s),inner),s.route.id+' crosses box '+p.b.id).toBe(false);
+  }
+ }
+ // a line is straight (one x) or has one jog per lane, never more than two jogs
+ for(const r of layout.routes){
+  if(r.kind==='straight')expect(new Set(r.points.map(p=>p[0])).size).toBe(1);
+  if(r.kind==='jog')expect(r.points).toHaveLength(4);
+  if(r.kind==='jog2')expect(r.points).toHaveLength(6);
+  if(r.kind==='side')expect(new Set(r.points.map(p=>p[1])).size).toBe(1);
+ }
+ // ports on one box edge are at least 16 apart
+ const ports=new Map<string,number[]>();
+ for(const r of layout.routes)for(const[end,id]of [[r.points[0]!,r.from],[r.points.at(-1)!,r.to]] as const){
+  const box=layout.boxes.find(b=>b.id===id)!;
+  const side=end[1]===box.y?'top':end[1]===box.y+box.h?'bottom':end[0]===box.x?'left':'right';
+  const key=id+':'+side,list=ports.get(key)??[];list.push(side==='top'||side==='bottom'?end[0]:end[1]);ports.set(key,list);
+  expect(end[0]>=box.x&&end[0]<=box.x+box.w&&end[1]>=box.y&&end[1]<=box.y+box.h,r.id+' does not end on '+id).toBe(true);
+ }
+ for(const[key,list]of ports){const s=[...list].sort((a,b)=>a-b);s.forEach((v,i)=>{if(i)expect(v-s[i-1]!,key+' ports too close').toBeGreaterThanOrEqual(16);});}
+ // no two parallel lines run on top of each other
+ for(const[i,s]of segs.entries())for(const t of segs.slice(i+1)){
+  if(s.route===t.route)continue;
+  if(s.a[0]===s.b[0]&&t.a[0]===t.b[0]&&Math.abs(s.a[0]-t.a[0])<4)expect(overlaps(segRect(s),segRect(t))&&Math.min(Math.max(s.a[1],s.b[1]),Math.max(t.a[1],t.b[1]))-Math.max(Math.min(s.a[1],s.b[1]),Math.min(t.a[1],t.b[1]))>1,s.route.id+' overlaps '+t.route.id).toBe(false);
+  if(s.a[1]===s.b[1]&&t.a[1]===t.b[1]&&Math.abs(s.a[1]-t.a[1])<4)expect(Math.min(Math.max(s.a[0],s.b[0]),Math.max(t.a[0],t.b[0]))-Math.max(Math.min(s.a[0],s.b[0]),Math.min(t.a[0],t.b[0]))>1,s.route.id+' overlaps '+t.route.id).toBe(false);
+ }
+ if(!strict)return;
+ // label pills sit on their own line, clear of boxes, other pills, other lines and every zone header
+ const pills=layout.routes.filter(r=>r.label).map(r=>({r,p:rect(r.label!.x-r.label!.w/2,r.label!.y-r.label!.h/2,r.label!.w,r.label!.h)}));
+ for(const[i,a]of pills.entries()){
+  for(const b of boxes)expect(overlaps(a.p,b.r),'pill '+a.r.label!.text+' over box '+b.b.id).toBe(false);
+  for(const b of pills.slice(i+1))expect(overlaps(a.p,b.p),'pills '+a.r.label!.text+' and '+b.r.label!.text+' overlap').toBe(false);
+  for(const z of layout.zones){const h=rect(z.header.x,z.y+4,z.header.w,layout.zones.length?z.header.lines.length*17+4:0);expect(overlaps(a.p,h),'pill '+a.r.label!.text+' over header '+z.id).toBe(false);}
+  for(const s of segs)if(s.route!==a.r)expect(overlaps(a.p,segRect(s)),'pill '+a.r.label!.text+' covers line '+s.route.id).toBe(false);
+  // the pill is centred on a segment of its own line
+  expect(segments(layout).some(s=>s.route===a.r&&(s.a[0]===s.b[0]?s.a[0]===a.r.label!.x&&a.r.label!.y>=Math.min(s.a[1],s.b[1])&&a.r.label!.y<=Math.max(s.a[1],s.b[1]):s.a[1]===a.r.label!.y&&a.r.label!.x>=Math.min(s.a[0],s.b[0])&&a.r.label!.x<=Math.max(s.a[0],s.b[0])))).toBe(true);
+ }
+ // zone headers are clear of every line
+ for(const z of layout.zones){
+  const h=rect(z.header.x,z.y+4,z.header.w,z.header.lines.length*17+4);
+  for(const s of segs)expect(overlaps(h,segRect(s)),'line '+s.route.id+' crosses the header of '+z.id).toBe(false);
+ }
+}
+
+describe('architecture form validation',()=>{
+ it('is a flow form of the latest vocabulary',()=>{
+  expect(visualForms.flow).toContain('architecture');
+  const result=inspectVisual(slate());expect(result.valid).toBe(true);expect(result.complete).toBe(true);expect(result.diagnostics.filter(d=>d.severity==='error')).toEqual([]);
+  expect(getVisual(slate()).nodes).toHaveLength(16);expect(getVisual(slate()).edges).toHaveLength(17);
+ });
+ const base=():Visual=>JSON.parse(JSON.stringify(getVisual(slate())));
+ const codes=(v:Visual,version:'1.5.0'|'1.4.0'='1.5.0')=>{try{createVisualDocument(v,'test:'+v.id,version);return [];}catch(e){return JSON.parse((e as Error).message).map((d:{code:string})=>d.code) as string[];}};
+ it('requires every node in a zone and every root zone to carry a tier',()=>{
+  const noZone=base();delete noZone.nodes![0]!.group;expect(codes(noZone)).toContain('VISUAL_FORM_RULE');
+  const noTier=base();delete noTier.groups![0]!.tier;expect(codes(noTier)).toContain('VISUAL_FORM_RULE');
+ });
+ it('admits at least 24 nodes without the fifteen-node split advice, and advises only far above that',()=>{
+  const many:Visual=base();many.nodes=[];delete many.edges;
+  for(let i=0;i<30;i++)many.nodes.push({id:'n'+i,label:'Node '+i,group:'u'});
+  const doc=createVisualDocument(many,'test:many','1.5.0');
+  expect(inspectVisual(doc).advice.some(d=>d.code==='VISUAL_SPLIT')).toBe(false);
+  const huge:Visual=base();huge.nodes=Array.from({length:41},(_,i)=>({id:'n'+i,label:'Node '+i,group:'u'}));delete huge.edges;
+  expect(inspectVisual(createVisualDocument(huge,'test:huge','1.5.0')).advice.some(d=>d.code==='VISUAL_SPLIT')).toBe(true);
+ });
+ it('accepts only the declared providers and rejects a line from a box to itself',()=>{
+  const bad=base();(bad.nodes![0] as {provider:string}).provider='aws';expect(codes(bad).length).toBeGreaterThan(0);
+  const loop=base();loop.edges!.push({id:'loop',from:'site',to:'site'});expect(codes(loop)).toContain('VISUAL_FORM_RULE');
+ });
+ it('is not part of the frozen 1.4.0 vocabulary',()=>{
+  const old=base();old.nodes=old.nodes!.map(({provider:_p,...n})=>n);expect(codes(old,'1.4.0').length).toBeGreaterThan(0);
+  const flow:Visual={id:'x',kind:'flow',form:'zoned',question:'q',nodes:[{id:'a',label:'A',group:'g'}],groups:[{id:'g',label:'G',role:'zone',tier:1}]};
+  expect(codes(flow,'1.4.0')).toEqual([]);
+ });
+});
+
+describe('architecture SVG',()=>{
+ it('draws the Slate components deterministically as well-formed standalone SVG',()=>{
+  const a=draw(slate()),b=draw(slate());
+  expect(a.svg).toBe(b.svg);expect(JSON.stringify(a.layout)).toBe(JSON.stringify(b.layout));
+  wellFormed(a.svg);
+  expect(a.svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+  expect(a.width).toBe(1500);expect(a.height).toBeGreaterThan(a.width*0.7); // a page, not a landscape slide
+  expect(a.elementMap.filter(e=>e.kind==='node')).toHaveLength(16);expect(a.elementMap.filter(e=>e.kind==='edge')).toHaveLength(17);
+ });
+ it('is invariant to the order of the keys in the document',()=>{
+  const d=slate(),v=d.extensions!['umf.visual'] as Record<string,unknown>;
+  const reordered={...d,extensions:{'umf.visual':Object.fromEntries(Object.entries(v).reverse())}} as Document;
+  expect(draw(reordered).svg).toBe(draw(d).svg);
+ });
+ it('keeps every box, zone, line, label and header apart and every line clear of boxes',()=>{expectClean(draw(slate()).layout);});
+ it('makes a line between boxes that overlap in x one straight vertical',()=>{
+  const {layout}=draw(slate());
+  const bandOf=new Map(layout.boxes.map(b=>[b.id,b.band]));
+  let checked=0;
+  for(const r of layout.routes){
+   const a=layout.boxes.find(b=>b.id===r.from)!,b=layout.boxes.find(b=>b.id===r.to)!;
+   if(bandOf.get(a.id)===bandOf.get(b.id))continue;
+   const overlap=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+   if(r.kind==='straight'){expect(new Set(r.points.map(p=>p[0])).size).toBe(1);const x=r.points[0]![0];expect(x>=Math.max(a.x,b.x)&&x<=Math.min(a.x+a.w,b.x+b.w)).toBe(true);checked++;}
+   else expect(overlap<2*26+16,'line '+r.id+' jogs although its boxes overlap by '+overlap).toBe(true);
+  }
+  expect(checked).toBeGreaterThanOrEqual(10);
+  // at most one orthogonal jog for the lines that jog, and the others of the Slate's lines are straight
+  expect(layout.routes.filter(r=>r.kind==='jog2')).toHaveLength(0);
+  expect(layout.routes.filter(r=>r.kind==='straight').length).toBeGreaterThanOrEqual(10);
+ });
+ it('joins neighbours in one band side to side',()=>{
+  const {layout}=draw(slate());
+  for(const id of ['firm--pn','lakebase--delta']){const r=layout.routes.find(x=>x.id===id)!;expect(r.kind).toBe('side');expect(r.points[0]![1]).toBe(r.points[1]![1]);}
+ });
+ it('sets box names at 20px and details at 16.5px on a 1500px canvas',()=>{
+  const{svg,width}=draw(slate());expect(width).toBe(1500);
+  expect(svg).toContain('font-size:20px;font-weight:600');expect(svg).toContain('font-size:16.5px');
+  // every text but the corner badge glyphs (white on a coloured disc) is at least 15.5px
+  for(const m of svg.matchAll(/<text[^>]*style="([^"]*)"/g))if(!m[1]!.includes('fill:#FFFFFF'))expect(Number(/font-size:([\d.]+)px/.exec(m[1]!)![1])).toBeGreaterThanOrEqual(15.5);
+ });
+ it('colours by provider with a badge, dashes decided or unknown boxes and generates the legend from what is present',()=>{
+  const{svg}=draw(slate());
+  for(const colour of ['#0F6CBD','#C2570C','#1B7A6E','#E3EFFA','#FCEBDC','#DDF1ED'])expect(svg).toContain(colour);
+  expect(svg).toContain('data-provider="azure"');expect(svg).toContain('data-provider="databricks"');expect(svg).toContain('data-provider="custom"');
+  const legend=svg.slice(svg.indexOf('uxb-legend'));
+  for(const label of ['Azure service','Databricks platform service','Custom code','External system','Users','Dashed: decided or unproven','Heavy line: primary path'])expect(legend).toContain(label);
+  const dashed=[...svg.matchAll(/id="slate-components-architecture--(\w+)" data-provider="\w+"><rect[^>]*stroke-dasharray/g)].map(m=>m[1]).sort();
+  expect(dashed).toEqual(['cdn','cms','pipe','regional','site']);
+  // a document with one provider shows one provider in its legend
+  const v=getVisual(slate());v.nodes=v.nodes!.filter(n=>n.id==='cdn'||n.id==='entra'||n.id==='pn').map(({status:_s,...n})=>n);delete v.edges;v.groups=v.groups!.filter(g=>g.id==='az1');
+  const small=draw(createVisualDocument(v,'test:small','1.5.0')).svg,smallLegend=small.slice(small.indexOf('uxb-legend'));
+  expect(smallLegend).toContain('Azure service');expect(smallLegend).not.toContain('Databricks');expect(smallLegend).not.toContain('Dashed');expect(smallLegend).not.toContain('Heavy');
+ });
+ it('draws the primary path heavier than other lines',()=>{
+  const{svg}=draw(slate());
+  expect(svg).toMatch(/slate-components-architecture--users--cdn--users--cdn"><path[^>]*stroke-width:2.2px/);
+  expect(svg).toMatch(/slate-components-architecture--pn--pipe--pn--pipe"><path[^>]*stroke-width:1.5px/);
+ });
+ it('escapes authored text',()=>{
+  const v=getVisual(slate());v.nodes![0]!.label='A & <B> "C"';
+  const{svg}=draw(createVisualDocument(v,'test:esc','1.5.0'));wellFormed(svg);expect(svg).toContain('A &amp; &lt;B&gt; &quot;C&quot;');
+ });
+ it('lays out a larger, wider architecture with no overlaps and grows the canvas rather than shrinking text',()=>{
+  const providers=['azure','databricks','custom','external','user'] as const;
+  const nodes=Array.from({length:28},(_,i)=>({id:'n'+i,label:'Component number '+i,detail:'Does some work for part '+(i%5),provider:providers[i%5],group:'z'+(i%7)}));
+  const groups=Array.from({length:7},(_,i)=>({id:'z'+i,label:'Zone '+i+' of the larger system',role:'zone' as const,tier:1+Math.floor(i/2)}));
+  const edges=Array.from({length:14},(_,i)=>({id:'e'+i,from:'n'+(i*2),to:'n'+(i*2+4+(i%3)),...(i%3?{}:{label:'link '+i})})).filter(e=>Number(e.to.slice(1))<28);
+  const v:Visual={id:'larger',kind:'flow',form:'architecture',question:'What is in the larger system?',nodes,edges,groups};
+  const r=draw(createVisualDocument(v,'test:larger','1.5.0'));
+  wellFormed(r.svg);expectClean(r.layout);
+  expect(r.layout.boxes).toHaveLength(28);
+  for(const b of r.layout.boxes)expect(b.nameLines.length).toBeLessThanOrEqual(2);
+ });
+ it('keeps lines out of boxes and ports apart even for a dense graph with back edges that no layout can make tidy',()=>{
+  const providers=['azure','databricks','custom'] as const;
+  const nodes=Array.from({length:20},(_,i)=>({id:'n'+i,label:'Component '+i,provider:providers[i%3],group:'z'+(i%5)}));
+  const groups=Array.from({length:5},(_,i)=>({id:'z'+i,label:'Zone '+i,role:'zone' as const,tier:1+Math.floor(i/2)}));
+  const edges=Array.from({length:30},(_,i)=>({id:'e'+i,from:'n'+(i%20),to:'n'+((i*7+3)%20)})).filter(e=>e.from!==e.to);
+  const v:Visual={id:'dense',kind:'flow',form:'architecture',question:'q',nodes,edges,groups};
+  const r=draw(createVisualDocument(v,'test:dense','1.5.0'));wellFormed(r.svg);expectClean(r.layout,false);
+ });
+ it('refuses other forms and bad widths with located diagnostics',()=>{
+  const flow=createVisualDocument({id:'f',kind:'flow',form:'network',question:'q',nodes:[{id:'n',label:'N'}]},'test:f','1.5.0');
+  const r=renderArchitectureSvg(flow);expect(r.ok).toBe(false);if(!r.ok)expect(r.diagnostics[0]).toMatchObject({code:'PRESENTATION_ARCHITECTURE_SCOPE',path:'/extensions/umf.visual/form'});
+  const w=renderArchitectureSvg(slate(),{width:10});expect(w.ok).toBe(false);
+  const invalid=slate();(invalid.extensions!['umf.visual'] as Visual).nodes![0]!.group='nowhere';expect(renderArchitectureSvg(invalid).ok).toBe(false);
+ });
+});

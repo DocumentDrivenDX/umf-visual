@@ -3,6 +3,8 @@
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
 ## Unreleased
+- Added `umf.visual` 1.5.0 (1.4.0 is frozen as `spec/extensions/visual/1.4.0` and `src/extensions/visual/legacy-1-4.ts`): the `flow/architecture` form (every node in a zone, every root zone has a `tier`, no fifteen-node advice below 40 nodes) and an optional node `provider` (`azure`, `databricks`, `custom`, `external`, `user`). The primary path is an edge with `emphasis: focus`. Existing documents are unchanged; `./schema/1.5.0` and `./manifest/1.5.0` are the new exports and `./schema/1.4.0` now points at the frozen file.
+- Added `renderArchitectureSvg(document, {width?, showTitle?})` and `layoutArchitecture(visual, {width?})` to the `/presentation` entry: a deterministic, browser-free SVG for `flow/architecture` (tier bands, zones side by side, boxes ordered so connected boxes overlap in x, straight verticals where boxes overlap, one jog on its own lane otherwise, hopped crossings, label pills clear of boxes and headers, provider colours and corner badges, a generated legend).
 
 ## 0.8.0 - 2026-12-08
 - Added `renderTimelineSvg(document, {width?})` to the `/presentation` entry: a portable, deterministic SVG for `timeline/history` and `milestones` (events in date order down one axis, exact date and label per row, 560 units wide by default). It needs no Graphviz or Lini, and discloses that spacing is categorical.

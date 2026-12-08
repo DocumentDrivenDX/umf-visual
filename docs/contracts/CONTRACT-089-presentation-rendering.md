@@ -830,3 +830,42 @@ spacing is categorical and the result's approximation says so. It refuses what t
 history projection refuses and a width outside 320 to 1600. The Graphviz history
 plan declares `execution: neato / fixed`; a host that lays that DOT out with `dot`
 instead of `neato -n2` ignores the fixed positions and stacks the cards.
+
+`renderArchitectureSvg(document, {width?, showTitle?})`, exported by `/presentation`
+with the geometry function `layoutArchitecture`, draws a `flow/architecture`
+document (`umf.visual` 1.5.0) as a deterministic SVG with no native runtime and no
+browser. It is not a `compilePresentation` backend: it returns the SVG, its size,
+the computed layout (boxes, zones, routes, label pills), an element map for every
+group, node and edge, and the omissions it makes (walkthrough steps, annotations,
+declared shapes other than a rounded rectangle). It refuses other documents with
+`PRESENTATION_ARCHITECTURE_SCOPE` and a width outside 640 to 4000
+(`PRESENTATION_ARCHITECTURE_WIDTH`); an invalid document returns its validation
+diagnostics. The default canvas is 1500 units wide and grows, never shrinks text,
+when a band needs more room.
+
+Layout rules (normative for this renderer):
+
+1. Each distinct root-group `tier` is a full-width band, top to bottom in tier
+   order; zones of one band sit side by side. Nested groups are drawn as part of
+   their root zone and reported.
+2. Boxes of a band are ordered by barycentre sweeps and a deterministic search
+   (fixed-seed restarts) so connected boxes overlap in x and lines do not cross.
+3. A line between boxes in different bands whose x-spans overlap, with a free
+   column through the bands between, is one straight vertical in the overlap. Any
+   other line has one orthogonal jog on its own lane in the gap beside one end; a
+   line with no free column has two jogs. Boxes next to each other in a band join
+   side to side; other same-band lines run over the band on a lane.
+4. Ports on one box edge are at least 16 units apart; lines never pass through a
+   box and never run on top of each other; a horizontal run hops a line it crosses.
+5. A label pill sits on its own line in a gap (or between side-to-side boxes),
+   clear of boxes, other pills, other lines and zone headers. A zone header slides
+   right until clear of every line, then wraps to two lines; when neither fits it is
+   drawn with a white halo and the layout lists a warning.
+6. Box names are 20 units, details 16.5, labels and headers at least 15.5 on the
+   default 1500-unit canvas (about 10 pt when printed 6.5 inches wide). A box's
+   fill and outline come from its `provider` (Azure `#0F6CBD`, Databricks
+   `#C2570C`, custom `#1B7A6E`, anything else grey) with a corner badge (A, the
+   Databricks mark, `</>`); `decided` and `unknown` boxes are dashed; an edge with
+   `emphasis: focus` is heavy. The legend lists only what the drawing uses.
+
+The same document always produces the same bytes.

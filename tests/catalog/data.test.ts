@@ -33,7 +33,7 @@ describe('visual interchange catalogue data', () => {
     const schemaDefinition = JSON.parse(await readFile('spec/extensions/visual/schema.json', 'utf8')) as any;
     expect(catalog.language.schema.schema).toEqual(schemaDefinition);
     expect(Object.keys(schemaDefinition.$defs)).toHaveLength(23);
-    expect(schemaDefinition.$id).toBe('urn:umf:visual:1.4.0');
+    expect(schemaDefinition.$id).toBe('urn:umf:visual:1.5.0');
     expect(schemaDefinition.$defs.multiplicity).toBeDefined();
     expect(schemaDefinition.$defs.layout).toBeDefined();
     expect(schemaDefinition.$defs.annotation).toBeDefined();
@@ -54,7 +54,9 @@ describe('visual interchange catalogue data', () => {
     expect(catalog.capabilities).toEqual(interchangeCapabilities);
     expect(new Set(catalog.items.map(item => item.kind)).size).toBe(7);
     const actualForms = new Set(catalog.items.map(item => `${item.kind}/${item.form}`));
+    // flow/architecture (1.5.0) has no qualified native interchange, so its example lives in fixtures/visual/architecture, outside the 53-example corpus.
     const expectedForms = new Set(Object.entries(visualForms).flatMap(([kind, forms]) => forms.map(form => `${kind}/${form}`)));
+    expectedForms.delete('flow/architecture');
     expect(actualForms).toEqual(expectedForms);
     expect(catalog.language.forms.kinds).toEqual(Object.entries(visualForms).map(([kind, forms]) => ({kind, forms: [...forms]})));
     expect(catalog.language.forms.kinds.map(item => item.kind).sort()).toEqual([...schemaDefinition.properties.kind.enum].sort());

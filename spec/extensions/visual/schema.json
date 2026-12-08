@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:umf:visual:1.4.0",
-  "title": "UMF visual vocabulary 1.4.0",
+  "$id": "urn:umf:visual:1.5.0",
+  "title": "UMF visual vocabulary 1.5.0",
   "type": "object",
   "required": [
     "id",
@@ -30,6 +30,7 @@
         "pipeline",
         "zoned",
         "lanes",
+        "architecture",
         "lifelines",
         "ladder",
         "stack",
@@ -335,6 +336,15 @@
           "type": "string",
           "pattern": "^[a-z0-9]+(?:[_-]+[a-z0-9]+)*$",
           "maxLength": 128
+        },
+        "provider": {
+          "enum": [
+            "azure",
+            "databricks",
+            "custom",
+            "external",
+            "user"
+          ]
         }
       }
     },

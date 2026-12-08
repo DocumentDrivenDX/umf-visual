@@ -1,0 +1,322 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:slate-components-architecture",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.5.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "slate-components-architecture",
+      "kind": "flow",
+      "form": "architecture",
+      "title": "The Slate's components and connections",
+      "question": "Which Azure, Databricks and custom-code components make up the Slate, and how are they connected?",
+      "takeaway": "Custom code (red) runs on Databricks platform services; Azure supplies identity, the edge cache, storage and the private network. Firm systems connect only through the data pipeline. Lakehouse Sync replicates Lakebase into Unity Catalog for analytics and regional copies.",
+      "audience": "executive",
+      "source": {
+        "path": "WS-01 Architecture Blueprinting/docs/helix/02-design/theslate-databricks-architecture.md"
+      },
+      "nodes": [
+        {
+          "id": "users",
+          "label": "Firm users",
+          "detail": "readers and 50+ editors, via Citrix",
+          "role": "actor",
+          "group": "u",
+          "provider": "user"
+        },
+        {
+          "id": "gh",
+          "label": "GitHub Actions",
+          "detail": "bundle deploy",
+          "role": "external",
+          "group": "u",
+          "provider": "external"
+        },
+        {
+          "id": "cdn",
+          "label": "Azure Front Door",
+          "detail": "edge cache, in front of the reader site",
+          "role": "external",
+          "status": "unknown",
+          "group": "az1",
+          "provider": "azure"
+        },
+        {
+          "id": "entra",
+          "label": "Microsoft Entra ID",
+          "detail": "single sign-on",
+          "role": "external",
+          "group": "az1",
+          "provider": "azure"
+        },
+        {
+          "id": "site",
+          "label": "Reader site",
+          "detail": "Next.js, SAM answers",
+          "role": "own",
+          "status": "decided",
+          "group": "code",
+          "provider": "custom"
+        },
+        {
+          "id": "cms",
+          "label": "CMS",
+          "detail": "React, FastAPI, page builder",
+          "role": "own",
+          "status": "decided",
+          "group": "code",
+          "provider": "custom"
+        },
+        {
+          "id": "pipe",
+          "label": "Data pipeline",
+          "detail": "Lakeflow Job",
+          "role": "own",
+          "status": "decided",
+          "group": "code",
+          "provider": "custom"
+        },
+        {
+          "id": "lakebase",
+          "label": "Lakebase",
+          "detail": "PostgreSQL, pgvector, HA",
+          "role": "platform",
+          "group": "dbx",
+          "provider": "databricks"
+        },
+        {
+          "id": "volume",
+          "label": "Unity Catalog volume",
+          "detail": "documents",
+          "role": "platform",
+          "group": "dbx",
+          "provider": "databricks"
+        },
+        {
+          "id": "delta",
+          "label": "Delta tables",
+          "detail": "Unity Catalog replica of Lakebase, for analytics",
+          "role": "platform",
+          "group": "dbx",
+          "provider": "databricks"
+        },
+        {
+          "id": "gateway",
+          "label": "AI gateway",
+          "detail": "routes to Model Serving; SAM and page builder",
+          "role": "platform",
+          "group": "dbx",
+          "provider": "databricks"
+        },
+        {
+          "id": "tele",
+          "label": "Telemetry",
+          "detail": "tables, dashboards, alerts",
+          "role": "platform",
+          "group": "dbx",
+          "provider": "databricks"
+        },
+        {
+          "id": "regional",
+          "label": "Regional Lakebase and reader site",
+          "detail": "UK South, Japan East; fallback only",
+          "role": "platform",
+          "status": "unknown",
+          "group": "reg",
+          "provider": "databricks"
+        },
+        {
+          "id": "adls",
+          "label": "ADLS Gen2 (Blob)",
+          "detail": "storage account behind the volume; type, tier, redundancy to confirm",
+          "role": "external",
+          "group": "az2",
+          "provider": "azure"
+        },
+        {
+          "id": "pn",
+          "label": "Private network",
+          "detail": "gateway and site-to-site",
+          "role": "external",
+          "group": "az1",
+          "provider": "azure"
+        },
+        {
+          "id": "firm",
+          "label": "Firm systems",
+          "detail": "file share, matter lookup",
+          "role": "external",
+          "group": "fn",
+          "provider": "external"
+        }
+      ],
+      "edges": [
+        {
+          "id": "users--cdn",
+          "from": "users",
+          "to": "cdn",
+          "label": "pages",
+          "emphasis": "focus"
+        },
+        {
+          "id": "users--entra",
+          "from": "users",
+          "to": "entra",
+          "label": "sign in"
+        },
+        {
+          "id": "users--cms",
+          "from": "users",
+          "to": "cms",
+          "label": "edit, publish"
+        },
+        {
+          "id": "cdn--site",
+          "from": "cdn",
+          "to": "site",
+          "label": "on a miss",
+          "emphasis": "focus"
+        },
+        {
+          "id": "gh--site",
+          "from": "gh",
+          "to": "site",
+          "label": "deploy"
+        },
+        {
+          "id": "site--lakebase",
+          "from": "site",
+          "to": "lakebase",
+          "label": "pages, rights",
+          "kind": "data"
+        },
+        {
+          "id": "cms--lakebase",
+          "from": "cms",
+          "to": "lakebase",
+          "label": "drafts",
+          "kind": "data"
+        },
+        {
+          "id": "site--volume",
+          "from": "site",
+          "to": "volume",
+          "label": "files",
+          "kind": "data"
+        },
+        {
+          "id": "site--gateway",
+          "from": "site",
+          "to": "gateway",
+          "label": "SAM"
+        },
+        {
+          "id": "pipe--lakebase",
+          "from": "pipe",
+          "to": "lakebase",
+          "label": "matter data",
+          "kind": "data"
+        },
+        {
+          "id": "pipe--volume",
+          "from": "pipe",
+          "to": "volume",
+          "label": "documents",
+          "kind": "data"
+        },
+        {
+          "id": "site--tele",
+          "from": "site",
+          "to": "tele",
+          "label": "traces, events",
+          "kind": "data"
+        },
+        {
+          "id": "lakebase--delta",
+          "from": "lakebase",
+          "to": "delta",
+          "label": "Lakehouse Sync",
+          "kind": "data"
+        },
+        {
+          "id": "delta--regional",
+          "from": "delta",
+          "to": "regional",
+          "label": "synced table",
+          "kind": "data"
+        },
+        {
+          "id": "volume--adls",
+          "from": "volume",
+          "to": "adls",
+          "label": "stored in",
+          "kind": "data"
+        },
+        {
+          "id": "firm--pn",
+          "from": "firm",
+          "to": "pn",
+          "label": "site-to-site"
+        },
+        {
+          "id": "pn--pipe",
+          "from": "pn",
+          "to": "pipe",
+          "label": "read",
+          "kind": "data"
+        }
+      ],
+      "groups": [
+        {
+          "id": "u",
+          "label": "Users and delivery",
+          "role": "zone",
+          "tier": 1
+        },
+        {
+          "id": "az1",
+          "label": "Azure: edge, identity and network, US East",
+          "role": "zone",
+          "tier": 2
+        },
+        {
+          "id": "code",
+          "label": "Custom code: The Slate (runs on Databricks)",
+          "role": "zone",
+          "tier": 3
+        },
+        {
+          "id": "dbx",
+          "label": "Databricks platform, US East workspace",
+          "role": "zone",
+          "tier": 4
+        },
+        {
+          "id": "reg",
+          "label": "Databricks, regional workspaces",
+          "role": "zone",
+          "tier": 5
+        },
+        {
+          "id": "az2",
+          "label": "Azure: storage, US East",
+          "role": "zone",
+          "tier": 5
+        },
+        {
+          "id": "fn",
+          "label": "Firm network",
+          "role": "zone",
+          "tier": 2
+        }
+      ],
+      "omissions": [
+        "Backups and environments are in the text. Regional copies in UK South and Japan East are the fallback only (Figure 4)."
+      ]
+    }
+  },
+  "modules": []
+}
