@@ -1,6 +1,6 @@
 # CONTRACT-083: Visual vocabulary
 
-**Profiles:** frozen `umf.visual` 1.0.0/1.1.0/1.2.0/1.3.0, plus additive 1.4.0 below. **Native representation:** UMF
+**Profiles:** frozen `umf.visual` 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0, plus additive 1.5.0 below. **Native representation:** UMF
 JSON/YAML with the visual package registered. No renderer, layout or Mermaid output is claimed.
 
 ## Purpose
@@ -53,7 +53,7 @@ spans, markers, items, criteria, categories, series) shares one namespace: a rep
 
 | Kind | Forms | Top-level content | Kind block |
 |---|---|---|---|
-| `flow` | `network`, `pipeline`, `zoned`, `lanes` | `nodes` (required), `edges`, `groups` | none |
+| `flow` | `network`, `pipeline`, `zoned`, `lanes`, `architecture` | `nodes` (required), `edges`, `groups` | none |
 | `sequence` | `lifelines`, `ladder` | `groups` (phases) | `sequence` (required) |
 | `structure` | `stack`, `tree`, `nested`, `entities` | `nodes` (required), `groups` | `structure` |
 | `state` | `machine`, `lifecycle` | `nodes` (the states, required) | `state` (required) |
@@ -197,6 +197,7 @@ above carries the meaning and a producer has not shown a case it cannot express.
 |---|---|
 | `flow/pipeline` | Edges other than `return` form no cycle |
 | `flow/zoned` | Every node is in a group; every root group has a `tier` |
+| `flow/architecture` (1.5.0) | As `flow/zoned`; an edge joins two different nodes; the fifteen-node split advice is replaced by advice above 40 nodes (the 500-node limit stands). Open symbolic `node.provider` (`Id`, e.g. `azure`, `databricks`, `aws`, `gcp`, `postgres`, `s3`, `kafka`, `rust`, `umf`, `custom`, `external`, `user`) names the supplier; `group.role: foundation` marks a cross-cutting foundation band; `node.parts[]` declares internal sub-components; `edge.kind: forbidden` marks prohibited connections, `edge.bidirectional` draws two-way arrows (mutually exclusive with `directed: false`), `edge.presentation: implicit` binds edges without resting wires, `edge.emphasis: focus` marks the primary path, and `status` `decided`/`placeholder`/`unknown` renders dashed. Canvas-excluded disclosure fields (`summary`, `statusLabel`, `attributes[]`, `artifacts[]`, `drilldown`), root `invariants[]`, and named `flows[]` feed interactive viewers and text equivalents |
 | `flow/lanes` | Every node is in a `lane` group or a group inside one |
 | `structure/stack` | `structure.layers` is present and every node has a `layer` |
 | `structure/tree` | Exactly one node has no `parent` |

@@ -54,7 +54,7 @@ Capabilities are copied from the public interchange API. Each example item MUST 
 Every current visual JSON instance under `fixtures/visual/` MUST appear once;
 collection index/metadata files are not examples. The gallery contains 50
 fixture instances across forms/ and inventory/ plus separately identified canaries;
-seven kinds, 22 forms and schema `$defs` are language declarations, not examples. Additional canaries MUST be
+seven kinds, 23 forms and schema `$defs` are language declarations, not examples; 22 forms have a catalog example (`flow/architecture`, 1.5.0, is drawn by `renderArchitectureSvg` and its example is `fixtures/visual/architecture/`, outside the interchange corpus and the 53-example denominator). Additional canaries MUST be
 backed by repository files and MUST NOT count as corpus coverage. The build MUST
 verify the current corpus/form inventory rather than silently skip new fixtures.
 

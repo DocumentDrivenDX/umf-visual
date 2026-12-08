@@ -1,0 +1,322 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:portal-platform-architecture",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.5.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "portal-platform-architecture",
+      "kind": "flow",
+      "form": "architecture",
+      "title": "Commerce Portal Components and Connections",
+      "question": "Which cloud, data-platform, and custom application components make up the portal, and how are they connected?",
+      "takeaway": "Custom services run on the primary data platform; the cloud edge supplies identity, caching, storage, and private connectivity. Partner feeds enter only through the ingestion job, and analytics tables replicate into a standby region.",
+      "audience": "executive",
+      "nodes": [
+        {
+          "id": "users",
+          "label": "Portal users",
+          "detail": "customers and catalog editors",
+          "role": "actor",
+          "group": "u",
+          "provider": "user"
+        },
+        {
+          "id": "ci",
+          "label": "CI / CD Pipeline",
+          "detail": "bundle deploy",
+          "role": "external",
+          "group": "u",
+          "provider": "external"
+        },
+        {
+          "id": "cdn",
+          "label": "Edge CDN",
+          "detail": "edge cache in front of storefront",
+          "role": "external",
+          "status": "unknown",
+          "group": "az1",
+          "provider": "azure"
+        },
+        {
+          "id": "sso",
+          "label": "Identity Provider",
+          "detail": "OIDC single sign-on",
+          "role": "external",
+          "group": "az1",
+          "provider": "azure"
+        },
+        {
+          "id": "site",
+          "label": "Storefront app",
+          "detail": "web UI, search assistant",
+          "role": "own",
+          "status": "decided",
+          "group": "code",
+          "provider": "custom"
+        },
+        {
+          "id": "cms",
+          "label": "Catalog studio",
+          "detail": "React, FastAPI, page editor",
+          "role": "own",
+          "status": "decided",
+          "group": "code",
+          "provider": "custom",
+          "beside": [
+            "site"
+          ]
+        },
+        {
+          "id": "pipe",
+          "label": "Ingestion job",
+          "detail": "scheduled batch pipeline",
+          "role": "own",
+          "status": "decided",
+          "group": "code",
+          "provider": "custom"
+        },
+        {
+          "id": "opdb",
+          "label": "Operational DB",
+          "detail": "managed Postgres, vector index, HA",
+          "role": "platform",
+          "group": "dbx",
+          "provider": "databricks"
+        },
+        {
+          "id": "volume",
+          "label": "Managed volume",
+          "detail": "product media & docs",
+          "role": "platform",
+          "group": "dbx",
+          "provider": "databricks"
+        },
+        {
+          "id": "delta",
+          "label": "Analytics tables",
+          "detail": "columnar replica for BI reporting",
+          "role": "platform",
+          "group": "reg",
+          "provider": "databricks"
+        },
+        {
+          "id": "gateway",
+          "label": "AI gateway",
+          "detail": "routes to hosted models",
+          "role": "platform",
+          "group": "dbx",
+          "provider": "databricks"
+        },
+        {
+          "id": "tele",
+          "label": "Telemetry",
+          "detail": "tables, dashboards, alerts",
+          "role": "platform",
+          "group": "dbx",
+          "provider": "databricks"
+        },
+        {
+          "id": "regional",
+          "label": "Standby regional copy",
+          "detail": "secondary regions; read failover",
+          "role": "platform",
+          "status": "unknown",
+          "group": "reg",
+          "provider": "databricks"
+        },
+        {
+          "id": "adls",
+          "label": "Object Storage",
+          "detail": "backing blob container; tier to confirm",
+          "role": "external",
+          "group": "az2",
+          "provider": "azure"
+        },
+        {
+          "id": "pn",
+          "label": "Private network",
+          "detail": "gateway and peered tunnel",
+          "role": "external",
+          "group": "az1",
+          "provider": "azure"
+        },
+        {
+          "id": "partner",
+          "label": "Partner ERP",
+          "detail": "inventory, pricing feeds",
+          "role": "external",
+          "group": "fn",
+          "provider": "external"
+        }
+      ],
+      "edges": [
+        {
+          "id": "users--cdn",
+          "from": "users",
+          "to": "cdn",
+          "label": "pages",
+          "emphasis": "focus"
+        },
+        {
+          "id": "users--sso",
+          "from": "users",
+          "to": "sso",
+          "label": "sign in"
+        },
+        {
+          "id": "users--cms",
+          "from": "users",
+          "to": "cms",
+          "label": "edit, publish"
+        },
+        {
+          "id": "cdn--site",
+          "from": "cdn",
+          "to": "site",
+          "label": "on a miss",
+          "emphasis": "focus"
+        },
+        {
+          "id": "ci--site",
+          "from": "ci",
+          "to": "site",
+          "label": "deploy"
+        },
+        {
+          "id": "site--opdb",
+          "from": "site",
+          "to": "opdb",
+          "label": "pages, rights",
+          "kind": "data"
+        },
+        {
+          "id": "cms--opdb",
+          "from": "cms",
+          "to": "opdb",
+          "label": "drafts",
+          "kind": "data"
+        },
+        {
+          "id": "site--volume",
+          "from": "site",
+          "to": "volume",
+          "label": "assets",
+          "kind": "data"
+        },
+        {
+          "id": "site--gateway",
+          "from": "site",
+          "to": "gateway",
+          "label": "assistant"
+        },
+        {
+          "id": "pipe--opdb",
+          "from": "pipe",
+          "to": "opdb",
+          "label": "catalog data",
+          "kind": "data"
+        },
+        {
+          "id": "pipe--volume",
+          "from": "pipe",
+          "to": "volume",
+          "label": "documents",
+          "kind": "data"
+        },
+        {
+          "id": "site--tele",
+          "from": "site",
+          "to": "tele",
+          "label": "traces, events",
+          "kind": "data"
+        },
+        {
+          "id": "opdb--delta",
+          "from": "opdb",
+          "to": "delta",
+          "label": "table sync",
+          "kind": "data"
+        },
+        {
+          "id": "delta--regional",
+          "from": "delta",
+          "to": "regional",
+          "label": "replicated copy",
+          "kind": "data"
+        },
+        {
+          "id": "volume--adls",
+          "from": "volume",
+          "to": "adls",
+          "label": "stored in",
+          "kind": "data"
+        },
+        {
+          "id": "partner--pn",
+          "from": "partner",
+          "to": "pn",
+          "label": "site-to-site"
+        },
+        {
+          "id": "pn--pipe",
+          "from": "pn",
+          "to": "pipe",
+          "label": "read",
+          "kind": "data"
+        }
+      ],
+      "groups": [
+        {
+          "id": "u",
+          "label": "Users and delivery",
+          "role": "zone",
+          "tier": 1
+        },
+        {
+          "id": "az1",
+          "label": "Cloud edge, identity and network",
+          "role": "zone",
+          "tier": 2
+        },
+        {
+          "id": "code",
+          "label": "Custom application services",
+          "role": "zone",
+          "tier": 3
+        },
+        {
+          "id": "dbx",
+          "label": "Data platform, primary region",
+          "role": "zone",
+          "tier": 4
+        },
+        {
+          "id": "reg",
+          "label": "Analytics replica and failover",
+          "role": "zone",
+          "tier": 5
+        },
+        {
+          "id": "az2",
+          "label": "Cloud object storage",
+          "role": "zone",
+          "tier": 5
+        },
+        {
+          "id": "fn",
+          "label": "Partner network",
+          "role": "zone",
+          "tier": 2
+        }
+      ],
+      "omissions": [
+        "Backup schedules and non-production environments are documented separately."
+      ]
+    }
+  },
+  "modules": []
+}

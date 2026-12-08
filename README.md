@@ -14,7 +14,7 @@ payload, native source and rendered output for each target.
 
 | Area | Status |
 | --- | --- |
-| Vocabulary `umf.visual` 1.0.0 to 1.4.0, validate/read/write/create/edit APIs | Released; unit-tested. Default authoring model is 1.0.0, newer models are opt-in |
+| Vocabulary `umf.visual` 1.0.0 to 1.5.0, validate/read/write/create/edit APIs | Released; unit-tested. Default authoring model is 1.0.0, newer models are opt-in |
 | Presentation compilers and native interchange for DOT, Mermaid 12.2.0, Lini 1.1.0 | Released; nightly CI renders every catalog example with the real engines (Graphviz, Mermaid in Chromium, Lini WASM) |
 | Browser Lini renderer (`/renderers/lini`) | Released; tested in Chromium |
 | Excalidraw scene v2 | Editable presentations for all 22 catalog forms with reported approximations and omissions. Experimental flow/network edit adoption and exact scene replay. Tested in Excalidraw 0.18.1 under headless Chromium. |

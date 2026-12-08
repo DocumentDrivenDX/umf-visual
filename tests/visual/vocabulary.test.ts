@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {test,expect} from 'bun:test';
-import {readdirSync} from 'node:fs';
+import {readdirSync,readFileSync} from 'node:fs';
 import {readVisualDocument,writeVisualDocument,inspectVisual,getVisual,editVisual,createVisualDocument,visualForms,visualDateValue,visualRegistry,type Visual} from '../../src';
 import {validateDocument,copyJson,type Document} from '@umf/core';
 const folders=['inventory','forms'];
@@ -31,8 +31,10 @@ test('@covers US-093-AC1: every inventory visual and one example per form round-
  expect(index.rows.filter(r=>r.row==='beacon-ci')[0]!.documents).toHaveLength(3);
  // The example set covers every form of every kind.
  const seen=new Set([...texts.keys()].map(id=>{const v=visual(fresh(id));return v.kind+'/'+v.form;}));
+ // Forms newer than 1.1.0 have their examples in fixtures/visual/architecture, outside the interchange corpus (no native profile qualifies them).
+ for(const f of readdirSync('fixtures/visual/architecture').filter(f=>f.endsWith('.json'))){const doc=readVisualDocument(readFileSync('fixtures/visual/architecture/'+f,'utf8'),'json');expect(inspectVisual(doc).valid).toBe(true);seen.add(visual(doc).kind+'/'+visual(doc).form);}
  const forms=Object.entries(visualForms).flatMap(([kind,list])=>list.map(form=>kind+'/'+form));
- expect(forms).toHaveLength(22);for(const form of forms)expect(seen.has(form),form).toBe(true);
+ expect(forms).toHaveLength(23);for(const form of forms)expect(seen.has(form),form).toBe(true);
  const copy=getVisual(fresh('helix-context'));copy.nodes!.pop();
  expect(getVisual(fresh('helix-context')).nodes).toHaveLength(7);
 });

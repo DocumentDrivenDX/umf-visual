@@ -3,6 +3,7 @@ import {inspectVisual as inspectLegacy} from './legacy-1-0.js';
 import {visualRegistry as visualRegistry11, inspectVisual as inspectVisual11} from './legacy-1-1.js';
 import {visualRegistry as visualRegistry12, inspectVisual as inspectVisual12} from './legacy-1-2.js';
 import {visualRegistry as visualRegistry13, inspectVisual as inspectVisual13} from './legacy-1-3.js';
+import {visualRegistry as visualRegistry14, inspectVisual as inspectVisual14} from './legacy-1-4.js';
 import legacyManifest from '../../../spec/extensions/visual/1.0.0/package.json';
 import manifest from '../../../spec/extensions/visual/package.json';
 import {Registry,validateDocument,copyJson,readDocument,writeDocument,UmfError,pointer,type Document,type Json,type Diagnostic,type ExtensionPackage,type Validation} from '@umf/core';
@@ -10,8 +11,8 @@ import type {VisualDefs,VisualShape} from './generated';
 export const VISUAL_EXTENSION='umf.visual';
 // Preserve released authoring defaults; 1.1.0 is an explicit opt-in.
 export const VISUAL_VERSION='1.0.0';
-export const LATEST_VISUAL_VERSION='1.4.0';
-export type VisualVersion=typeof VISUAL_VERSION|'1.1.0'|'1.2.0'|'1.3.0'|typeof LATEST_VISUAL_VERSION;
+export const LATEST_VISUAL_VERSION='1.5.0';
+export type VisualVersion=typeof VISUAL_VERSION|'1.1.0'|'1.2.0'|'1.3.0'|'1.4.0'|typeof LATEST_VISUAL_VERSION;
 export const visualPackage=legacyManifest as unknown as ExtensionPackage;
 export const latestVisualPackage=manifest as unknown as ExtensionPackage;
 export type {VisualDefs,VisualShape} from './generated';
@@ -27,7 +28,7 @@ export type VisualPort=VisualDefs['port'];
 export type VisualIdentification=NonNullable<NonNullable<VisualDefs['structure']['references']>[number]['identification']>;
 // Which forms belong to each kind: a semantic rule (VISUAL_FORM), checked here against the schema's kinds and forms.
 export const visualForms={
- flow:['network','pipeline','zoned','lanes'],
+ flow:['network','pipeline','zoned','lanes','architecture'],
  sequence:['lifelines','ladder'],
  structure:['stack','tree','nested','entities'],
  state:['machine','lifecycle'],
@@ -48,6 +49,11 @@ export type VisualEdge=VisualDefs['edge'];
 /** When an unnumbered step happens; a step with none is numbered in order. */
 export type VisualStepWhen=NonNullable<VisualDefs['step']['when']>;
 export type VisualStep=VisualDefs['step'];
+export type VisualProvider=NonNullable<VisualDefs['node']['provider']>;
+export type VisualAttribute=VisualDefs['attribute'];
+export type VisualPart=VisualDefs['part'];
+export type VisualInvariant=VisualDefs['invariant'];
+export type VisualFlow=VisualDefs['flow'];
 export type VisualMessage=VisualDefs['sequence']['messages'][number];
 export type VisualSequenceNote=NonNullable<VisualDefs['sequence']['notes']>[number];
 export type VisualCardinality=VisualDefs['cardinality'];
@@ -80,7 +86,7 @@ const walkthroughKinds:VisualKind[]=['flow','sequence','state','timeline'];
 const graphKinds:VisualKind[]=['flow','structure','state'];
 const sequenceRoles=['phase','loop','alternative'];
 // Resource limits make a visual invalid; legibility is advice (advise), which a profile such as HELIX's may enforce.
-const MAX_NODES=500,MAX_CONNECTIONS=10_000,SPLIT_NODES=15,ADVISED_NODES=7,ADVISED_PARTICIPANTS=8;
+const MAX_NODES=500,MAX_CONNECTIONS=10_000,SPLIT_NODES=15,ARCHITECTURE_NODES=40,ADVISED_NODES=7,ADVISED_PARTICIPANTS=8;
 const each=<T>(list:T[]|undefined,path:string,visit:(item:T,path:string,index:number)=>void)=>(list??[]).forEach((item,index)=>visit(item,path+'/'+index,index));
 /** Epoch milliseconds of a proleptic-Gregorian UTC time; unlike Date.UTC, years 0–99 stay years 0–99. */
 const utc=(year:number,monthIndex:number,day:number,hour=0,minute=0,second=0)=>{const at=new Date(0);at.setUTCFullYear(year,monthIndex,day);at.setUTCHours(hour,minute,second,0);return at.getTime();};
@@ -126,6 +132,7 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
   const localPorts=new Set<string>();each(node.ports,path+'/ports',(port,portPath)=>{if(localPorts.has(port.id))add('VISUAL_PORT',portPath+'/id','Port id '+JSON.stringify(port.id)+' is already declared on this node');localPorts.add(port.id);});
  });
  if(v.steps&&!walkthroughKinds.includes(v.kind))add('VISUAL_STEPS','/steps','A '+v.kind+' visual has no walkthrough');
+ if(v.flows&&!walkthroughKinds.includes(v.kind))add('VISUAL_STEPS','/flows','A '+v.kind+' visual has no walkthrough flows');
  if((v.nodes?.length??0)>MAX_NODES)add('VISUAL_SIZE','/nodes','More than '+MAX_NODES+' nodes, the resource limit');
  for(const[list,path]of [[v.edges,'/edges'],[v.structure?.references,'/structure/references'],[v.state?.transitions,'/state/transitions'],[v.sequence?.messages,'/sequence/messages']] as const)
   if((list?.length??0)>MAX_CONNECTIONS)add('VISUAL_SIZE',path,'More than '+MAX_CONNECTIONS+' connections, the resource limit');
@@ -139,7 +146,7 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
  };
  const s=v.sequence,st=v.structure,sm=v.state,t=v.timeline,c=v.comparison,m=v.metric;
  const declarations:[{id:string}[]|undefined,string,string][]=[
-  [v.annotations,'annotation','/annotations'],[v.groups,'group','/groups'],[v.nodes,'node','/nodes'],[v.edges,'edge','/edges'],[v.steps,'step','/steps'],
+  [v.annotations,'annotation','/annotations'],[v.invariants,'invariant','/invariants'],[v.groups,'group','/groups'],[v.nodes,'node','/nodes'],[v.edges,'edge','/edges'],[v.steps,'step','/steps'],[v.flows,'flow','/flows'],
   [s?.participants,'participant','/sequence/participants'],[s?.messages,'message','/sequence/messages'],[s?.notes,'sequence note','/sequence/notes'],
   [st?.layers,'layer','/structure/layers'],[st?.references,'reference','/structure/references'],
   [sm?.transitions,'transition','/state/transitions'],
@@ -149,7 +156,9 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
   [m?.axis?.kind==='category'?m.axis.categories:undefined,'category','/metric/axis/categories'],[m?.series,'series','/metric/series']
  ];
  for(const[list,sort,path]of declarations)each(list,path,(item,at)=>declare(item.id,sort,at));
- const groupRoles=v.kind==='sequence'?sequenceRoles:['zone','boundary','lane','tier','region'];
+ each(v.nodes,'/nodes',(node,path)=>each(node.parts,path+'/parts',(part,at)=>{if(part.id!==undefined)declare(part.id,'part',at);}));
+ each(v.flows,'/flows',(flow,path)=>each(flow.steps,path+'/steps',(step,at)=>declare(step.id,'step',at)));
+ const groupRoles=v.kind==='sequence'?sequenceRoles:['zone','boundary','lane','tier','region','foundation'];
  each(v.groups,'/groups',(group,path)=>{
   resolve(group.parent,['group'],path+'/parent');
   if(!groupRoles.includes(group.role))add('VISUAL_FORM_RULE',path+'/role','A '+v.kind+' group is one of '+groupRoles.join(', '));
@@ -158,15 +167,19 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
  const portsByNode=new Map((v.nodes??[]).map(node=>[node.id,new Set((node.ports??[]).map(port=>port.id))]));
  each(v.edges,'/edges',(edge,path)=>{
   resolve(edge.from,['node'],path+'/from');resolve(edge.to,['node'],path+'/to');
+  if(edge.bidirectional===true&&edge.directed===false)add('VISUAL_VALUE',path+'/bidirectional','An undirected edge cannot also be bidirectional');
   if(edge.fromPort!==undefined&&!portsByNode.get(edge.from)?.has(edge.fromPort))add('VISUAL_PORT',path+'/fromPort','Node '+JSON.stringify(edge.from)+' declares no port '+JSON.stringify(edge.fromPort));
   if(edge.toPort!==undefined&&!portsByNode.get(edge.to)?.has(edge.toPort))add('VISUAL_PORT',path+'/toPort','Node '+JSON.stringify(edge.to)+' declares no port '+JSON.stringify(edge.toPort));
  });
- each(v.steps,'/steps',(step,path)=>{
+ each(v.invariants,'/invariants',(invariant,path)=>{each(invariant.scope,path+'/scope',(id,at)=>resolve(id,[],at));});
+ const validateStep=(step:VisualStep,path:string)=>{
   each(step.focus,path+'/focus',(id,at)=>resolve(id,[],at));
   // An unnumbered step's mark says when it happens: its when's words, or its tag.
   if(step.when==='other'&&step.tag===undefined)add('VISUAL_STEPS',path+'/tag','A step whose when is other names it with a tag');
   if(step.tag!==undefined&&step.when===undefined)add('VISUAL_STEPS',path+'/when','A tag marks an unnumbered step; give the step a when');
- });
+ };
+ each(v.steps,'/steps',validateStep);
+ each(v.flows,'/flows',(flow,path)=>each(flow.steps,path+'/steps',validateStep));
  each(s?.messages,'/sequence/messages',(message,path)=>{resolve(message.from,['participant'],path+'/from');resolve(message.to,['participant'],path+'/to');resolve(message.group,['group'],path+'/group');});
  each(s?.notes,'/sequence/notes',(note,path)=>{
   if((note.before===undefined)===(note.after===undefined))add('VISUAL_SEQUENCE_NOTE',path,'A note has exactly one before or after message anchor');
@@ -315,6 +328,12 @@ const formRules:Partial<Record<VisualForm,(v:Visual,problem:Problem)=>void>>={
   each(v.nodes,'/nodes',(node,path)=>{if(node.group===undefined)problem(path,'Every node in a zoned flow is in a group');});
   each(v.groups,'/groups',(group,path)=>{if(group.parent===undefined&&group.tier===undefined)problem(path,'Every root group in a zoned flow has a tier');});
  },
+ architecture:(v,problem)=>{
+  formRules.zoned!(v,problem);
+  const ids=new Set((v.nodes??[]).map(n=>n.id));
+  each(v.edges,'/edges',(edge,path)=>{if(edge.from===edge.to&&ids.has(edge.from))problem(path,'An architecture edge joins two different components');});
+  each(v.nodes,'/nodes',(node,path)=>{for(const other of node.beside??[]){if(other===node.id)problem(path+'/beside','A component is not beside itself');else if(!ids.has(other))problem(path+'/beside','beside names a node that does not exist: '+other);}});
+ },
  lanes:(v,problem)=>each(v.nodes,'/nodes',(node,path)=>{if(!groupChain(v,node.group).some(g=>g.role==='lane'))problem(path,'Every node in a lanes flow is in a lane');}),
  stack:(v,problem)=>{
   if(!v.structure?.layers)problem('/structure','A stack declares layers');
@@ -364,25 +383,26 @@ function advise(payload:unknown):Diagnostic[]{
  const v=payload as Partial<Visual>|undefined,out:Diagnostic[]=[];const at='/extensions/'+VISUAL_EXTENSION;
  if(!v||typeof v!=='object')return out;
  if(graphKinds.includes(v.kind as VisualKind)&&Array.isArray(v.nodes)){
-  if(v.nodes.length>SPLIT_NODES)out.push({code:'VISUAL_SPLIT',path:at+'/nodes',message:v.nodes.length+' nodes; above fifteen, split the visual',severity:'warning'});
+  if(v.form==='architecture'){if(v.nodes.length>ARCHITECTURE_NODES)out.push({code:'VISUAL_SPLIT',path:at+'/nodes',message:v.nodes.length+' nodes; above '+ARCHITECTURE_NODES+', split the architecture',severity:'warning'});}
+  else if(v.nodes.length>SPLIT_NODES)out.push({code:'VISUAL_SPLIT',path:at+'/nodes',message:v.nodes.length+' nodes; above fifteen, split the visual',severity:'warning'});
   else if(v.nodes.length>ADVISED_NODES)out.push({code:'VISUAL_DENSITY',path:at+'/nodes',message:v.nodes.length+' nodes; five to seven read best',severity:'warning'});
  }
  const participants=v.sequence?.participants;
  if(Array.isArray(participants)&&participants.length>ADVISED_PARTICIPANTS)out.push({code:'VISUAL_DENSITY',path:at+'/sequence/participants',message:participants.length+' participants; a sequence reads best with eight or fewer',severity:'warning'});
  return out;
 }
-export function visualRegistry():Registry{return visualRegistry13().register(latestVisualPackage,semantics);}
+export function visualRegistry():Registry{return visualRegistry14().register(latestVisualPackage,semantics);}
 // Registration compiles the payload schema; the API reuses one registry, which nothing mutates after registration.
 let shared:Registry|undefined;
 const registry=()=>shared??=visualRegistry();
 export function inspectVisual(document:Document):VisualInspection {
  const version=document.vocabularies[VISUAL_EXTENSION]?.version;
- const advice=version==='1.0.0'?inspectLegacy(document).advice:version==='1.1.0'?inspectVisual11(document).advice:version==='1.2.0'?inspectVisual12(document).advice:version==='1.3.0'?inspectVisual13(document).advice:advise(document.extensions?.[VISUAL_EXTENSION]);
+ const advice=version==='1.0.0'?inspectLegacy(document).advice:version==='1.1.0'?inspectVisual11(document).advice:version==='1.2.0'?inspectVisual12(document).advice:version==='1.3.0'?inspectVisual13(document).advice:version==='1.4.0'?inspectVisual14(document).advice:advise(document.extensions?.[VISUAL_EXTENSION]);
  return {...validateDocument(document,registry()),advice};
 }
 function requireProfile(doc:Document):void {
  const payload=doc.extensions?.[VISUAL_EXTENSION];
- if(![VISUAL_VERSION,'1.1.0','1.2.0','1.3.0',LATEST_VISUAL_VERSION].includes(doc.vocabularies[VISUAL_EXTENSION]?.version??'')||!payload||typeof payload!=='object'||Array.isArray(payload))throw new UmfError('VISUAL_PROFILE','Expected umf.visual 1.0.0, 1.1.0, 1.2.0, 1.3.0 or 1.4.0 and a document-level visual');
+ if(![VISUAL_VERSION,'1.1.0','1.2.0','1.3.0','1.4.0',LATEST_VISUAL_VERSION].includes(doc.vocabularies[VISUAL_EXTENSION]?.version??'')||!payload||typeof payload!=='object'||Array.isArray(payload))throw new UmfError('VISUAL_PROFILE','Expected umf.visual 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0 or 1.5.0 and a document-level visual');
 }
 function requireValid(doc:Document):void {const result=inspectVisual(doc);if(!result.valid)throw new UmfError('VISUAL_DOCUMENT',JSON.stringify(result.diagnostics));}
 export function readVisualDocument(text:string,format:'json'|'yaml'='yaml'):Document{const doc=readDocument(text,format);requireProfile(doc);requireValid(doc);return doc;}
@@ -404,11 +424,11 @@ export function editVisual(doc:Document,update:(visual:Visual)=>Visual):Document
 }
 
 /** Explicit opt-in to corrected 1.1 semantics or the additive 1.2 vocabulary; never rewrites native companions. */
-export function upgradeVisualDocument(document:Document,targetVersion:'1.1.0'|'1.2.0'|'1.3.0'|'1.4.0'='1.1.0'):Document {
- if(targetVersion!=='1.1.0'&&targetVersion!=='1.2.0'&&targetVersion!=='1.3.0'&&targetVersion!=='1.4.0')throw new UmfError('VISUAL_UPGRADE_TARGET','Choose upgrade target 1.1.0, 1.2.0, 1.3.0 or 1.4.0');
+export function upgradeVisualDocument(document:Document,targetVersion:'1.1.0'|'1.2.0'|'1.3.0'|'1.4.0'|'1.5.0'='1.1.0'):Document {
+ if(targetVersion!=='1.1.0'&&targetVersion!=='1.2.0'&&targetVersion!=='1.3.0'&&targetVersion!=='1.4.0'&&targetVersion!=='1.5.0')throw new UmfError('VISUAL_UPGRADE_TARGET','Choose upgrade target 1.1.0, 1.2.0, 1.3.0, 1.4.0 or 1.5.0');
  requireProfile(document);
  const currentVersion=document.vocabularies[VISUAL_EXTENSION]?.version;
- const rank:Record<string,number>={'1.0.0':0,'1.1.0':1,'1.2.0':2,'1.3.0':3,'1.4.0':4};
+ const rank:Record<string,number>={'1.0.0':0,'1.1.0':1,'1.2.0':2,'1.3.0':3,'1.4.0':4,'1.5.0':5};
  if((rank[currentVersion??'']??-1)>(rank[targetVersion]??-1))throw new UmfError('VISUAL_DOWNGRADE','A visual document cannot be downgraded by upgradeVisualDocument');
  const result=copyJson(document) as unknown as Document;
  result.vocabularies[VISUAL_EXTENSION]={...result.vocabularies[VISUAL_EXTENSION],version:targetVersion};
