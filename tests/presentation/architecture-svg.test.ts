@@ -239,10 +239,11 @@ describe('architecture SVG',()=>{
   }
   expect(eco.layout.implicitEdges).toHaveLength(7);
   expect(eco.layout.hasPlanned).toBe(true);
+  expect(eco.layout.boxes.find(b=>b.id==='studio')?.parts).toHaveLength(2);
   expect(eco.svg).toContain('var(--umf-arch-');
   expect(eco.svg).toContain('data-role="foundation"');
   expect(eco.svg).toContain('data-reveal="on-focus"');
-  expect(eco.svg).toContain('data-edge="studio--uxbuilder"');
+  expect(eco.svg).toContain('data-edge="studio--batten"');
   expect(eco.svg).not.toContain('uxb-legend');
   const intl=draw(aiqInt());wellFormed(intl.svg);expectClean(intl.layout,true);
   expect(intl.layout.hasPlanned).toBe(true);

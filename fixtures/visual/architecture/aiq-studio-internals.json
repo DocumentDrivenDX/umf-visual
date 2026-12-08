@@ -15,6 +15,22 @@
       "question": "How do UX Builder Studio's internal runtime containers and external services interact?",
       "takeaway": "Every app edit goes through typed studio operations validated by the UMF worker, while catalog and model calls run strictly as the signed-in user.",
       "audience": "developer",
+      "invariants": [
+        {
+          "id": "inv-user-token",
+          "label": "Act-As-User Auth",
+          "value": "ADR-002",
+          "detail": "Unity Catalog SQL and Model Serving calls forward the signed-in user's identity rather than a shared service principal.",
+          "scope": ["user", "api", "agent", "uc", "ext", "api--uc", "agent--ext"]
+        },
+        {
+          "id": "inv-typed-ops",
+          "label": "UMF-Validated Edits",
+          "value": "umf.app / ux / connect",
+          "detail": "The App Expert never mutates definitions directly; every edit goes through Studio API typed operations validated by the UMF worker.",
+          "scope": ["agent", "api", "umfworker", "agent--api", "api--umfworker"]
+        }
+      ],
       "groups": [
         {
           "id": "surface",
@@ -163,6 +179,34 @@
         { "id": "umfworker--battenhost", "from": "umfworker", "to": "battenhost", "label": "batten.application", "kind": "control" },
         { "id": "agent--ext", "from": "agent", "to": "ext", "label": "model API (as user)", "kind": "action" },
         { "id": "battenhost--uc", "from": "battenhost", "to": "uc", "label": "publish env (next)", "status": "decided" }
+      ],
+      "flows": [
+        {
+          "id": "flow-agent-edit",
+          "title": "1. App Expert Edit Turn",
+          "summary": "A builder prompts the App Expert over WebSocket rooms; edits are applied through typed Studio operations and UMF validation.",
+          "invariant": "All mutations pass through Studio API + UMF worker checks before touching Postgres.",
+          "steps": [
+            {
+              "id": "step-edit-1",
+              "title": "Prompt over OUI Realtime",
+              "caption": "The browser sends a turn over WebSocket rooms through OUI Realtime + Valkey to the App Expert worker.",
+              "focus": ["user", "ui", "realtime", "agent", "user--ui", "ui--realtime", "realtime--agent"]
+            },
+            {
+              "id": "step-edit-2",
+              "title": "Model call & typed studio op",
+              "caption": "The App Expert calls Model Serving as the signed-in user and submits typed studio operations to Studio API.",
+              "focus": ["agent", "ext", "api", "agent--ext", "agent--api"]
+            },
+            {
+              "id": "step-edit-3",
+              "title": "UMF validation & table deploy",
+              "caption": "The UMF worker validates the updated UMF documents and deploys app tables into PostgreSQL / Lakebase.",
+              "focus": ["api", "umfworker", "pg", "api--umfworker", "umfworker--pg", "api--pg"]
+            }
+          ]
+        }
       ]
     }
   },
