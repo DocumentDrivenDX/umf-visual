@@ -44,6 +44,8 @@ export function featuredExamples(catalog: Pick<VisualCatalog, 'items' | 'languag
       const candidates = catalog.items.filter(item => item.kind === kind && item.form === form);
       const choice = candidates.find(item => item.sourcePath.startsWith('fixtures/visual/forms/')) ??
         candidates.find(item => item.origin === 'fixture') ?? candidates[0];
+      // the architecture form is drawn by renderArchitectureSvg from fixtures/visual/architecture, outside the interchange corpus
+      if (!choice && kind === 'flow' && form === 'architecture') continue;
       if (!choice) throw Error(`No gallery example for ${kind}/${form}`);
       featured.add(choice.id);
     }
