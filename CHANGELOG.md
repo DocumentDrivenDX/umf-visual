@@ -3,6 +3,9 @@
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
 ## Unreleased
+- Added `renderTimelineSvg(document, {width?})` to the `/presentation` entry: a portable, deterministic SVG for `timeline/history` and `milestones` (events in date order down one axis, exact date and label per row, 560 units wide by default). It needs no Graphviz or Lini, and discloses that spacing is categorical.
+- Added `compact?: boolean` to `compilePresentation` and `renderLiniPresentation` for a narrow column (a page, not a screen): Graphviz uses smaller default node boxes, wraps edge captions at 20 characters and omits the generated `Tier N` line; Lini uses 176-unit node boxes, wrapped detail text and tighter gaps and padding. Default output is unchanged.
+- Added `staticColors?: boolean` to `renderLiniPresentation`: runs the pinned runtime's `compile_static` (flat colors, no CSS variables or `light-dark()`) for consumers such as PDF/Typst SVG import.
 - Documented how a flow expresses an optional step (`steps[].when: optional` focusing the skippable node and edges), with a worked fixture and tests. No schema or version change.
 
 ## 0.7.0 - 2026-11-24

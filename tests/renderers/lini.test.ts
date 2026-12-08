@@ -56,7 +56,7 @@ test('the public Lini renderer uses pinned browser assets, preserves rich cases,
      omissions:render.omissions,
     }:render),
      custom:value.custom.ok?{ok:true,nativeVersion:value.custom.nativeVersion}:value.custom,
-     refused:value.refused,invalidOptions:value.invalidOptions,tampered:value.tampered,tamperedJavascript:value.tamperedJavascript,maliciousLabel:value.maliciousLabel,
+     colors:value.colors,refused:value.refused,invalidOptions:value.invalidOptions,tampered:value.tampered,tamperedJavascript:value.tamperedJavascript,maliciousLabel:value.maliciousLabel,
    };
   });
   expect(errors).toEqual([]);
@@ -149,6 +149,7 @@ test('the public Lini renderer uses pinned browser assets, preserves rich cases,
   },result.renders[4].svg);
   expect(labels.root).toBe('svg');expect(labels.errors).toBe(0);expect(labels.text).toContain(result.maliciousLabel);
   expect(result.custom).toEqual({ok:true,nativeVersion:'1.1.0'});
+  expect(result.colors).toEqual({themed:true,flat:{ok:true,css:false,svg:true},badStatic:'LINI_OPTIONS'});
   expect(result.refused.ok).toBe(false);expect(result.refused.diagnostics[0].code).toBe('SEMANTIC_TYPE_STRUCTURE');
   expect(result.invalidOptions.ok).toBe(false);expect(result.invalidOptions.diagnostics[0].code).toBe('LINI_RUNTIME_URL');
   expect(result.tampered.ok).toBe(false);expect(result.tampered.diagnostics[0].code).toBe('LINI_RUNTIME');

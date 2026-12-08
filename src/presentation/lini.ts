@@ -120,13 +120,13 @@ const groupColors:Record<string,ColorSet>={
  alternative:{fill:'--rose-wash',stroke:'--rose-deep',color:'--rose-ink'},
 };
 
-function nodeStyle(node:VisualNode,width?:number):{type:string;properties:string[];approximations:Array<[string,string,string]>}{
+function nodeStyle(node:VisualNode,width?:number,compact=false):{type:string;properties:string[];approximations:Array<[string,string,string]>}{
  const palette=node.role?roles[node.role]:undefined;
  const fill=palette?.fill??(node.status?({built:'--green-wash',placeholder:'--amber-wash',decided:'--sky-wash',unknown:'--gray-wash'} as Record<string,string>)[node.status]:undefined);
  const stroke=node.status?statuses[node.status]:palette?.stroke;
  const color=palette?.color??stroke;
  const portLabels=(node.ports??[]).map(port=>portCaption(port).length);
- const portWidth=portLabels.length?Math.max(320,Math.max(...portLabels)*8+190):240;
+ const portWidth=portLabels.length?Math.max(320,Math.max(...portLabels)*8+190):compact?176:240;
  const shape=liniShapeDefinition(node.shape),props=[fill?property('fill',fill):undefined,stroke?property('stroke',stroke):undefined,color?property('color',color):undefined,node.emphasis==='focus'?property('stroke-width',3):node.emphasis==='muted'?property('opacity',0.55):undefined,...(shape?.properties??[]),property('width',width??portWidth)];
  const approximations:Array<[string,string,string]>=[];
  if(node.role)approximations.push(['role',`Node role ${node.role}`,node.role==='process'?'Lini shows the “Process” role caption and process palette while preserving the authored shape; this denotes a depicted process/activity.':node.shape?`Lini role ${node.role} palette color is shown independently from the authored native ${node.shape} shape.`:`Lini node shape/color convention (${palette?.shape??'box'} with palette ${node.role}).`]);
@@ -142,15 +142,15 @@ function layoutProperties(layout:VisualLayout|undefined,fallback:'flow'|'grid',d
  if(layout?.kind==='grid'&&layout.columns===1)return ['layout: flow;','direction: column;'];
  return ['layout: grid;',`columns: repeat(${layout?.kind==='grid'?layout.columns:defaultColumns});`];
 }
-function groupProperties(group:VisualGroup|undefined,layout:VisualLayout|undefined,fallback:'flow'|'grid',defaultColumns=1,defaultDirection:'LR'|'TB'='LR'):string[]{
+function groupProperties(group:VisualGroup|undefined,layout:VisualLayout|undefined,fallback:'flow'|'grid',defaultColumns=1,defaultDirection:'LR'|'TB'='LR',compact=false):string[]{
  const layoutKind=layout?.kind??fallback;
  const palette=group?.role?groupColors[group.role]:undefined;
  const statusFill=group?.status?({built:'--green-wash',placeholder:'--amber-wash',decided:'--sky-wash',unknown:'--gray-wash'} as Record<string,string>)[group.status]:undefined;
  const statusStroke=group?.status?statuses[group.status]:undefined;
  return [
   ...layoutProperties(layout,fallback,defaultColumns,defaultDirection),
-  `gap: ${layoutKind==='flow'?52:24};`,
-  `padding: ${layoutKind==='flow'?40:22};`,
+  `gap: ${layoutKind==='flow'?(compact?36:52):24};`,
+  `padding: ${layoutKind==='flow'?(compact?28:40):22};`,
   property('fill',statusFill??palette?.fill??'--gray-wash'),
   property('stroke',statusStroke??palette?.stroke??'--gray-deep'),
   property('color',palette?.color??statusStroke??'--gray-deep'),
@@ -158,11 +158,11 @@ function groupProperties(group:VisualGroup|undefined,layout:VisualLayout|undefin
   group?.emphasis==='muted'?property('opacity',0.55):undefined,
  ].filter((item):item is string=>!!item);
 }
-function nodeDeclaration(node:VisualNode,nativeId:string,placement?:{x:number;y:number;width:number},extraCells:string[]=[]):string{
- const style=nodeStyle(node,placement?.width);
+function nodeDeclaration(node:VisualNode,nativeId:string,placement?:{x:number;y:number;width:number},extraCells:string[]=[],compact=false):string{
+ const style=nodeStyle(node,placement?.width,compact);
  const caption=node.label;
  const symbol=node.icon?liniIcon(node.icon):undefined;
- const children=[node.detail?`|cell#detail| ${q(node.detail)}`:undefined,node.role==='process'&&node.label!=='Process'&&node.detail!=='Process'?`|cell#role| ${q('Process')}`:undefined,symbol?`|icon| { symbol: ${symbol}; width: 18; height: 18; fill: none; stroke: --blue-deep; }`:node.icon?`|cell#icon| ${q('Icon: '+node.icon)}`:undefined,...extraCells,...(node.ports??[]).map((port,index)=>`|cell#p${index+1}| ${q(portCaption(port))} { pin: ${port.side?({north:'top',east:'right',south:'bottom',west:'left'} as const)[port.side]:'right'}; font-size: 11; font-weight: 400; color: --gray-deep; padding: 2; }`)].filter((item):item is string=>!!item);
+ const children=[node.detail?`|cell#detail| ${q(compact?wrapLiniCaption(node.detail,150):node.detail)}`:undefined,node.role==='process'&&node.label!=='Process'&&node.detail!=='Process'?`|cell#role| ${q('Process')}`:undefined,symbol?`|icon| { symbol: ${symbol}; width: 18; height: 18; fill: none; stroke: --blue-deep; }`:node.icon?`|cell#icon| ${q('Icon: '+node.icon)}`:undefined,...extraCells,...(node.ports??[]).map((port,index)=>`|cell#p${index+1}| ${q(portCaption(port))} { pin: ${port.side?({north:'top',east:'right',south:'bottom',west:'left'} as const)[port.side]:'right'}; font-size: 11; font-weight: 400; color: --gray-deep; padding: 2; }`)].filter((item):item is string=>!!item);
  const properties=style.properties;
  const positioned=placement?`pin: center; translate: ${Math.round(placement.x)} ${Math.round(placement.y)}; `:'';
  return `|${style.type}#${nativeId}| ${q(caption)}${properties.length||positioned?` { ${positioned}${properties.join(' ')} }`:''}${children.length?` [\n${children.map(item=>'  '+item).join('\n')}\n]`:''}`;
@@ -196,7 +196,7 @@ function fieldReference(nodeId:string,fieldName:string|undefined,fieldId:string|
 }
 
 /** Emit a deterministic, readable Lini source view; renderer effects stay in Lini. */
-export function compileLiniPresentation(visual:Visual,direction:'LR'|'TB'='LR'):PresentationPlan|PresentationFailure{
+export function compileLiniPresentation(visual:Visual,direction:'LR'|'TB'='LR',compact=false):PresentationPlan|PresentationFailure{
  if(visual.kind==='structure'&&visual.form==='nested')return compileLiniNestedPresentation(visual,direction);
  if(visual.kind==='timeline'&&(visual.form==='history'||visual.form==='milestones'))return compileLiniTimelinePresentation(visual);
  if(visual.kind==='sequence'||visual.kind==='structure'&&visual.form==='tree'){
@@ -273,7 +273,7 @@ export function compileLiniPresentation(visual:Visual,direction:'LR'|'TB'='LR'):
   const dagDegrees=new Map(nodes.map(node=>[node.id,edges.filter(edge=>edge.from===node.id||edge.to===node.id).length]));
   if(circle||dagRanks){const sceneWidth=circle?Math.ceil(circle.radius*2+Math.max(...circularSizes.map(item=>item.width))+72):dagWidth,titleCenter=Math.round(sceneWidth/2-estimateTextWidth(qTitle)/2);styleRules.push(`.lini-caption { font-size: 22; font-weight: 600; color: --blue-deep; translate: ${titleCenter} -30; }`);}
   if(visual.kind==='flow'&&visual.form==='zoned'&&!rootLayout)styleRules.push('.lini-caption { font-size: 14; }');
-  const rootProperties=[...(circle?['layout: flow;','direction: row;',`width: ${Math.ceil(circle.radius*2+Math.max(...circularSizes.map(item=>item.width))+72)};`,`height: ${Math.ceil(circle.radius*2+Math.max(...circularSizes.map(item=>item.height))+90)};`]:dagRanks?['layout: flow;',`direction: ${direction==='LR'?'row':'column'};`,`width: ${dagWidth};`,`height: ${dagHeight};`]:layoutProperties(rootLayout,fallbackLayout,rootColumns??1,direction)),`gap: ${visual.kind==='state'?stateGap:visual.form==='entities'?88:visual.form==='stack'?44:visual.form==='zoned'&&!rootLayout?zonedTierGap:rootComponentRanks?rootComponentGap:72};`,`padding: 36;`,`fill: none;`,`stroke: none;`,`stroke-width: 0;`].filter((item):item is string=>!!item);
+  const rootProperties=[...(circle?['layout: flow;','direction: row;',`width: ${Math.ceil(circle.radius*2+Math.max(...circularSizes.map(item=>item.width))+72)};`,`height: ${Math.ceil(circle.radius*2+Math.max(...circularSizes.map(item=>item.height))+90)};`]:dagRanks?['layout: flow;',`direction: ${direction==='LR'?'row':'column'};`,`width: ${dagWidth};`,`height: ${dagHeight};`]:layoutProperties(rootLayout,fallbackLayout,rootColumns??1,direction)),`gap: ${visual.kind==='state'?stateGap:visual.form==='entities'?88:visual.form==='stack'?44:visual.form==='zoned'&&!rootLayout?zonedTierGap:rootComponentRanks?rootComponentGap:compact?44:72};`,`padding: ${compact?24:36};`,`fill: none;`,`stroke: none;`,`stroke-width: 0;`].filter((item):item is string=>!!item);
   if(dagRanks)approx(path('/form'),'Directed flow with no authored layout','Renderer-owned dependency-depth ranks follow the requested presentation direction and use only authored directed non-return links; declaration order is preserved within each rank. Return links remain drawn but do not set rank. Placement adds no links and makes no concurrency claim.');
   if(rootComponentRanks)approx(path('/form'),'Grouped flow components with no authored layout','Renderer-owned root component ranks use only authored cross-component directed non-return edges; group subtrees and their members remain intact, and declaration order breaks equal-rank ties. Return links remain drawn but do not set ranks. This changes placement only, adds no links, and makes no concurrency claim.');
   if(rootLayout?.kind==='grid'&&rootLayout.columns===1)approx(path('/layout'),'Grid layout with one column','Lini 1.1 represents a one-column grid with native column flow; requested component order and single-column containment are preserved.');
@@ -311,7 +311,7 @@ export function compileLiniPresentation(visual:Visual,direction:'LR'|'TB'='LR'):
     if(transition.path)add(transition.id,path('/state/transitions/'+index+'/path'),nativeId,'state-path-caption');
     styleRules.push(`.${nativeId} { stroke: --teal-deep; }`);
    }
-   children=ordered(nodes,rootLayout?.kind==='flow'?rootLayout.order:undefined).map(node=>nodeDeclaration(node,nodeIds.get(node.id)!,undefined,markerCells.get(node.id)??[]));
+   children=ordered(nodes,rootLayout?.kind==='flow'?rootLayout.order:undefined).map(node=>nodeDeclaration(node,nodeIds.get(node.id)!,undefined,markerCells.get(node.id)??[],compact));
    children.push(...state.transitions.map((transition,index)=>{
     const label=stateTransitionCaption(transition),parallel=state.transitions.filter(candidate=>candidate.from===transition.from&&candidate.to===transition.to),parallelIndex=parallel.indexOf(transition),offset=Math.max(40,flowCaptionOffset(stateDirection,label,nodes[stateIndex.get(transition.from)!],nodes[stateIndex.get(transition.to)!],0.5,stateGap,parallelIndex)),forward=stateNodeOrder.get(transition.from)!<=stateNodeOrder.get(transition.to)!,side=forward?-1:1,crossAxis=stateDirection==='LR'?side:-side,translate=stateDirection==='LR'?`0 ${crossAxis*offset}`:`${crossAxis*offset} 0`;
     return`${nodeIds.get(transition.from)} -> ${nodeIds.get(transition.to)} .${safeId('t',index)} { along: 0.5; } [ ${quoteChecked(label,path('/state/transitions/'+index))} { translate: ${translate}; } ]`;
@@ -384,16 +384,16 @@ export function compileLiniPresentation(visual:Visual,direction:'LR'|'TB'='LR'):
     const index=groups.indexOf(group),id=groupIds.get(group.id)!,childRows:string[]=[];
     add(group.id,path('/groups/'+index),id,'group');
    const items=routeScopeItems(group.id);
-    for(const item of items){if(groups.includes(item as VisualGroup))childRows.push(renderGroup(item as VisualGroup,indent+'  '));else childRows.push(nodeDeclaration(item as VisualNode,nodeIds.get(item.id)!));}
+    for(const item of items){if(groups.includes(item as VisualGroup))childRows.push(renderGroup(item as VisualGroup,indent+'  '));else childRows.push(nodeDeclaration(item as VisualNode,nodeIds.get(item.id)!,undefined,[],compact));}
     if(group.detail)childRows.unshift(`|cell#detail| ${quoteChecked(group.detail,path('/groups/'+index+'/detail'))}`);
     childRows.push(...(edgeRowsByScope.get(group.id)??[]));
-    const props=groupProperties(group,group.layout,'flow',items.length,'TB'),routeKinds=routeKindsByScope.get(group.id);if(routeKinds?.size===1){const route=routeKinds.values().next().value;props.push('routing: '+(route==='curved'?'natural':'straight')+';');}else if(!routeKinds&&straightRoutingGroups.has(group.id))props.push('routing: straight;');const offset=peerCurvePolicy.offsets.get(group.id);if(offset!==undefined)props.push('translate: 0 '+offset+';');
+    const props=groupProperties(group,group.layout,'flow',items.length,'TB',compact),routeKinds=routeKindsByScope.get(group.id);if(routeKinds?.size===1){const route=routeKinds.values().next().value;props.push('routing: '+(route==='curved'?'natural':'straight')+';');}else if(!routeKinds&&straightRoutingGroups.has(group.id))props.push('routing: straight;');const offset=peerCurvePolicy.offsets.get(group.id);if(offset!==undefined)props.push('translate: 0 '+offset+';');
     if(group.layout?.kind==='grid'&&group.layout.columns===1)approx(path('/groups/'+index+'/layout'),'Grid layout with one column','Lini 1.1 represents a one-column grid with native column flow; requested node order and single-column containment are preserved.');
     if(group.role)approx(path('/groups/'+index+'/role'),visual.form==='lanes'&&group.role==='lane'?'Lane group role':'Group role '+group.role,visual.form==='lanes'&&group.role==='lane'?'The mapped native group container represents this declared lane and its members. Native placement is renderer-selected; no physical alignment, equal dimensions, or chronological order is implied.':'Lini applies the role palette convention to the native group boundary; this is a presentation styling choice, not an intrinsic Lini group semantic.');
     if(group.status)approx(path('/groups/'+index+'/status'),'Group status '+group.status,'Lini renders status through the native boundary fill and stroke color convention.');
     if(group.emphasis)approx(path('/groups/'+index+'/emphasis'),'Group emphasis '+group.emphasis,group.emphasis==='focus'?'Lini renders focus with a heavier native group boundary.':'Lini renders muted emphasis with reduced native group opacity.');
-    if(group.tier!==undefined){if(visual.kind==='flow'&&visual.form==='zoned')approx(path('/groups/'+index+'/tier'),'Group tier '+group.tier,'The exact integer appears as “Tier '+group.tier+'” in this group’s native caption. Without authored layout/order at this scope, declarations are emitted by ascending tier with stable source-order ties; root groups use unlabelled renderer columns only when no root layout is authored. Tier values are ordinal labels, not calibrated distances.');else omit(path('/groups/'+index+'/tier'),'Tier remains in the UMF source; this Lini group rendering has no persistent tier carrier.');}
-    return groupDeclaration(id,labelGroup(group,visual.kind==='flow'&&visual.form==='zoned'),props,childRows,indent);
+    if(group.tier!==undefined){if(visual.kind==='flow'&&visual.form==='zoned'&&!compact)approx(path('/groups/'+index+'/tier'),'Group tier '+group.tier,'The exact integer appears as “Tier '+group.tier+'” in this group’s native caption. Without authored layout/order at this scope, declarations are emitted by ascending tier with stable source-order ties; root groups use unlabelled renderer columns only when no root layout is authored. Tier values are ordinal labels, not calibrated distances.');else omit(path('/groups/'+index+'/tier'),'Tier remains in the UMF source; this Lini group rendering has no persistent tier carrier.');}
+    return groupDeclaration(id,labelGroup(group,visual.kind==='flow'&&visual.form==='zoned'&&!compact),props,childRows,indent);
    };
    if(tierColumnGroups.size){
     const emitted=new Set<number>();
@@ -404,9 +404,9 @@ export function compileLiniPresentation(visual:Visual,direction:'LR'|'TB'='LR'):
       const wrapperProps=['layout: flow;',`direction: ${orientation};`,'gap: 24;','padding: 16;','fill: none;','stroke: none;','stroke-width: 0;'];
       children.push(groupDeclaration(wrapper,'',wrapperProps,peers.map(group=>renderGroup(group)),''));
      }else if(groups.includes(item as VisualGroup))children.push(renderGroup(item as VisualGroup));
-     else children.push(nodeDeclaration(item as VisualNode,nodeIds.get(item.id)!,circlePosition.get(item.id)??dagPosition.get(item.id)));
+     else children.push(nodeDeclaration(item as VisualNode,nodeIds.get(item.id)!,circlePosition.get(item.id)??dagPosition.get(item.id),[],compact));
     }
-   }else for(const item of rootItems){if(groups.includes(item as VisualGroup))children.push(renderGroup(item as VisualGroup));else children.push(nodeDeclaration(item as VisualNode,nodeIds.get(item.id)!,circlePosition.get(item.id)??dagPosition.get(item.id)));}
+   }else for(const item of rootItems){if(groups.includes(item as VisualGroup))children.push(renderGroup(item as VisualGroup));else children.push(nodeDeclaration(item as VisualNode,nodeIds.get(item.id)!,circlePosition.get(item.id)??dagPosition.get(item.id),[],compact));}
    children.push(...(edgeRowsByScope.get(undefined)??[]));
    if(rootRouteKinds?.size===1){const route=rootRouteKinds.values().next().value;rootProperties.push('routing: '+(route==='curved'?'natural':'straight')+';');}else if(!rootRouteKinds&&straightRootRouting)rootProperties.push('routing: straight;');
    if(rootLayout?.kind==='flow'&&rootLayout.order)approx(path('/layout/order'),'Explicit root component order','Declarations follow the requested order; native graph layout can still route links around that order.');
