@@ -114,8 +114,8 @@ try{
   const failedAssets=assetResults.filter(result=>!result.ok||result.width<=0||result.height<=0);
   if(failedAssets.length)throw new Error(`Native SVG previews failed browser image loading: ${JSON.stringify(failedAssets.slice(0,5))}`);
   exercised.push(`all ${renderAssets.length} native SVGs load in-browser with positive dimensions`);
-  if(await page.locator('#kind-count').textContent()!=='07'||await page.locator('#form-count').textContent()!=='22')throw new Error('Language counts do not reflect canonical kinds/forms');
-  if(await page.locator('.form-chip').count()!==22)throw new Error('Primary reference does not list all 22 canonical forms');
+  if(await page.locator('#kind-count').textContent()!=='07'||await page.locator('#form-count').textContent()!=='23')throw new Error('Language counts do not reflect canonical kinds/forms');
+  if(await page.locator('.form-chip').count()!==23)throw new Error('Primary reference does not list all 23 canonical forms');
   const languageText=(await page.locator('#language').innerText()).toLowerCase();
   for(const token of ['nodes','edges','groups','sequence','structure','state','timeline','comparison','metric','question','visual 1.0.0','15','visual 1.1.0','500','10,000','narrower bounds'])if(!languageText.includes(token))throw new Error(`Language reference omitted schema concept or versioned limit: ${token}`);
   if(languageText.includes('beacon'))throw new Error('Application example leaked into language headings/reference');
