@@ -100,7 +100,7 @@
           "label": "Delta tables",
           "detail": "Unity Catalog replica of Lakebase, for analytics",
           "role": "platform",
-          "group": "dbx",
+          "group": "reg",
           "provider": "databricks"
         },
         {
@@ -296,7 +296,7 @@
         },
         {
           "id": "reg",
-          "label": "Databricks, regional workspaces",
+          "label": "Databricks: replica and regional workspaces",
           "role": "zone",
           "tier": 5
         },

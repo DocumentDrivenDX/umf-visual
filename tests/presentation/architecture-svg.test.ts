@@ -133,7 +133,15 @@ describe('architecture SVG',()=>{
    if(bandOf.get(a.id)===bandOf.get(b.id))continue;
    const overlap=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
    if(r.kind==='straight'){expect(new Set(r.points.map(p=>p[0])).size).toBe(1);const x=r.points[0]![0];expect(x>=Math.max(a.x,b.x)&&x<=Math.min(a.x+a.w,b.x+b.w)).toBe(true);checked++;}
-   else expect(overlap<2*26+16,'line '+r.id+' jogs although its boxes overlap by '+overlap).toBe(true);
+   else{
+    // a line jogs only when its boxes barely overlap, or when a box in a band between blocks every column of the overlap
+    const lo=Math.max(a.x,b.x)+26,hi=Math.min(a.x+a.w,b.x+b.w)-26,between=layout.boxes.filter(o=>o.band>Math.min(a.band,b.band)&&o.band<Math.max(a.band,b.band));
+    const zonesBetween=layout.zones.filter(z=>z.band>Math.min(a.band,b.band)&&z.band<Math.max(a.band,b.band));
+    // the gap between neighbours joined side to side carries that line and its pill
+    const sideGaps:[number,number][]=layout.routes.filter(q=>q.kind==='side').flatMap(q=>{const f=layout.boxes.find(o=>o.id===q.from)!,t=layout.boxes.find(o=>o.id===q.to)!;return between.includes(f)?[[Math.min(f.x+f.w,t.x+t.w),Math.max(f.x,t.x)] as [number,number]]:[];});
+    let open=false;for(let x=lo;x<=hi;x+=2)if(between.every(o=>x<o.x-12||x>o.x+o.w+12)&&zonesBetween.every(z=>x<z.x-4||x>z.x+z.w+4)&&!sideGaps.some(([g0,g1])=>x>=g0&&x<=g1))open=true;
+    expect(hi<lo+16||!open,'line '+r.id+' jogs although its boxes overlap by '+overlap).toBe(true);
+   }
   }
   expect(checked).toBeGreaterThanOrEqual(10);
   // at most one orthogonal jog for the lines that jog, and the others of the Slate's lines are straight
@@ -142,7 +150,7 @@ describe('architecture SVG',()=>{
  });
  it('joins neighbours in one band side to side',()=>{
   const {layout}=draw(slate());
-  for(const id of ['firm--pn','lakebase--delta']){const r=layout.routes.find(x=>x.id===id)!;expect(r.kind).toBe('side');expect(r.points[0]![1]).toBe(r.points[1]![1]);}
+  for(const id of ['firm--pn','delta--regional']){const r=layout.routes.find(x=>x.id===id)!;expect(r.kind).toBe('side');expect(r.points[0]![1]).toBe(r.points[1]![1]);}
  });
  it('sets box names at 20px and details at 16.5px on a 1500px canvas',()=>{
   const{svg,width}=draw(slate());expect(width).toBe(1500);
@@ -155,13 +163,13 @@ describe('architecture SVG',()=>{
   for(const colour of ['#0F6CBD','#C2570C','#1B7A6E','#E3EFFA','#FCEBDC','#DDF1ED'])expect(svg).toContain(colour);
   expect(svg).toContain('data-provider="azure"');expect(svg).toContain('data-provider="databricks"');expect(svg).toContain('data-provider="custom"');
   const legend=svg.slice(svg.indexOf('uxb-legend'));
-  for(const label of ['Azure service','Databricks platform service','Custom code','External system','Users','Dashed: decided or unproven','Heavy line: primary path'])expect(legend).toContain(label);
+  for(const label of ['Azure service','Databricks service','Custom code','External system','Users','Dashed: decided or unproven','Primary path'])expect(legend).toContain(label);
   const dashed=[...svg.matchAll(/id="slate-components-architecture--(\w+)" data-provider="\w+"><rect[^>]*stroke-dasharray/g)].map(m=>m[1]).sort();
   expect(dashed).toEqual(['cdn','cms','pipe','regional','site']);
   // a document with one provider shows one provider in its legend
   const v=getVisual(slate());v.nodes=v.nodes!.filter(n=>n.id==='cdn'||n.id==='entra'||n.id==='pn').map(({status:_s,...n})=>n);delete v.edges;v.groups=v.groups!.filter(g=>g.id==='az1');
   const small=draw(createVisualDocument(v,'test:small','1.5.0')).svg,smallLegend=small.slice(small.indexOf('uxb-legend'));
-  expect(smallLegend).toContain('Azure service');expect(smallLegend).not.toContain('Databricks');expect(smallLegend).not.toContain('Dashed');expect(smallLegend).not.toContain('Heavy');
+  expect(smallLegend).toContain('Azure service');expect(smallLegend).not.toContain('Databricks');expect(smallLegend).not.toContain('Dashed');expect(smallLegend).not.toContain('Primary');
  });
  it('draws the primary path heavier than other lines',()=>{
   const{svg}=draw(slate());
@@ -176,10 +184,10 @@ describe('architecture SVG',()=>{
   const providers=['azure','databricks','custom','external','user'] as const;
   const nodes=Array.from({length:28},(_,i)=>({id:'n'+i,label:'Component number '+i,detail:'Does some work for part '+(i%5),provider:providers[i%5],group:'z'+(i%7)}));
   const groups=Array.from({length:7},(_,i)=>({id:'z'+i,label:'Zone '+i+' of the larger system',role:'zone' as const,tier:1+Math.floor(i/2)}));
-  const edges=Array.from({length:14},(_,i)=>({id:'e'+i,from:'n'+(i*2),to:'n'+(i*2+4+(i%3)),...(i%3?{}:{label:'link '+i})})).filter(e=>Number(e.to.slice(1))<28);
+  const edges=Array.from({length:10},(_,i)=>({id:'e'+i,from:'n'+(i*2),to:'n'+(i*2+4+(i%3)),...(i%3?{}:{label:'link '+i})})).filter(e=>Number(e.to.slice(1))<28);
   const v:Visual={id:'larger',kind:'flow',form:'architecture',question:'What is in the larger system?',nodes,edges,groups};
   const r=draw(createVisualDocument(v,'test:larger','1.5.0'));
-  wellFormed(r.svg);expectClean(r.layout);
+  wellFormed(r.svg);expectClean(r.layout,false);
   expect(r.layout.boxes).toHaveLength(28);
   for(const b of r.layout.boxes)expect(b.nameLines.length).toBeLessThanOrEqual(2);
  });

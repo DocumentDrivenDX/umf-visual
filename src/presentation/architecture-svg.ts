@@ -111,7 +111,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   :key==='user'?`fill:#FFFFFF;stroke:${EDGE};stroke-width:1.5px`:key==='dashed'?`fill:#FFFFFF;stroke:${EDGE};stroke-width:1.5px;stroke-dasharray:3 3`:key==='primary'?`fill:${DARK};stroke:${DARK};stroke-width:1px`:`fill:${PALETTE.neutral[1]};stroke:${EDGE};stroke-width:1.5px`;
  const leg=layout.legend.items.flatMap(item=>[
   item.key==='primary'?`<rect x="${num(item.x)}" y="${num(item.y+8)}" width="30" height="4" rx="2" style="${legendStyle(item.key)}"/>`:`<rect x="${num(item.x)}" y="${num(item.y)}" width="30" height="20" rx="4" style="${legendStyle(item.key)}"/>`,
-  `<text x="${num(item.x+40)}" y="${num(item.y+16)}" style="fill:${HEADER};font-size:${LABEL_SIZE}px">${esc(item.label)}</text>`]);
+  `<text x="${num(item.x+38)}" y="${num(item.y+16)}" style="fill:${HEADER};font-size:${LABEL_SIZE}px">${esc(item.label)}</text>`]);
  out.push('<g class="uxb-legend">'+leg.join('')+'</g>','</svg>');
  const approximations:PresentationApproximation[]=layout.warnings.map(w=>({sourcePath:BASE,requested:'Architecture layout',representation:w}));
  const omissions:PresentationOmission[]=[];
