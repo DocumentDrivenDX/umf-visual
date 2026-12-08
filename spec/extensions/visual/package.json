@@ -124,6 +124,22 @@
         },
         "minItems": 1
       },
+      "flows": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/flow"
+        },
+        "minItems": 1,
+        "description": "Named multi-step walkthrough scenarios over the same visual, each with its own title, optional goal/invariant, and ordered steps."
+      },
+      "invariants": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/invariant"
+        },
+        "minItems": 1,
+        "description": "Diagram-level or scoped architectural invariants declared alongside the graph (for example, authority or durability guarantees)."
+      },
       "sequence": {
         "$ref": "#/$defs/sequence"
       },
@@ -246,6 +262,7 @@
               "lane",
               "tier",
               "region",
+              "foundation",
               "phase",
               "loop",
               "alternative"
@@ -261,8 +278,31 @@
           "status": {
             "$ref": "#/$defs/status"
           },
+          "statusLabel": {
+            "type": "string",
+            "minLength": 1
+          },
           "emphasis": {
             "$ref": "#/$defs/emphasis"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/attribute"
+            },
+            "minItems": 1
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
           },
           "layout": {
             "$ref": "#/$defs/layout"
@@ -343,13 +383,44 @@
             "maxLength": 128
           },
           "provider": {
-            "enum": [
-              "azure",
-              "databricks",
-              "custom",
-              "external",
-              "user"
-            ]
+            "$ref": "#/$defs/id",
+            "description": "Open symbolic provider or platform identifier (for example azure, databricks, aws, gcp, postgres, s3, custom, external, user). Unknown providers fall back to role or neutral styling."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/part"
+            },
+            "minItems": 1,
+            "description": "Internal sub-components or structured sections belonging to one composite node."
+          },
+          "statusLabel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/attribute"
+            },
+            "minItems": 1
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "drilldown": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Identifier of another visual that expands this node at a finer zoom level."
           }
         }
       },
@@ -442,7 +513,8 @@
               "action",
               "data",
               "control",
-              "return"
+              "return",
+              "forbidden"
             ]
           },
           "routing": {
@@ -476,6 +548,39 @@
           },
           "directed": {
             "type": "boolean"
+          },
+          "bidirectional": {
+            "type": "boolean"
+          },
+          "presentation": {
+            "enum": [
+              "wire",
+              "implicit"
+            ],
+            "description": "Whether a flow/architecture edge draws a wire at rest or binds implicitly (for example, to a cross-cutting foundation) and reveals on focus or in text equivalents."
+          },
+          "statusLabel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/attribute"
+            },
+            "minItems": 1
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
           }
         }
       },
@@ -521,6 +626,123 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 24
+          }
+        }
+      },
+      "attribute": {
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "part": {
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "status": {
+            "$ref": "#/$defs/status"
+          },
+          "emphasis": {
+            "$ref": "#/$defs/emphasis"
+          }
+        }
+      },
+      "invariant": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "flow": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1
+          },
+          "invariant": {
+            "type": "string",
+            "minLength": 1
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/step"
+            },
+            "minItems": 1
           }
         }
       },

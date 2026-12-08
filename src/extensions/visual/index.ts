@@ -49,6 +49,11 @@ export type VisualEdge=VisualDefs['edge'];
 /** When an unnumbered step happens; a step with none is numbered in order. */
 export type VisualStepWhen=NonNullable<VisualDefs['step']['when']>;
 export type VisualStep=VisualDefs['step'];
+export type VisualProvider=NonNullable<VisualDefs['node']['provider']>;
+export type VisualAttribute=VisualDefs['attribute'];
+export type VisualPart=VisualDefs['part'];
+export type VisualInvariant=VisualDefs['invariant'];
+export type VisualFlow=VisualDefs['flow'];
 export type VisualMessage=VisualDefs['sequence']['messages'][number];
 export type VisualSequenceNote=NonNullable<VisualDefs['sequence']['notes']>[number];
 export type VisualCardinality=VisualDefs['cardinality'];
@@ -127,6 +132,7 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
   const localPorts=new Set<string>();each(node.ports,path+'/ports',(port,portPath)=>{if(localPorts.has(port.id))add('VISUAL_PORT',portPath+'/id','Port id '+JSON.stringify(port.id)+' is already declared on this node');localPorts.add(port.id);});
  });
  if(v.steps&&!walkthroughKinds.includes(v.kind))add('VISUAL_STEPS','/steps','A '+v.kind+' visual has no walkthrough');
+ if(v.flows&&!walkthroughKinds.includes(v.kind))add('VISUAL_STEPS','/flows','A '+v.kind+' visual has no walkthrough flows');
  if((v.nodes?.length??0)>MAX_NODES)add('VISUAL_SIZE','/nodes','More than '+MAX_NODES+' nodes, the resource limit');
  for(const[list,path]of [[v.edges,'/edges'],[v.structure?.references,'/structure/references'],[v.state?.transitions,'/state/transitions'],[v.sequence?.messages,'/sequence/messages']] as const)
   if((list?.length??0)>MAX_CONNECTIONS)add('VISUAL_SIZE',path,'More than '+MAX_CONNECTIONS+' connections, the resource limit');
@@ -140,7 +146,7 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
  };
  const s=v.sequence,st=v.structure,sm=v.state,t=v.timeline,c=v.comparison,m=v.metric;
  const declarations:[{id:string}[]|undefined,string,string][]=[
-  [v.annotations,'annotation','/annotations'],[v.groups,'group','/groups'],[v.nodes,'node','/nodes'],[v.edges,'edge','/edges'],[v.steps,'step','/steps'],
+  [v.annotations,'annotation','/annotations'],[v.invariants,'invariant','/invariants'],[v.groups,'group','/groups'],[v.nodes,'node','/nodes'],[v.edges,'edge','/edges'],[v.steps,'step','/steps'],[v.flows,'flow','/flows'],
   [s?.participants,'participant','/sequence/participants'],[s?.messages,'message','/sequence/messages'],[s?.notes,'sequence note','/sequence/notes'],
   [st?.layers,'layer','/structure/layers'],[st?.references,'reference','/structure/references'],
   [sm?.transitions,'transition','/state/transitions'],
@@ -150,7 +156,9 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
   [m?.axis?.kind==='category'?m.axis.categories:undefined,'category','/metric/axis/categories'],[m?.series,'series','/metric/series']
  ];
  for(const[list,sort,path]of declarations)each(list,path,(item,at)=>declare(item.id,sort,at));
- const groupRoles=v.kind==='sequence'?sequenceRoles:['zone','boundary','lane','tier','region'];
+ each(v.nodes,'/nodes',(node,path)=>each(node.parts,path+'/parts',(part,at)=>{if(part.id!==undefined)declare(part.id,'part',at);}));
+ each(v.flows,'/flows',(flow,path)=>each(flow.steps,path+'/steps',(step,at)=>declare(step.id,'step',at)));
+ const groupRoles=v.kind==='sequence'?sequenceRoles:['zone','boundary','lane','tier','region','foundation'];
  each(v.groups,'/groups',(group,path)=>{
   resolve(group.parent,['group'],path+'/parent');
   if(!groupRoles.includes(group.role))add('VISUAL_FORM_RULE',path+'/role','A '+v.kind+' group is one of '+groupRoles.join(', '));
@@ -159,15 +167,19 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
  const portsByNode=new Map((v.nodes??[]).map(node=>[node.id,new Set((node.ports??[]).map(port=>port.id))]));
  each(v.edges,'/edges',(edge,path)=>{
   resolve(edge.from,['node'],path+'/from');resolve(edge.to,['node'],path+'/to');
+  if(edge.bidirectional===true&&edge.directed===false)add('VISUAL_VALUE',path+'/bidirectional','An undirected edge cannot also be bidirectional');
   if(edge.fromPort!==undefined&&!portsByNode.get(edge.from)?.has(edge.fromPort))add('VISUAL_PORT',path+'/fromPort','Node '+JSON.stringify(edge.from)+' declares no port '+JSON.stringify(edge.fromPort));
   if(edge.toPort!==undefined&&!portsByNode.get(edge.to)?.has(edge.toPort))add('VISUAL_PORT',path+'/toPort','Node '+JSON.stringify(edge.to)+' declares no port '+JSON.stringify(edge.toPort));
  });
- each(v.steps,'/steps',(step,path)=>{
+ each(v.invariants,'/invariants',(invariant,path)=>{each(invariant.scope,path+'/scope',(id,at)=>resolve(id,[],at));});
+ const validateStep=(step:VisualStep,path:string)=>{
   each(step.focus,path+'/focus',(id,at)=>resolve(id,[],at));
   // An unnumbered step's mark says when it happens: its when's words, or its tag.
   if(step.when==='other'&&step.tag===undefined)add('VISUAL_STEPS',path+'/tag','A step whose when is other names it with a tag');
   if(step.tag!==undefined&&step.when===undefined)add('VISUAL_STEPS',path+'/when','A tag marks an unnumbered step; give the step a when');
- });
+ };
+ each(v.steps,'/steps',validateStep);
+ each(v.flows,'/flows',(flow,path)=>each(flow.steps,path+'/steps',validateStep));
  each(s?.messages,'/sequence/messages',(message,path)=>{resolve(message.from,['participant'],path+'/from');resolve(message.to,['participant'],path+'/to');resolve(message.group,['group'],path+'/group');});
  each(s?.notes,'/sequence/notes',(note,path)=>{
   if((note.before===undefined)===(note.after===undefined))add('VISUAL_SEQUENCE_NOTE',path,'A note has exactly one before or after message anchor');

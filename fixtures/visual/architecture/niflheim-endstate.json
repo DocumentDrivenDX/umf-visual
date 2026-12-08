@@ -1,0 +1,313 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:niflheim-endstate-architecture",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.5.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "niflheim-endstate-architecture",
+      "kind": "flow",
+      "form": "architecture",
+      "title": "Niflheim Desired End-State Architecture",
+      "question": "How do Niflheim's compute fleet, PostgreSQL control plane, and cold storage split durability, fencing, and query authority?",
+      "takeaway": "Cold storage (S3 or shared filesystem) is the sole durable data authority; PostgreSQL is the sole control-plane and fencing authority; local NVMe is strictly ephemeral.",
+      "audience": "developer",
+      "invariants": [
+        {
+          "id": "inv-cp",
+          "label": "Control Plane",
+          "value": "PostgreSQL Only",
+          "scope": ["postgres-cp"]
+        },
+        {
+          "id": "inv-hot",
+          "label": "Hot Tier",
+          "value": "Ephemeral NVMe",
+          "scope": ["node-ingest", "node-backend"]
+        },
+        {
+          "id": "inv-cold",
+          "label": "Durable Authority",
+          "value": "S3 or Shared FS",
+          "scope": ["cold-authority", "external-compute"]
+        }
+      ],
+      "groups": [
+        {
+          "id": "tier-clients",
+          "label": "Clients & External Ecosystem",
+          "role": "zone",
+          "tier": 1,
+          "layout": {
+            "kind": "flow",
+            "order": ["clients-write", "clients-ops", "cdc-consumers", "external-compute"]
+          }
+        },
+        {
+          "id": "tier-fleet",
+          "label": "Niflheim Compute Fleet — Single Binary (niflheim serve --role all | ingest | backend | query)",
+          "role": "boundary",
+          "tier": 2,
+          "layout": {
+            "kind": "flow",
+            "order": ["node-ingest", "readiness-gate", "node-backend"]
+          }
+        },
+        {
+          "id": "tier-cp",
+          "label": "Control Plane",
+          "role": "zone",
+          "tier": 3
+        },
+        {
+          "id": "tier-cold",
+          "label": "Durable Authority",
+          "role": "zone",
+          "tier": 3
+        }
+      ],
+      "nodes": [
+        {
+          "id": "clients-write",
+          "label": "Ingest Clients",
+          "detail": "Kafka (:9092) · PgWire (:5433)",
+          "role": "actor",
+          "provider": "kafka",
+          "statusLabel": "External Surface",
+          "group": "tier-clients",
+          "summary": "Standard Kafka producers (port 9092) and PostgreSQL SQL clients / COPY streams (port 5433) connect to ANY healthy Niflheim ingress node with no shard awareness required.",
+          "attributes": [
+            { "label": "Authority & Guarantees", "value": "Clients control durability via WriteMode (Durable waits for immutable cold WAL PUT; Tracked acks on NVMe; FireAndForget is best-effort). Database maps 1:1 to tenant boundary." },
+            { "label": "Failure & Recovery Behavior", "value": "Unacknowledged writes retry safely: replayable Kafka sources carry stable (source_incarnation, topic, partition, offset) identities deduplicated at Delta commit." }
+          ],
+          "artifacts": ["niflheim-protocol", "niflheim-ingest", "niflheim-query"]
+        },
+        {
+          "id": "clients-ops",
+          "label": "SQL & Operator CLI",
+          "detail": "PgWire Queries · HTTP (:8080)",
+          "role": "actor",
+          "provider": "user",
+          "statusLabel": "External Surface",
+          "group": "tier-clients",
+          "summary": "Interactive SQL queries run on any single query node via PgWire (:5433); cluster administration, install/verify, drain, CDC, and restore run via CLI or HTTP (:8080).",
+          "attributes": [
+            { "label": "Authority & Guarantees", "value": "Read consistency is controlled via niflheim.consistency = current | await_commit or explicit SELECT niflheim_sync(). Cross-database SQL is rejected." },
+            { "label": "Failure & Recovery Behavior", "value": "Query nodes are stateless over cold storage; any node failure simply reconnects clients to another healthy node." }
+          ],
+          "artifacts": ["niflheim-cli", "niflheim-control::api", "niflheim-query"]
+        },
+        {
+          "id": "cdc-consumers",
+          "label": "CDC Consumers",
+          "detail": "Kafka · Kinesis · Webhooks",
+          "role": "external",
+          "provider": "external",
+          "statusLabel": "Egress Surface",
+          "group": "tier-clients",
+          "summary": "Integrated CDC egress streams Delta-bound canonical change sets to Kafka, Kinesis, or Webhooks strictly in committed Delta-version order.",
+          "attributes": [
+            { "label": "Authority & Guarantees", "value": "Delta commit is the sole visibility authority; CDC cursors persist in the database-local PostgreSQL schema and advance only after durable publish." },
+            { "label": "Failure & Recovery Behavior", "value": "Crash or failover replays from the last committed PostgreSQL CDC cursor using the Delta-bound change set without duplicates or out-of-order emissions." }
+          ],
+          "artifacts": ["niflheim-cdc", "niflheim-control::postgres::cdc_definition"]
+        },
+        {
+          "id": "external-compute",
+          "label": "External Compute",
+          "detail": "Spark · DuckDB · Trino · delta-rs",
+          "role": "external",
+          "provider": "external",
+          "statusLabel": "Zero-Lock-In Surface",
+          "group": "tier-clients",
+          "summary": "External analytical engines read the authoritative Delta tables directly from S3 or shared filesystem with zero Niflheim hop, zero proprietary format, and zero merge-on-read.",
+          "attributes": [
+            { "label": "Authority & Guarantees", "value": "Observes the exact deduplicated, post-deletion, inline-enriched, MGCC-resolved physical Parquet rows committed by Niflheim." },
+            { "label": "Failure & Recovery Behavior", "value": "Completely decoupled from Niflheim node availability; reads continue uninterrupted even if all Niflheim nodes are offline." }
+          ],
+          "artifacts": ["deltalake-core (cold Delta format)"]
+        },
+        {
+          "id": "node-ingest",
+          "label": "Node A (role: ingest / all)",
+          "detail": "Accepts writes for ANY account",
+          "role": "own",
+          "provider": "rust",
+          "statusLabel": "Compute Role: ingest | all",
+          "group": "tier-fleet",
+          "summary": "Authenticates writes, validates schemas, encodes self-framed checksummed cold_slice frames, batches them on local NVMe (default 100 MB / 100 ms), and seals immutable ColdWalBlob objects directly to cold storage.",
+          "parts": [
+            { "id": "part-ingress", "label": "Kafka / PgWire Ingress", "detail": "Auth + Schema + cold_slice" },
+            { "id": "part-hot-wal", "label": "Hot Tier: Local NVMe WAL", "detail": "Fast append + 100 MB batch seal", "emphasis": "focus" },
+            { "id": "part-uploader", "label": "ColdWalBlob Uploader", "detail": "Create-if-absent PUT · Durable ack" }
+          ],
+          "attributes": [
+            { "label": "Authority & Guarantees", "value": "Never forwards writes to another node and never requires knowing the account preferred backend. Durable ack is returned only after cold PUT succeeds." },
+            { "label": "Failure & Recovery Behavior", "value": "If ingress crashes after cold PUT but before PostgreSQL indexing, the prefix reconciler discovers the immutable cold object automatically. Losing NVMe loses only unacknowledged or non-Durable writes." }
+          ],
+          "artifacts": ["niflheim-wal", "niflheim-wal-codec::cold_slice", "niflheim-object-store::ColdWalBlob"]
+        },
+        {
+          "id": "readiness-gate",
+          "label": "/ready Gate",
+          "detail": "PG + Conditional PUT (PutMode::Create)",
+          "role": "own",
+          "provider": "custom",
+          "statusLabel": "Safety Gate",
+          "group": "tier-fleet",
+          "summary": "Probes PostgreSQL connectivity and executes the real delta-rs LogStore concurrent PutMode::Create race against cold storage at startup (and monitors memory/disk pressure continuously).",
+          "attributes": [
+            { "label": "Authority & Guarantees", "value": "Fails closed (HTTP 503) if multi-writer S3 conditional PUT is unsupported (e.g., Garage) instead of silently emulating locks or falling back to local-only Delta." },
+            { "label": "Failure & Recovery Behavior", "value": "Prevents corrupt split-brain Delta commits before a node can ever receive traffic from Kubernetes or load balancers." }
+          ],
+          "artifacts": ["niflheim-delta-writer::authoritative_readiness", "niflheim-control::api::router"]
+        },
+        {
+          "id": "node-backend",
+          "label": "Node B (role: backend / query)",
+          "detail": "Claims preferred accounts via PG",
+          "role": "own",
+          "provider": "rust",
+          "statusLabel": "Compute Role: backend | query | all",
+          "group": "tier-fleet",
+          "summary": "WalAttributor decodes indexed cold slices into per-account work. Preferred backend nodes claim account_wal_work, merge by PK/version, run MGCC entity resolution & enrichments inline, and commit Parquet + one-shot conditional Delta logs directly to cold storage.",
+          "parts": [
+            { "id": "part-attributor", "label": "WalAttributor & Materializer", "detail": "Inline Dedup + MGCC ER + Enrich" },
+            { "id": "part-hot-cache", "label": "Hot Tier: Ephemeral NVMe", "detail": "File cache · Fjall idx · ER graph", "emphasis": "focus" },
+            { "id": "part-query-cdc", "label": "DataFusion SQL & CDC Egress", "detail": "Version-validated reads · SEM-002" }
+          ],
+          "attributes": [
+            { "label": "Authority & Guarantees", "value": "Local NVMe holds only disposable merge scratch, version-validated immutable-file caches, Fjall secondary indexes, and ER graph projections. Cold Delta is the sole visibility authority." },
+            { "label": "Failure & Recovery Behavior", "value": "If a backend node dies or loses NVMe, its account claim expires on PostgreSQL clock; another node claims the account, hydrates from cold Delta + uncovered cold WAL, and converges identically via SetTransaction replay guards." }
+          ],
+          "artifacts": ["niflheim-delta-writer", "niflheim-entity-resolution", "niflheim-enrichment", "niflheim-query"]
+        },
+        {
+          "id": "postgres-cp",
+          "label": "PostgreSQL Control Plane",
+          "detail": "Sole CP Backend · Clock & Fencing Authority",
+          "role": "store",
+          "provider": "postgres",
+          "statusLabel": "Sole Control Plane",
+          "group": "tier-cp",
+          "summary": "Sole metadata, fencing, and work-coordination store. Master schema owns databases, incarnations, RBAC, nodes, and leases; per-database schemas own table catalogs, account_placements, cold WAL indexes, work queues, and CDC cursors.",
+          "parts": [
+            {
+              "id": "part-pg-master",
+              "label": "Master Schema",
+              "items": ["databases & incarnations", "nodes & drain state", "credentials & RBAC", "database_leases (NOW())"]
+            },
+            {
+              "id": "part-pg-local",
+              "label": "Database-Local Schema",
+              "items": ["table catalog & ER config", "account_placements", "cold_wal_objects / slices", "account_wal_work & CDC"]
+            }
+          ],
+          "attributes": [
+            { "label": "Authority & Guarantees", "value": "Master PostgreSQL NOW() is the sole lease-expiry clock. Every state-changing mutation validates its MutationToken inside the PostgreSQL transaction. Placement is a locality optimization, never data authority." },
+            { "label": "Failure & Recovery Behavior", "value": "Brief PG slowness does not block already-authorized ingress from writing self-framed cold WAL. Total PG loss is recoverable by restoring catalog/incarnation authority from the cold SD-036 recovery journal and rescanning cold WAL prefixes." }
+          ],
+          "artifacts": ["niflheim-control::postgres", "niflheim-control::master::postgres", "PostgresAccountProcessingStore"]
+        },
+        {
+          "id": "cold-authority",
+          "label": "Cold Storage: S3 or Shared Filesystem",
+          "detail": "Sole Durable Authority · Direct External Engine Access",
+          "role": "store",
+          "provider": "s3",
+          "statusLabel": "Sole Durable Authority",
+          "group": "tier-cold",
+          "summary": "The only durable storage layer in Niflheim. Stores packed immutable ColdWalBlob objects, authoritative Delta tables ({table} and {table}__shard={accountId}) with inline dedup/ER/enrichment columns, materialization manifests, and the SD-036 recovery journal.",
+          "parts": [
+            {
+              "id": "part-cold-wal",
+              "label": "Cold WAL Objects",
+              "items": ["Packed cold_slice", "Immutable UUID key", "Self-framed + CRC", "Reconcilable prefix"]
+            },
+            {
+              "id": "part-cold-delta",
+              "label": "Authoritative Delta",
+              "items": ["{tbl}__shard={acct}", "Dedup + ER inline", "1-shot PutMode::Create", "SetTransaction guards"]
+            },
+            {
+              "id": "part-recovery-journal",
+              "label": "Recovery Journal",
+              "items": ["SD-036 authority", "Catalog/incarnation", "WAL redaction log", "Full CP rebuild"]
+            }
+          ],
+          "attributes": [
+            { "label": "Authority & Guarantees", "value": "Source of truth for all accepted unmaterialized work (Cold WAL), all query-visible state (Cold Delta), and all disaster recovery (Recovery Journal). Conditional create-if-absent PUT guarantees atomic Delta version commits." },
+            { "label": "Failure & Recovery Behavior", "value": "Backed by S3 durability or replicated shared storage. Retention GC and privacy erasure purge require serialized PostgreSQL permits before deleting any object." }
+          ],
+          "artifacts": ["niflheim-object-store::s3", "niflheim-object-store::local", "niflheim-delta-writer"]
+        }
+      ],
+      "edges": [
+        { "id": "clients--ingest", "from": "clients-write", "to": "node-ingest", "label": "Kafka / PgWire writes", "kind": "data", "emphasis": "focus" },
+        { "id": "ops--backend", "from": "clients-ops", "to": "node-backend", "label": "SQL queries & admin", "kind": "control" },
+        { "id": "backend--cdc", "from": "node-backend", "to": "cdc-consumers", "label": "SEM-002 CDC egress", "kind": "data" },
+        { "id": "ext--cold", "from": "external-compute", "to": "cold-authority", "label": "Direct Delta Read", "kind": "data", "emphasis": "focus" },
+        { "id": "no-forwarding", "from": "node-ingest", "to": "node-backend", "label": "No Node-to-Node Forwarding", "kind": "forbidden" },
+        { "id": "ingest--cold", "from": "node-ingest", "to": "cold-authority", "label": "Batched Cold WAL PUT", "kind": "data", "emphasis": "focus" },
+        { "id": "ingest--pg", "from": "node-ingest", "to": "postgres-cp", "label": "Index slices", "kind": "control" },
+        { "id": "backend--pg", "from": "node-backend", "to": "postgres-cp", "label": "Claim account work", "kind": "control", "bidirectional": true },
+        { "id": "cold--backend", "from": "cold-authority", "to": "node-backend", "label": "Hydrate WAL & Delta", "kind": "data" },
+        { "id": "backend--cold", "from": "node-backend", "to": "cold-authority", "label": "Direct Cold Delta Commit", "kind": "data", "emphasis": "focus" }
+      ],
+      "flows": [
+        {
+          "id": "flow-ingest",
+          "title": "1. Ingest & Cold WAL Seal",
+          "goal": "Absorb high-throughput Kafka and PgWire writes on local NVMe, seal large immutable cold WAL objects for cost efficiency, and return Durable ack under 500 ms p99 without inter-node RPC.",
+          "invariant": "No ingress node ever discovers or forwards to an account owner. Packing keeps cold PUT cost low while keeping each slice independently decodable and checksummed.",
+          "steps": [
+            { "id": "ing-1", "title": "Ingress Node (any healthy node)", "caption": "Authenticate client into one database (1:1 tenant boundary), validate schema against cached catalog incarnation, and reject privacy-suppressed match keys.", "focus": ["clients-write", "clients--ingest", "node-ingest"] },
+            { "id": "ing-2", "title": "Hot Tier (Local NVMe)", "caption": "Encode protocol-neutral self-framed cold_slice with incarnation, schema version, writer_id, capture identity, and CRC; append to local NVMe hot WAL batch.", "focus": ["node-ingest", "part-hot-wal"] },
+            { "id": "ing-3", "title": "ColdWalBlob Uploader -> Cold Storage", "caption": "On batch threshold (100 MB / 100 ms) or Durable sync boundary, pack slices into one immutable object key and execute create-if-absent PUT.", "focus": ["node-ingest", "ingest--cold", "cold-authority"] },
+            { "id": "ing-4", "title": "Ack & Async PostgreSQL Indexing", "caption": "Return Durable ack immediately after cold PUT succeeds; commit cold_wal_objects and cold_wal_slices rows to PostgreSQL (reconcilable by prefix scan).", "focus": ["node-ingest", "ingest--pg", "postgres-cp"] },
+            { "id": "ing-5", "title": "WalAttributor (Backend)", "caption": "Reads newly indexed frames once, assigns deterministic per-account ordinals, inserts idempotent account_wal_work rows, and registers account placements.", "focus": ["node-backend", "backend--pg", "postgres-cp"] }
+          ]
+        },
+        {
+          "id": "flow-materialize",
+          "title": "2. Materialize & Inline ER",
+          "goal": "Produce clean, deduplicated, entity-resolved, enriched Delta tables directly in cold storage within the 1-hour visibility target (24-hour hard boundary) with zero merge-on-read.",
+          "invariant": "Local-only Delta commits never exist. Placement optimizes cache locality; Delta conditional create + deterministic merge guarantees correctness even under overlapping writers.",
+          "steps": [
+            { "id": "mat-1", "title": "Preferred Backend -> PostgreSQL", "caption": "Claims pending account_wal_work for a physical table ({table}__shard={accountId}) using a bounded TTL claim keyed by placement_revision.", "focus": ["node-backend", "backend--pg", "postgres-cp"] },
+            { "id": "mat-2", "title": "Cold Delta Snapshot + SetTransaction Scan", "caption": "Resolves authoritative cold Delta version N and bulk-enumerates SetTransaction high-waters to compute the exact unapplied contiguous prefix.", "focus": ["cold-authority", "cold--backend", "node-backend"] },
+            { "id": "mat-3", "title": "Inline Merge, MGCC ER & Enrichment", "caption": "Hydrates covering cold WAL slices and needed Parquet files, deduplicates by PK/version, and runs MGCC entity resolution and enrichments inline.", "focus": ["node-backend", "part-attributor", "part-hot-cache"] },
+            { "id": "mat-4", "title": "One-Shot Conditional Cold Delta Commit", "caption": "Uploads immutable Parquet + manifest to cold storage, then commits _delta_log/(N+1).json with max_retries(0) (PutMode::Create) and SetTransaction high-waters.", "focus": ["node-backend", "backend--cold", "cold-authority"] },
+            { "id": "mat-5", "title": "Post-Commit & CDC Egress", "caption": "Marks account_wal_work materialized in PG; CDC egress, secondary-index maintenance, and retroactive ER backfills follow in strict Delta-version order.", "focus": ["node-backend", "backend--cdc", "cdc-consumers", "postgres-cp"] }
+          ]
+        },
+        {
+          "id": "flow-query",
+          "title": "3. Query & External Readers",
+          "goal": "Serve low-latency analytical & operational queries from Niflheim PgWire while guaranteeing bit-identical results for external engines reading cold storage directly.",
+          "invariant": "Every SQL query runs on one node with no cross-node SQL shuffle. Local NVMe cache is strictly an optimization validated against authoritative cold versions.",
+          "steps": [
+            { "id": "qry-1", "title": "PgWire Client -> Any Query Node", "caption": "Authenticates into one database; cross-database SQL is rejected. When niflheim.consistency = await_commit, waits for pending materialization fence first.", "focus": ["clients-ops", "ops--backend", "node-backend"] },
+            { "id": "qry-2", "title": "Cold Delta Version Resolution & NVMe Cache", "caption": "Resolves latest authoritative cold Delta version and serves from version-validated NVMe file cache, falling back directly to cold storage on miss.", "focus": ["node-backend", "cold--backend", "cold-authority"] },
+            { "id": "qry-3", "title": "External Readers (Spark / DuckDB / Trino)", "caption": "Point directly at the cold Delta table URI with zero Niflheim runtime hop; dedup, deletions, MGCC entity_id, and enrichments are already physical columns.", "focus": ["external-compute", "ext--cold", "cold-authority"] }
+          ]
+        },
+        {
+          "id": "flow-recovery",
+          "title": "4. Node / NVMe Loss & Restore",
+          "goal": "Survive arbitrary compute or NVMe disk loss automatically without data loss, and recover even total PostgreSQL loss cleanly from cold storage.",
+          "invariant": "Losing NVMe requires only reconstruction, never data repair. The cold SD-036 recovery journal is the canonical control-plane restore anchor.",
+          "steps": [
+            { "id": "rec-1", "title": "Node or Local NVMe Loss", "caption": "Zero Durable-acknowledged writes are lost (all reside in immutable cold WAL or committed cold Delta). Replacement node boots with an empty NVMe disk.", "focus": ["node-ingest", "node-backend", "cold-authority"] },
+            { "id": "rec-2", "title": "Automatic Account Re-Claim & Replay", "caption": "Expired claims in account_placements are scavenged after grace period; surviving nodes skip applied slices via SetTransaction high-waters and replay uncovered WAL.", "focus": ["node-backend", "backend--pg", "postgres-cp", "cold--backend"] },
+            { "id": "rec-3", "title": "Total PostgreSQL Control-Plane Restore", "caption": "niflheim restore initializes fresh PG schemas, restores incarnations/catalog/redaction from the cold SD-036 recovery journal, and rescans cold WAL prefixes.", "focus": ["postgres-cp", "cold-authority", "part-recovery-journal"] }
+          ]
+        }
+      ]
+    }
+  },
+  "modules": []
+}

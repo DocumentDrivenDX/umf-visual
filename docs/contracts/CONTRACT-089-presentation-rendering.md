@@ -831,41 +831,58 @@ history projection refuses and a width outside 320 to 1600. The Graphviz history
 plan declares `execution: neato / fixed`; a host that lays that DOT out with `dot`
 instead of `neato -n2` ignores the fixed positions and stacks the cards.
 
-`renderArchitectureSvg(document, {width?, showTitle?})`, exported by `/presentation`
-with the geometry function `layoutArchitecture`, draws a `flow/architecture`
+`renderArchitectureSvg(document, {width?, compact?, showTitle?, staticColors?, transparentBackground?, edgeLabels?, showLegend?})`, exported by `/presentation`
+with `layoutArchitecture` and `renderArchitectureHtml`, draws a `flow/architecture`
 document (`umf.visual` 1.5.0) as a deterministic SVG with no native runtime and no
 browser. It is not a `compilePresentation` backend: it returns the SVG, its size,
-the computed layout (boxes, zones, routes, label pills), an element map for every
-group, node and edge, and the omissions it makes (walkthrough steps, annotations,
-declared shapes other than a rounded rectangle). It refuses other documents with
-`PRESENTATION_ARCHITECTURE_SCOPE` and a width outside 640 to 4000
-(`PRESENTATION_ARCHITECTURE_WIDTH`); an invalid document returns its validation
-diagnostics. The default canvas is 1500 units wide and grows, never shrinks text,
-when a band needs more room.
+the computed layout (boxes with optional internal `parts`, zones, routed wires,
+implicit foundation edges, and label pills), an element map for every
+group, node and edge, and the omissions it makes (walkthrough steps, named flows,
+invariants, implicit edges, annotations, declared shapes other than a rounded rectangle).
+It refuses other documents with `PRESENTATION_ARCHITECTURE_SCOPE` and a width outside
+640 to 4000 (`PRESENTATION_ARCHITECTURE_WIDTH`); an invalid document returns its
+validation diagnostics. The default canvas is 1500 units wide (920 when `compact: true`)
+and grows, never shrinks text, when a band needs more room.
 
 Layout rules (normative for this renderer):
 
 1. Each distinct root-group `tier` is a full-width band, top to bottom in tier
-   order; zones of one band sit side by side. Nested groups are drawn as part of
-   their root zone and reported.
+   order; zones of one band sit side by side. A `foundation` singleton band spans
+   the full band width. Nested groups are drawn as part of their root zone and reported.
 2. Boxes of a band are ordered by barycentre sweeps and a deterministic search
    (fixed-seed restarts) so connected boxes overlap in x and lines do not cross.
+   Composite `node.parts[]` are laid out strictly inside their owning box.
 3. A line between boxes in different bands whose x-spans overlap, with a free
    column through the bands between, is one straight vertical in the overlap. Any
    other line has one orthogonal jog on its own lane in the gap beside one end; a
    line with no free column has two jogs. Boxes next to each other in a band join
-   side to side; other same-band lines run over the band on a lane.
+   side to side; other same-band lines run over the band on a lane. Edges with
+   `presentation: implicit` omit resting wires and remain in `layout.implicitEdges`.
 4. Ports on one box edge are at least 16 units apart; lines never pass through a
    box and never run on top of each other; a horizontal run hops a line it crosses.
+   `bidirectional` edges carry arrowheads on both ends; `kind: forbidden` edges
+   render as red dashed non-links; `decided`/`placeholder`/`unknown` edge statuses
+   render as dashed planned links.
 5. A label pill sits on its own line in a gap (or between side-to-side boxes),
    clear of boxes, other pills, other lines and zone headers. A zone header slides
    right until clear of every line, then wraps to two lines; when neither fits it is
    drawn with a white halo and the layout lists a warning.
 6. Box names are 20 units, details 16.5, labels and headers at least 15.5 on the
-   default 1500-unit canvas (about 10 pt when printed 6.5 inches wide). A box's
-   fill and outline come from its `provider` (Azure `#0F6CBD`, Databricks
-   `#C2570C`, custom `#1B7A6E`, anything else grey) with a corner badge (A, the
-   Databricks mark, `</>`); `decided` and `unknown` boxes are dashed; an edge with
-   `emphasis: focus` is heavy. The legend lists only what the drawing uses.
+   default 1500-unit canvas (about 10 pt when printed 6.5 inches wide; tighter in
+   `compact: true`). Boxes colour from open symbolic `node.provider` (built-in
+   palettes/badges for `azure`, `databricks`, `custom`, `aws`, `gcp`, `postgres`,
+   `s3`, `kafka`, `rust`, `umf`, `external`, `user`, falling back to `node.role`
+   when no providers are declared). `staticColors: false` emits CSS custom
+   properties with hex fallbacks; semantic `data-*` attributes (`data-id`,
+   `data-role`, `data-status`, `data-from`, `data-to`, `data-edge`, `data-reveal`)
+   allow interactive shells to attach without scraping geometry. The legend lists
+   only what the drawing uses.
+
+`renderArchitectureHtml(document | documents[], {mode?, width?, compact?, edgeLabels?, showTitle?, title?})`
+wraps one or more `flow/architecture` SVGs in a self-contained, dependency-free,
+light/dark-themeable HTML page (`mode: 'standalone'`, with header invariant pills,
+side component inspector, and named flow switcher) or compact widget
+(`mode: 'inline'`, with view tabs, planned-edge filter toggle, on-focus label pills,
+and bottom dependency detail strip).
 
 The same document always produces the same bytes.

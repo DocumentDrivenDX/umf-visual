@@ -4,9 +4,12 @@ import {readFileSync} from 'node:fs';
 import {SaxesParser} from 'saxes';
 import type {Document} from '@umf/core';
 import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
-import {renderArchitectureSvg,type ArchLayout,type ArchitectureSvgResult} from '../../src/presentation';
+import {renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitectureSvgResult} from '../../src/presentation';
 
 const slate=()=>JSON.parse(readFileSync('fixtures/visual/architecture/slate-components.json','utf8')) as Document;
+const aiqEco=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-ecosystem.json','utf8')) as Document;
+const aiqInt=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-internals.json','utf8')) as Document;
+const niflheim=()=>JSON.parse(readFileSync('fixtures/visual/architecture/niflheim-endstate.json','utf8')) as Document;
 const wellFormed=(svg:string)=>{const p=new SaxesParser({xmlns:true});let error:unknown;p.on('error',e=>{error=e;});p.write(svg).close();expect(error).toBeUndefined();};
 const draw=(doc:Document,width?:number)=>{const r=renderArchitectureSvg(doc,width?{width}:{});expect(r.ok).toBe(true);if(!r.ok)throw new Error(JSON.stringify(r.diagnostics));return r as Extract<ArchitectureSvgResult,{ok:true}>;};
 
@@ -98,8 +101,9 @@ describe('architecture form validation',()=>{
   const huge:Visual=base();huge.nodes=Array.from({length:41},(_,i)=>({id:'n'+i,label:'Node '+i,group:'u'}));delete huge.edges;
   expect(inspectVisual(createVisualDocument(huge,'test:huge','1.5.0')).advice.some(d=>d.code==='VISUAL_SPLIT')).toBe(true);
  });
- it('accepts only the declared providers and rejects a line from a box to itself',()=>{
-  const bad=base();(bad.nodes![0] as {provider:string}).provider='aws';expect(codes(bad).length).toBeGreaterThan(0);
+ it('accepts open symbolic providers, rejects malformed provider ids, and rejects a line from a box to itself',()=>{
+  const aws=base();aws.nodes![0]!.provider='aws';expect(codes(aws)).toEqual([]);
+  const bad=base();(bad.nodes![0] as {provider:string}).provider='AWS Cloud!';expect(codes(bad).length).toBeGreaterThan(0);
   const loop=base();loop.edges!.push({id:'loop',from:'site',to:'site'});expect(codes(loop)).toContain('VISUAL_FORM_RULE');
  });
  it('is not part of the frozen 1.4.0 vocabulary',()=>{
@@ -164,7 +168,7 @@ describe('architecture SVG',()=>{
   expect(svg).toContain('data-provider="azure"');expect(svg).toContain('data-provider="databricks"');expect(svg).toContain('data-provider="custom"');
   const legend=svg.slice(svg.indexOf('uxb-legend'));
   for(const label of ['Azure service','Databricks service','Custom code','External system','Users','Dashed: decided or unproven','Primary path'])expect(legend).toContain(label);
-  const dashed=[...svg.matchAll(/id="slate-components-architecture--(\w+)" data-provider="\w+"><rect[^>]*stroke-dasharray/g)].map(m=>m[1]).sort();
+  const dashed=[...svg.matchAll(/id="slate-components-architecture--(\w+)" data-provider="\w+"[^>]*><rect[^>]*stroke-dasharray/g)].map(m=>m[1]).sort();
   expect(dashed).toEqual(['cdn','cms','pipe','regional','site']);
   // a document with one provider shows one provider in its legend
   const v=getVisual(slate());v.nodes=v.nodes!.filter(n=>n.id==='cdn'||n.id==='entra'||n.id==='pn').map(({status:_s,...n})=>n);delete v.edges;v.groups=v.groups!.filter(g=>g.id==='az1');
@@ -173,8 +177,8 @@ describe('architecture SVG',()=>{
  });
  it('draws the primary path heavier than other lines',()=>{
   const{svg}=draw(slate());
-  expect(svg).toMatch(/slate-components-architecture--users--cdn--users--cdn"><path[^>]*stroke-width:2.2px/);
-  expect(svg).toMatch(/slate-components-architecture--pn--pipe--pn--pipe"><path[^>]*stroke-width:1.5px/);
+  expect(svg).toMatch(/slate-components-architecture--users--cdn--users--cdn"[^>]*><path[^>]*stroke-width:2\.2px/);
+  expect(svg).toMatch(/slate-components-architecture--pn--pipe--pn--pipe"[^>]*><path[^>]*stroke-width:1\.5px/);
  });
  it('escapes authored text',()=>{
   const v=getVisual(slate());v.nodes![0]!.label='A & <B> "C"';
@@ -204,5 +208,64 @@ describe('architecture SVG',()=>{
   const r=renderArchitectureSvg(flow);expect(r.ok).toBe(false);if(!r.ok)expect(r.diagnostics[0]).toMatchObject({code:'PRESENTATION_ARCHITECTURE_SCOPE',path:'/extensions/umf.visual/form'});
   const w=renderArchitectureSvg(slate(),{width:10});expect(w.ok).toBe(false);
   const invalid=slate();(invalid.extensions!['umf.visual'] as Visual).nodes![0]!.group='nowhere';expect(renderArchitectureSvg(invalid).ok).toBe(false);
+ });
+ it('renders Niflheim end-state cleanly with composite parts, bidirectional edges, forbidden links, and invariants/flows omissions',()=>{
+  const r=draw(niflheim());
+  wellFormed(r.svg);
+  expectClean(r.layout,true);
+  // Composite parts lie strictly inside their owning boxes
+  for(const b of r.layout.boxes){
+   for(const p of b.parts){
+    expect(p.x).toBeGreaterThanOrEqual(b.x);expect(p.x+p.w).toBeLessThanOrEqual(b.x+b.w);
+    expect(p.y).toBeGreaterThanOrEqual(b.y);expect(p.y+p.h).toBeLessThanOrEqual(b.y+b.h);
+   }
+  }
+  const bi=r.layout.routes.find(x=>x.id==='backend--pg')!;expect(bi.bidirectional).toBe(true);
+  const forb=r.layout.routes.find(x=>x.id==='no-forwarding')!;expect(forb.forbidden).toBe(true);
+  expect(r.svg).toContain('data-bidirectional="true"');
+  expect(r.svg).toContain('data-forbidden="true"');
+  expect(r.svg).toContain('Forbidden / no direct link');
+  expect(r.omissions.some(o=>o.sourcePath.endsWith('/invariants'))).toBe(true);
+  expect(r.omissions.some(o=>o.sourcePath.endsWith('/flows'))).toBe(true);
+ });
+ it('renders AIQ Studio ecosystem and internals with foundation bar, implicit edges, planned links, CSS vars, and compact mode',()=>{
+  const eco=renderArchitectureSvg(aiqEco(),{compact:true,staticColors:false,transparentBackground:true,edgeLabels:'on-focus',showLegend:false});
+  expect(eco.ok).toBe(true);if(!eco.ok)throw new Error();
+  wellFormed(eco.svg);expectClean(eco.layout,false);
+  for(const route of eco.layout.routes){
+   if(!route.label)continue;
+   expect(route.label.x-route.label.w/2,'pill '+route.label.text+' clipped left').toBeGreaterThanOrEqual(0);
+   expect(route.label.x+route.label.w/2,'pill '+route.label.text+' clipped right').toBeLessThanOrEqual(eco.layout.width);
+  }
+  expect(eco.layout.implicitEdges).toHaveLength(7);
+  expect(eco.layout.hasPlanned).toBe(true);
+  expect(eco.svg).toContain('var(--umf-arch-');
+  expect(eco.svg).toContain('data-role="foundation"');
+  expect(eco.svg).toContain('data-reveal="on-focus"');
+  expect(eco.svg).toContain('data-edge="studio--uxbuilder"');
+  expect(eco.svg).not.toContain('uxb-legend');
+  const intl=draw(aiqInt());wellFormed(intl.svg);expectClean(intl.layout,true);
+  expect(intl.layout.hasPlanned).toBe(true);
+  expect(intl.svg).toContain('Planned / experimental link');
+ });
+ it('renders self-contained interactive HTML in both multi-view inline and standalone inspector/flow modes',()=>{
+  const inline=renderArchitectureHtml([aiqEco(),aiqInt()],{mode:'inline'});
+  expect(inline.ok).toBe(true);if(!inline.ok)throw new Error();
+  expect(inline.views).toHaveLength(2);
+  expect(inline.html).toContain('class="arch-inline"');
+  expect(inline.html).toContain('data-view-tab="0"');
+  expect(inline.html).toContain('data-view-tab="1"');
+  expect(inline.html).toContain('arch-toggle-planned');
+  expect(inline.html).not.toContain('<script src=');
+
+  const standalone=renderArchitectureHtml(niflheim(),{mode:'standalone'});
+  expect(standalone.ok).toBe(true);if(!standalone.ok)throw new Error();
+  expect(standalone.views).toHaveLength(1);
+  expect(standalone.html).toContain('class="arch-standalone"');
+  expect(standalone.html).toContain('id="arch-inspector"');
+  expect(standalone.html).toContain('id="arch-flows"');
+  expect(standalone.html).toContain('PostgreSQL Only');
+  expect(standalone.html).toContain('1. Ingest &amp; Cold WAL Seal'.replace('&amp;','&'));
+  expect(standalone.html).not.toContain('<script src=');
  });
 });

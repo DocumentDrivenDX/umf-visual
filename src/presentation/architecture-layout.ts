@@ -10,21 +10,77 @@
  *  3. otherwise (no clear column between the two) two jogs and a free column in the bands between.
  * Boxes in one band join side to side; a line between non-adjacent boxes of one band runs over the band in a lane.
  */
-import type {Visual,VisualNode,VisualGroup} from '../extensions/visual';
+import type {Visual,VisualNode,VisualGroup,VisualEdge,VisualPart,VisualStatus} from '../extensions/visual';
 
-export type ArchProvider='azure'|'databricks'|'custom'|'external'|'user';
+export type ArchProvider=string;
+export type KnownArchProvider='azure'|'databricks'|'custom'|'aws'|'gcp'|'postgres'|'s3'|'kafka'|'rust'|'umf'|'external'|'user';
 export type ArchPoint=[number,number];
-export interface ArchBox {id:string;index:number;zone:string;band:number;x:number;y:number;w:number;h:number;nameLines:string[];detailLines:string[];provider?:ArchProvider;dashed:boolean;node:VisualNode}
-export interface ArchZone {id:string;label:string;band:number;x:number;y:number;w:number;h:number;tint:'azure'|'databricks'|'custom'|'neutral';header:{text:string;lines:string[];x:number;y:number;w:number;h:number;haloed?:boolean}}
+export interface ArchPartLayout {
+ id?:string;label:string;detail?:string;items?:string[];status?:VisualStatus;emphasis?:'focus'|'muted';
+ x:number;y:number;w:number;h:number;labelLines:string[];detailLines:string[];itemLines:string[][];
+}
+export interface ArchBox {
+ id:string;index:number;zone:string;band:number;x:number;y:number;w:number;h:number;
+ nameLines:string[];detailLines:string[];parts:ArchPartLayout[];
+ provider?:ArchProvider;dashed:boolean;node:VisualNode;
+}
+export interface ArchZone {
+ id:string;label:string;role:VisualGroup['role'];tier:number;band:number;x:number;y:number;w:number;h:number;
+ tint:string;header:{text:string;lines:string[];x:number;y:number;w:number;h:number;haloed?:boolean};
+}
 export interface ArchLabel {text:string;x:number;y:number;w:number;h:number}
-export interface ArchRoute {id:string;index:number;from:string;to:string;kind:'straight'|'jog'|'jog2'|'side'|'over';points:ArchPoint[];hops:ArchPoint[];primary:boolean;muted:boolean;dashed:boolean;directed:boolean;label?:ArchLabel}
-export interface ArchLayout {width:number;height:number;boxes:ArchBox[];zones:ArchZone[];routes:ArchRoute[];bands:{y:number;h:number}[];gaps:{y:number;h:number}[];warnings:string[];legend:{y:number;h:number;items:ArchLegendItem[]};providers:ArchProvider[];hasDashed:boolean;hasPrimary:boolean;hasUncoloured:boolean}
-export interface ArchLegendItem {key:ArchProvider|'other'|'dashed'|'primary';label:string;x:number;y:number}
-export interface ArchOptions {width?:number}
+export interface ArchRoute {
+ id:string;index:number;from:string;to:string;kind:'straight'|'jog'|'jog2'|'side'|'over';
+ points:ArchPoint[];hops:ArchPoint[];
+ primary:boolean;muted:boolean;dashed:boolean;planned:boolean;forbidden:boolean;
+ directed:boolean;bidirectional:boolean;status?:VisualStatus;edgeKind?:VisualEdge['kind'];
+ label?:ArchLabel;edge:VisualEdge;
+}
+export interface ArchImplicitEdge {
+ id:string;index:number;from:string;to:string;label:string;why?:string;
+ kind?:VisualEdge['kind'];status?:VisualStatus;summary?:string;statusLabel?:string;edge:VisualEdge;
+}
+export interface ArchMetrics {
+ nameSize:number;detailSize:number;labelSize:number;headerSize:number;
+ lineName:number;lineDetail:number;pillH:number;headerH:number;
+ partTitleSize:number;partDetailSize:number;partItemSize:number;partLineTitle:number;partLineDetail:number;partLineItem:number;partPad:number;partGap:number;
+}
+export interface ArchLayout {
+ width:number;height:number;compact:boolean;metrics:ArchMetrics;
+ boxes:ArchBox[];zones:ArchZone[];routes:ArchRoute[];implicitEdges:ArchImplicitEdge[];
+ bands:{y:number;h:number}[];gaps:{y:number;h:number}[];warnings:string[];
+ legend:{y:number;h:number;items:ArchLegendItem[]};
+ providers:ArchProvider[];colorMode:'provider'|'role';
+ hasDashed:boolean;hasPlanned:boolean;hasForbidden:boolean;hasPrimary:boolean;hasUncoloured:boolean;
+}
+export interface ArchLegendItem {key:string;kind:'provider'|'role'|'other'|'dashed'|'planned'|'forbidden'|'primary';label:string;x:number;y:number}
+export interface ArchOptions {width?:number;compact?:boolean}
 
 // ---- metrics ----------------------------------------------------------------------------------------------------
 export const NAME_SIZE=20,DETAIL_SIZE=16.5,LABEL_SIZE=16,HEADER_SIZE=15.5;
-const MARGIN=40,ZONE_PAD=12,ZONE_GAP=44,BOX_GAP=44,HEADER_H=48,ZONE_FOOT=14,LINE_NAME=25,LINE_DETAIL=20,PORT_SEP=16,PORT_SIDE=14,PORT_EDGE=26,CHANNEL_PAD=12,PILL_H=24;
+const FULL_METRICS:ArchMetrics={
+ nameSize:NAME_SIZE,detailSize:DETAIL_SIZE,labelSize:LABEL_SIZE,headerSize:HEADER_SIZE,
+ lineName:25,lineDetail:20,pillH:24,headerH:48,
+ partTitleSize:14,partDetailSize:12.5,partItemSize:12,partLineTitle:18,partLineDetail:16,partLineItem:16,partPad:8,partGap:8
+};
+const COMPACT_METRICS:ArchMetrics={
+ nameSize:14,detailSize:12,labelSize:12,headerSize:11.5,
+ lineName:18,lineDetail:15,pillH:20,headerH:30,
+ partTitleSize:12,partDetailSize:11,partItemSize:10.5,partLineTitle:15,partLineDetail:14,partLineItem:13.5,partPad:6,partGap:6
+};
+const KNOWN_PROVIDERS:readonly KnownArchProvider[]=['azure','databricks','custom','aws','gcp','postgres','s3','kafka','rust','umf','external','user'];
+const BADGED_PROVIDERS=new Set<string>(['azure','databricks','custom','aws','gcp','postgres','s3','kafka','rust','umf','user']);
+const PROVIDER_LABELS:Record<string,string>={
+ azure:'Azure service',databricks:'Databricks service',custom:'Custom code',aws:'AWS service',gcp:'Google Cloud',
+ postgres:'PostgreSQL',s3:'Object storage',kafka:'Kafka / stream',rust:'Rust runtime',umf:'UMF core',
+ external:'External system',user:'Users'
+};
+const ROLE_LABELS:Record<string,string>={
+ own:'Owned service',platform:'Platform',store:'Data store',external:'External',actor:'User / actor',document:'Document',process:'Process'
+};
+export function providerLabel(provider:string):string {
+ return PROVIDER_LABELS[provider]??provider.split(/[_-]+/).filter(Boolean).map(w=>w[0]!.toUpperCase()+w.slice(1)).join(' ');
+}
 /** Estimated advance of `text` at `size` px in a Helvetica-like face; a budget with headroom, not a measurement. */
 export function textWidth(text:string,size:number,bold=false):number {
  let sum=0;
@@ -34,9 +90,7 @@ export function textWidth(text:string,size:number,bold=false):number {
  }
  return sum*size*(bold?1.07:1)*1.03;
 }
-const nameWidth=(text:string)=>textWidth(text,NAME_SIZE,true);
-const detailWidth=(text:string)=>textWidth(text,DETAIL_SIZE);
-export const pillWidth=(text:string)=>Math.ceil(textWidth(text,LABEL_SIZE))+20;
+export const pillWidth=(text:string,labelSize=LABEL_SIZE)=>Math.ceil(textWidth(text,labelSize))+(labelSize<=12?14:20);
 export function wrapText(text:string,limit:number,width:(text:string)=>number):string[] {
  const lines:string[]=[];
  for(const paragraph of text.split('\n')){
@@ -52,9 +106,13 @@ export function wrapText(text:string,limit:number,width:(text:string)=>number):s
 const longestWord=(text:string,width:(text:string)=>number)=>Math.max(0,...text.split(/\s+/).map(width));
 
 // ---- model ------------------------------------------------------------------------------------------------------
-interface ZoneModel {id:string;label:string;band:number;authored:number;boxes:BoxModel[]}
+interface ZoneModel {id:string;label:string;role:VisualGroup['role'];tier:number;band:number;authored:number;boxes:BoxModel[]}
 interface BoxModel {box:ArchBox;zone:ZoneModel;ideal:number;min:number;weight:number}
-interface EdgeModel {id:string;index:number;from:BoxModel;to:BoxModel;label:string;pill:number;primary:boolean;muted:boolean;dashed:boolean;directed:boolean}
+interface EdgeModel {
+ id:string;index:number;from:BoxModel;to:BoxModel;label:string;displayLabel:string;pill:number;
+ primary:boolean;muted:boolean;dashed:boolean;planned:boolean;forbidden:boolean;
+ directed:boolean;bidirectional:boolean;status?:VisualStatus;edgeKind?:VisualEdge['kind'];edge:VisualEdge;
+}
 const rootOf=(groups:Map<string,VisualGroup>,id:string|undefined)=>{let g=id?groups.get(id):undefined;const seen=new Set<string>();while(g?.parent&&groups.has(g.parent)&&!seen.has(g.id)){seen.add(g.id);g=groups.get(g.parent)!;}return g;};
 const scan=(intervals:[number,number][],pref:number,ok:(x:number)=>boolean):number|undefined=>{
  const found:number[]=[];
@@ -66,11 +124,21 @@ const intersect=(a:[number,number][],b:[number,number][])=>{const out:[number,nu
 
 /** Lay out an architecture visual. The visual must already have passed validation (every node in a zone, root groups tiered). */
 export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLayout {
+ const compact=options.compact===true;
+ const M=compact?COMPACT_METRICS:FULL_METRICS;
+ const MARGIN=compact?20:40,ZONE_PAD=compact?10:12,ZONE_GAP=compact?24:44,BOX_GAP=compact?24:44;
+ const HEADER_H=M.headerH,ZONE_FOOT=compact?10:14,PORT_SEP=16,PORT_SIDE=compact?10:14,PORT_EDGE=compact?18:26,CHANNEL_PAD=compact?10:12,PILL_H=M.pillH;
+ const nameWidth=(text:string)=>textWidth(text,M.nameSize,true);
+ const detailWidth=(text:string)=>textWidth(text,M.detailSize);
+ const partTitleWidth=(text:string)=>textWidth(text,M.partTitleSize,true);
+ const partDetailWidth=(text:string)=>textWidth(text,M.partDetailSize);
+ const partItemWidth=(text:string)=>textWidth(text,M.partItemSize);
+
  const warnings:string[]=[];
  const groups=new Map((visual.groups??[]).map(g=>[g.id,g]));
  const roots=(visual.groups??[]).filter(g=>g.parent===undefined||!groups.has(g.parent));
  const tiers=[...new Set(roots.map(g=>g.tier??0))].sort((a,b)=>a-b);
- const zones:ZoneModel[]=roots.map((g,authored)=>({id:g.id,label:g.label,band:tiers.indexOf(g.tier??0),authored,boxes:[]}));
+ const zones:ZoneModel[]=roots.map((g,authored)=>({id:g.id,label:g.label,role:g.role,tier:g.tier??0,band:tiers.indexOf(g.tier??0),authored,boxes:[]}));
  const zoneById=new Map(zones.map(z=>[z.id,z]));
  for(const g of visual.groups??[])if(!roots.includes(g))warnings.push('Nested group '+JSON.stringify(g.id)+' is drawn as part of its zone '+JSON.stringify(rootOf(groups,g.id)?.id));
  const nodeOrderRank=new Map<string,number>();
@@ -80,36 +148,82 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  (visual.nodes??[]).forEach((node,index)=>{
   const zone=zoneById.get(rootOf(groups,node.group)?.id??'')!;
   const name=nameWidth(node.label),detail=node.detail?detailWidth(node.detail):0;
-  const ideal=Math.round(Math.min(420,Math.max(170,name+48,detail/2+40)));
-  const min=Math.round(Math.max(150,longestWord(node.label,nameWidth)+36,node.detail?Math.max(longestWord(node.detail,detailWidth)+36,detail*0.64+30):0,Math.min(ideal,name*0.62+40)));
-  const box:ArchBox={id:node.id,index,zone:zone.id,band:zone.band,x:0,y:0,w:ideal,h:0,nameLines:[],detailLines:[],provider:node.provider as ArchProvider|undefined,dashed:node.status==='decided'||node.status==='unknown',node};
+  const parts=node.parts??[];
+  const hasBulletedParts=parts.some(p=>(p.items?.length??0)>0);
+  let partIdeal=0,partMin=0;
+  if(parts.length){
+   const widestPart=Math.max(...parts.map(p=>Math.max(partTitleWidth(p.label),p.detail?partDetailWidth(p.detail):0,...(p.items??[]).map(i=>partItemWidth('• '+i)))));
+   const widestWord=Math.max(...parts.map(p=>Math.max(longestWord(p.label,partTitleWidth),p.detail?longestWord(p.detail,partDetailWidth):0)));
+   if(hasBulletedParts&&parts.length>=2){
+    partIdeal=Math.min(compact?540:760,parts.length*Math.max(compact?130:185,Math.min(compact?180:250,widestPart+2*M.partPad+12))+(parts.length-1)*M.partGap+24);
+    partMin=Math.max(compact?240:320,parts.length*Math.max(compact?105:140,widestWord+2*M.partPad+10)+(parts.length-1)*M.partGap+20);
+   }else{
+    partIdeal=Math.min(compact?300:420,Math.max(compact?190:260,widestPart+2*M.partPad+28));
+    partMin=Math.max(compact?160:210,widestWord+2*M.partPad+28);
+   }
+  }
+  const baseIdeal=Math.round(Math.min(compact?320:420,Math.max(compact?135:170,name+(compact?32:48),detail/2+(compact?28:40))));
+  const baseMin=Math.round(Math.max(compact?120:150,longestWord(node.label,nameWidth)+(compact?24:36),node.detail?Math.max(longestWord(node.detail,detailWidth)+(compact?24:36),detail*0.64+(compact?20:30)):0,Math.min(baseIdeal,name*0.62+(compact?28:40))));
+  const ideal=Math.max(baseIdeal,Math.round(partIdeal));
+  const min=Math.max(baseMin,Math.round(partMin));
+  const dashed=node.status==='decided'||node.status==='unknown'||node.status==='placeholder';
+  const box:ArchBox={id:node.id,index,zone:zone.id,band:zone.band,x:0,y:0,w:ideal,h:0,nameLines:[],detailLines:[],parts:[],provider:node.provider,dashed,node};
   const model:BoxModel={box,zone,ideal,min,weight:ideal};models.push(model);zone.boxes.push(model);
  });
  for(const z of zones)z.boxes.sort((a,b)=>(nodeOrderRank.get(a.box.id)??1e9)-(nodeOrderRank.get(b.box.id)??1e9)||a.box.index-b.box.index);
  const byId=new Map(models.map(m=>[m.box.id,m]));
+
+ // Partition implicit (cross-cutting / foundation) edges from routed wires.
+ const implicitEdges:ArchImplicitEdge[]=[];
+ const wireSource:{edge:VisualEdge;index:number}[]=[];
+ (visual.edges??[]).forEach((edge,index)=>{
+  if(edge.presentation==='implicit'){
+   implicitEdges.push({id:edge.id,index,from:edge.from,to:edge.to,label:edge.label??'',why:edge.why,kind:edge.kind,status:edge.status,summary:edge.summary,statusLabel:edge.statusLabel,edge});
+  }else{
+   wireSource.push({edge,index});
+  }
+ });
+
  // a box with many lines is stretched wider so more of them can be straight verticals
- for(const m of models){const degree=(visual.edges??[]).filter(e=>e.from===m.box.id||e.to===m.box.id).length;const side=(dir:number)=>(visual.edges??[]).flatMap(e=>e.from===m.box.id?[e.to]:e.to===m.box.id?[e.from]:[]).map(id=>byId.get(id)!).filter(n=>Math.sign(n.box.band-m.box.band)===dir).reduce((t,n)=>t+n.ideal,0);
-  m.weight=Math.max(m.ideal*(1+0.35*Math.max(0,degree-1)),0.55*Math.max(side(-1),side(1)));}
- const edges:EdgeModel[]=(visual.edges??[]).map((e,index)=>({id:e.id,index,from:byId.get(e.from)!,to:byId.get(e.to)!,label:e.label??'',pill:e.label?pillWidth(e.label):0,primary:e.emphasis==='focus',muted:e.emphasis==='muted',dashed:e.kind==='return',directed:e.directed!==false}));
+ for(const m of models){
+  const degree=wireSource.filter(({edge:e})=>e.from===m.box.id||e.to===m.box.id).length;
+  const side=(dir:number)=>wireSource.flatMap(({edge:e})=>e.from===m.box.id?[e.to]:e.to===m.box.id?[e.from]:[]).map(id=>byId.get(id)!).filter(n=>Math.sign(n.box.band-m.box.band)===dir).reduce((t,n)=>t+n.ideal,0);
+  m.weight=Math.max(m.ideal*(1+0.35*Math.max(0,degree-1)),0.55*Math.max(side(-1),side(1)));
+ }
+ const edges:EdgeModel[]=wireSource.map(({edge:e,index})=>{
+  const planned=e.status==='decided'||e.status==='placeholder'||e.status==='unknown';
+  const forbidden=e.kind==='forbidden';
+  const bidirectional=e.bidirectional===true;
+  const directed=forbidden?e.directed===true:e.directed!==false;
+  const rawLabel=e.label??'';
+  const displayLabel=forbidden&&rawLabel&&!rawLabel.startsWith('✕')?'✕ '+rawLabel:rawLabel;
+  return {
+   id:e.id,index,from:byId.get(e.from)!,to:byId.get(e.to)!,
+   label:rawLabel,displayLabel,pill:displayLabel?pillWidth(displayLabel,M.labelSize):0,
+   primary:e.emphasis==='focus',muted:e.emphasis==='muted',
+   dashed:e.kind==='return'||planned||forbidden,planned,forbidden,directed,bidirectional,
+   status:e.status,edgeKind:e.kind,edge:e
+  };
+ });
 
  // ---- band x layout for one ordering ---------------------------------------------------------------------------
- let W=Math.max(640,Math.round(options.width??1500));
+ let W=Math.max(640,Math.round(options.width??(compact?920:1500)));
  const bandZones:ZoneModel[][]=Array.from({length:bandCount},(_,b)=>zones.filter(z=>z.band===b&&z.boxes.length));
  const seq=(zs:ZoneModel[])=>zs.flatMap(z=>z.boxes);
  /** Extra gap between two neighbouring boxes so the pill of a line joining them fits between them. */
- const sideNeed=(a:BoxModel,b:BoxModel)=>Math.max(0,...edges.filter(e=>(e.from===a&&e.to===b)||(e.from===b&&e.to===a)).map(e=>e.pill+28));
+ const sideNeed=(a:BoxModel,b:BoxModel)=>Math.max(0,...edges.filter(e=>(e.from===a&&e.to===b)||(e.from===b&&e.to===a)).map(e=>e.pill+(compact?18:28)));
  const gapBetween=(a:BoxModel,b:BoxModel)=>{const base=a.zone===b.zone?BOX_GAP:2*ZONE_PAD+ZONE_GAP;return Math.max(base,sideNeed(a,b));};
  const zoneRect=new Map<string,{x:number;w:number}>();
- const bandNeed=(zs:ZoneModel[])=>{const bs=seq(zs);let need=2*MARGIN+zs.length*2*ZONE_PAD+(zs.length-1)*0;for(const b of bs)need+=b.min;for(let i=1;i<bs.length;i++)need+=gapBetween(bs[i-1]!,bs[i]!)-(bs[i-1]!.zone===bs[i]!.zone?0:2*ZONE_PAD);return need;};
+ const bandNeed=(zs:ZoneModel[])=>{const bs=seq(zs);let need=2*MARGIN+zs.length*2*ZONE_PAD;for(const b of bs)need+=b.min;for(let i=1;i<bs.length;i++)need+=gapBetween(bs[i-1]!,bs[i]!)-(bs[i-1]!.zone===bs[i]!.zone?0:2*ZONE_PAD);return need;};
  function placeBands():boolean {
   let fits=true;
   for(const zs of bandZones){
    const bs=seq(zs);if(!bs.length)continue;
    let fixed=2*MARGIN+zs.length*2*ZONE_PAD;for(let i=1;i<bs.length;i++)fixed+=gapBetween(bs[i-1]!,bs[i]!)-(bs[i-1]!.zone===bs[i]!.zone?0:2*ZONE_PAD);
    const avail=W-fixed;
-   // share the band's width out by weight, never below a box's minimum nor above its cap; leftover becomes zone padding
+   // share the band's width out by weight, never below a box's minimum nor above its cap; foundation singletons fill full band width
    const widths:number[]=bs.map(()=>0),locked=new Set<number>();
-   const cap=(b:BoxModel)=>Math.max(b.ideal*3,b.weight*1.6);
+   const cap=(b:BoxModel)=>b.zone.role==='foundation'&&bs.length===1?Math.max(avail,b.min):Math.max(b.ideal*3,b.weight*1.6);
    for(let round=0;round<=bs.length;round++){
     const free=bs.map((_,i)=>i).filter(i=>!locked.has(i));
     const rest=avail-[...locked].reduce((t,i)=>t+widths[i]!,0),sum=free.reduce((t,i)=>t+bs[i]!.weight,0);
@@ -272,13 +386,65 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  for(const[m,w]of bestWeights)m.weight=w;
  restore(best);
 
- // ---- heights ---------------------------------------------------------------------------------------------------
+ // ---- heights & internal parts ----------------------------------------------------------------------------------
+ const layoutParts=(box:ArchBox,parts:VisualPart[],headerBlockH:number):{parts:ArchPartLayout[];totalH:number}=>{
+  const padX=compact?10:14,innerW=Math.max(80,box.w-2*padX);
+  const horizontal=parts.length>=2&&(parts.some(p=>(p.items?.length??0)>0)||innerW>=parts.length*(compact?145:195));
+  const out:ArchPartLayout[]=[];
+  if(horizontal){
+   const colW=Math.floor((innerW-(parts.length-1)*M.partGap)/parts.length);
+   const textLim=Math.max(40,colW-2*M.partPad);
+   const measured=parts.map(p=>{
+    const labelLines=wrapText(p.label,textLim,partTitleWidth);
+    const detailLines=p.detail?wrapText(p.detail,textLim,partDetailWidth):[];
+    const itemLines=(p.items??[]).map(item=>wrapText('• '+item,textLim,partItemWidth));
+    const itemLineCount=itemLines.reduce((s,ls)=>s+ls.length,0);
+    const h=M.partPad*2+labelLines.length*M.partLineTitle+(detailLines.length?2+detailLines.length*M.partLineDetail:0)+(itemLineCount?3+itemLineCount*M.partLineItem:0);
+    return {p,labelLines,detailLines,itemLines,h};
+   });
+   const rowH=Math.max(...measured.map(m=>m.h));
+   measured.forEach((m,i)=>{
+    out.push({
+     id:m.p.id,label:m.p.label,detail:m.p.detail,items:m.p.items,status:m.p.status,emphasis:m.p.emphasis,
+     x:box.x+padX+i*(colW+M.partGap),y:headerBlockH,w:colW,h:rowH,
+     labelLines:m.labelLines,detailLines:m.detailLines,itemLines:m.itemLines
+    });
+   });
+   return {parts:out,totalH:headerBlockH+rowH+(compact?10:14)};
+  }
+  const textLim=Math.max(40,innerW-2*M.partPad);
+  let cy=headerBlockH;
+  for(const p of parts){
+   const labelLines=wrapText(p.label,textLim,partTitleWidth);
+   const detailLines=p.detail?wrapText(p.detail,textLim,partDetailWidth):[];
+   const itemLines=(p.items??[]).map(item=>wrapText('• '+item,textLim,partItemWidth));
+   const itemLineCount=itemLines.reduce((s,ls)=>s+ls.length,0);
+   const h=M.partPad*2+labelLines.length*M.partLineTitle+(detailLines.length?2+detailLines.length*M.partLineDetail:0)+(itemLineCount?3+itemLineCount*M.partLineItem:0);
+   out.push({
+    id:p.id,label:p.label,detail:p.detail,items:p.items,status:p.status,emphasis:p.emphasis,
+    x:box.x+padX,y:cy,w:innerW,h,labelLines,detailLines,itemLines
+   });
+   cy+=h+M.partGap;
+  }
+  return {parts:out,totalH:cy-M.partGap+(compact?10:14)};
+ };
+
  const bandBoxH:number[]=[];
  for(let b=0;b<bandCount;b++){
-  let h=78;
+  let h=compact?46:78;
   for(const m of bandZones[b]!.flatMap(z=>z.boxes)){
-   const w=m.box.w-28;m.box.nameLines=wrapText(m.box.node.label,w,nameWidth);m.box.detailLines=m.box.node.detail?wrapText(m.box.node.detail,w,detailWidth):[];
-   h=Math.max(h,16+LINE_NAME*m.box.nameLines.length+LINE_DETAIL*m.box.detailLines.length+16);
+   const w=m.box.w-(compact?20:28);
+   m.box.nameLines=wrapText(m.box.node.label,w,nameWidth);
+   m.box.detailLines=m.box.node.detail?wrapText(m.box.node.detail,w,detailWidth):[];
+   const headerPad=compact?10:16;
+   const headerBlock=headerPad+M.lineName*m.box.nameLines.length+M.lineDetail*m.box.detailLines.length+(compact?6:10);
+   if(m.box.node.parts?.length){
+    const laid=layoutParts(m.box,m.box.node.parts,headerBlock);
+    m.box.parts=laid.parts;
+    h=Math.max(h,laid.totalH);
+   }else{
+    h=Math.max(h,headerPad+M.lineName*m.box.nameLines.length+M.lineDetail*m.box.detailLines.length+headerPad);
+   }
   }
   bandBoxH[b]=h;
  }
@@ -306,7 +472,8 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   for(const z of bandZones[band]!){const r=zoneRect.get(z.id)!,lo=r.x-6,hi=r.x+r.w+6;free=free.flatMap(([x0,x1])=>hi<x0||lo>x1?[[x0,x1]] as [number,number][]:[[x0,Math.min(x1,lo)],[Math.max(x0,hi),x1]] as [number,number][]).filter(([x0,x1])=>x1>x0);}
   return free;
  };
- const span=(b:ArchBox,side:'top'|'bottom'):[number,number][]=>{const inset=side==='top'&&(b.provider==='azure'||b.provider==='databricks'||b.provider==='custom'||b.provider==='user')?PORT_EDGE:PORT_SIDE;return [[b.x+inset,b.x+b.w-inset]];};
+ const hasTopBadge=(b:ArchBox)=>b.provider!==undefined&&(BADGED_PROVIDERS.has(b.provider)||b.provider!=='external');
+ const span=(b:ArchBox,side:'top'|'bottom'):[number,number][]=>{const inset=side==='top'&&hasTopBadge(b)?PORT_EDGE:PORT_SIDE;return [[b.x+inset,b.x+b.w-inset]];};
  const vfree=(x:number,r0:number,r1:number,edge:number,label:number,strict:boolean)=>vsegs.every(s=>s.edge===edge||!(s.r0<r1&&r0<s.r1)||Math.abs(s.x-x)>=Math.max(PORT_SEP,strict?Math.max(label,s.label)/2+8:0));
  const pickColumn=(intervals:[number,number][],pref:number,r0:number,r1:number,edge:number,label:number)=>
   scan(intervals,pref,x=>vfree(x,r0,r1,edge,label,true))??scan(intervals,pref,x=>vfree(x,r0,r1,edge,label,false))??scan(intervals,pref,()=>true);
@@ -332,7 +499,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   const sx=both.length?scan(both,pref,x=>vfree(x,r0,r1,e.index,label,true))??scan(both,pref,x=>vfree(x,r0,r1,e.index,label,false)):undefined;
   if(sx!==undefined){vsegs.push({x:sx,r0,r1,edge:e.index,label});plans.push({edge:e,kind:'straight',up,down,xs:sx,xt:sx,flip});return true;}
   // 2. one jog: next to the lower end (straight over the upper) or next to the upper end
-  const nearest=(box:ArchBox,towards:number)=>Math.min(box.x+box.w-PORT_EDGE,Math.max(box.x+PORT_EDGE,towards));
   const options:{kind:'jog';xs:number;xt:number;lane:number;dist:number;mine:VSeg[]}[]=[];
   // jog next to the upper end: stub down from `up`, lane in gap a+1, then straight down a free column inside `down`
   {
@@ -374,7 +540,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  interface Lane {plan:Plan;part:1|2;gap:number;x0:number;x1:number;top:number[];bottom:number[];y:number}
  const lanes:Lane[]=[];
  for(const p of plans){
-  if(p.kind==='jog'){lanes.push({plan:p,part:1,gap:p.lane1!,x0:Math.min(p.xs,p.xt),x1:Math.max(p.xs,p.xt),top:p.lane1===p.up.box.band+1?[p.xs]:[p.xs],bottom:[p.xt],y:0});}
+  if(p.kind==='jog'){lanes.push({plan:p,part:1,gap:p.lane1!,x0:Math.min(p.xs,p.xt),x1:Math.max(p.xs,p.xt),top:[p.xs],bottom:[p.xt],y:0});}
   else if(p.kind==='jog2'){
    lanes.push({plan:p,part:1,gap:p.lane1!,x0:Math.min(p.xs,p.xc!),x1:Math.max(p.xs,p.xc!),top:[p.xs],bottom:[p.xc!],y:0});
    lanes.push({plan:p,part:2,gap:p.lane2!,x0:Math.min(p.xc!,p.xt),x1:Math.max(p.xc!,p.xt),top:[p.xc!],bottom:[p.xt],y:0});
@@ -393,21 +559,55 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
   gapLanes[g]=sorted;
  });
-const LEGEND_LABEL:Record<ArchProvider|'other'|'dashed'|'primary',string>={azure:'Azure service',databricks:'Databricks service',custom:'Custom code',external:'External system',user:'Users',other:'Other',dashed:'Dashed: decided or unproven',primary:'Primary path'};
- const legendKeys:ArchLegendItem['key'][]=[...(['azure','databricks','custom','external','user'] as ArchProvider[]).filter(p=>models.some(m=>m.box.provider===p)),...(models.some(m=>m.box.provider===undefined)?['other' as const]:[]),...(models.some(m=>m.box.dashed)?['dashed' as const]:[]),...(edges.some(e=>e.primary)?['primary' as const]:[])];
+
+ // ---- legend items ---------------------------------------------------------------------------------------------
+ const rawProviders=models.map(m=>m.box.provider).filter((p):p is string=>p!==undefined);
+ const colorMode:'provider'|'role'=rawProviders.length>0?'provider':'role';
+ const seenProviders=[...new Set([...KNOWN_PROVIDERS.filter(p=>rawProviders.includes(p)),...rawProviders])];
+ const seenRoles=(['own','platform','store','external','actor','document','process'] as const).filter(r=>models.some(m=>m.box.node.role===r));
+ const hasDashed=models.some(m=>m.box.dashed);
+ const hasPlanned=edges.some(e=>e.planned);
+ const hasForbidden=edges.some(e=>e.forbidden);
+ const hasPrimary=edges.some(e=>e.primary);
+ const hasUncoloured=colorMode==='provider'?models.some(m=>m.box.provider===undefined):models.some(m=>m.box.node.role===undefined);
+
+ const legendEntries:{key:string;kind:ArchLegendItem['kind'];label:string}[]=[
+  ...(colorMode==='provider'
+   ?seenProviders.map(p=>({key:p,kind:'provider' as const,label:providerLabel(p)}))
+   :seenRoles.map(r=>({key:r,kind:'role' as const,label:ROLE_LABELS[r]??r}))),
+  ...(hasUncoloured?[{key:'other',kind:'other' as const,label:'Other'}]:[]),
+  ...(hasDashed?[{key:'dashed',kind:'dashed' as const,label:'Dashed: decided or unproven'}]:[]),
+  ...(hasPlanned?[{key:'planned',kind:'planned' as const,label:'Planned / experimental link'}]:[]),
+  ...(hasForbidden?[{key:'forbidden',kind:'forbidden' as const,label:'Forbidden / no direct link'}]:[]),
+  ...(hasPrimary?[{key:'primary',kind:'primary' as const,label:'Primary path'}]:[])
+ ];
  const legendItems:ArchLegendItem[]=[];let legendRows=1;
- {let lx=50;for(const key of legendKeys){const w=38+textWidth(LEGEND_LABEL[key],LABEL_SIZE)+20;if(lx+w>W-30&&lx>50){legendRows++;lx=50;}legendItems.push({key,label:LEGEND_LABEL[key],x:lx,y:legendRows-1});lx+=w;}}
- const gapH=gapLanes.map((ls,g)=>g===bandCount?0:(g===0?(ls.length?54+26*ls.length:34):84+26*ls.length));
+ {
+  const legStart=compact?24:50;
+  let lx=legStart;
+  for(const entry of legendEntries){
+   const w=(compact?28:38)+textWidth(entry.label,M.labelSize)+(compact?16:20);
+   if(lx+w>W-(compact?20:30)&&lx>legStart){legendRows++;lx=legStart;}
+   legendItems.push({...entry,x:lx,y:legendRows-1});lx+=w;
+  }
+ }
+ const gapStep=compact?20:26;
+ const gapH=gapLanes.map((ls,g)=>g===bandCount?0:(g===0?(ls.length?(compact?34:54)+gapStep*ls.length:(compact?18:34)):(compact?46:84)+gapStep*ls.length));
+
  // ---- absolute y -----------------------------------------------------------------------------------------------
  const bands:{y:number;h:number}[]=[],gaps:{y:number;h:number}[]=[];
- let y=18;
+ let y=compact?10:18;
  for(let b=0;b<=bandCount;b++){
   gaps[b]={y,h:gapH[b]!};y+=gapH[b]!;
   if(b<bandCount){bands[b]={y,h:HEADER_H+bandBoxH[b]!+ZONE_FOOT};y+=bands[b]!.h;}
  }
- const legend={y:y+16,h:30*legendRows,items:legendItems.map(i=>({...i,y:y+16+30*i.y}))};
- const height=Math.ceil(legend.y+legend.h+22);
- for(const m of models)m.box.y=bands[m.box.band]!.y+HEADER_H;
+ const legRowH=compact?24:30;
+ const legend={y:y+(compact?10:16),h:legendEntries.length?legRowH*legendRows:0,items:legendItems.map(i=>({...i,y:y+(compact?10:16)+legRowH*i.y}))};
+ const height=Math.ceil(legend.y+legend.h+(compact?12:22));
+ for(const m of models){
+  m.box.y=bands[m.box.band]!.y+HEADER_H;
+  for(const part of m.box.parts)part.y+=m.box.y;
+ }
  gapLanes.forEach((ls,g)=>ls.forEach((l,k)=>{l.y=gaps[g]!.y+(k+1)*gaps[g]!.h/(ls.length+1);}));
  const laneY=(p:Plan,part:1|2)=>lanes.find(l=>l.plan===p&&l.part===part)!.y;
 
@@ -419,22 +619,27 @@ const LEGEND_LABEL:Record<ArchProvider|'other'|'dashed'|'primary',string>={azure
   const y=scan([[left.y+PORT_SIDE+4,left.y+left.h-PORT_SIDE-4]],left.y+left.h/2,c=>[...lu,...ru].every(u=>Math.abs(u-c)>=PORT_SEP))??left.y+left.h/2;
   lu.push(y);ru.push(y);sideAt.set(lk,lu);sideAt.set(rk,ru);return y;
  };
+ const pushRoute=(e:EdgeModel,kind:ArchRoute['kind'],pts:ArchPoint[])=>routes.push({
+  id:e.id,index:e.index,from:e.from.box.id,to:e.to.box.id,kind,points:pts,hops:[],
+  primary:e.primary,muted:e.muted,dashed:e.dashed,planned:e.planned,forbidden:e.forbidden,
+  directed:e.directed,bidirectional:e.bidirectional,status:e.status,edgeKind:e.edgeKind,edge:e.edge
+ });
  for(const p of plans){
   const e=p.edge,U=p.up.box,D=p.down.box;
   let pts:ArchPoint[];
   if(p.kind==='straight')pts=[[p.xs,U.y+U.h],[p.xs,D.y]];
   else if(p.kind==='jog'){const ly=laneY(p,1);pts=[[p.xs,U.y+U.h],[p.xs,ly],[p.xt,ly],[p.xt,D.y]];}
   else if(p.kind==='jog2'){const l1=laneY(p,1),l2=laneY(p,2);pts=[[p.xs,U.y+U.h],[p.xs,l1],[p.xc!,l1],[p.xc!,l2],[p.xt,l2],[p.xt,D.y]];}
-  else if(p.kind==='over'){const ly=laneY(p,1);const A=e.from.box,B=e.to.box;pts=[[p.xs,A.y],[p.xs,ly],[p.xt,ly],[p.xt,B.y]];routes.push({id:e.id,index:e.index,from:e.from.box.id,to:e.to.box.id,kind:'over',points:pts,hops:[],primary:e.primary,muted:e.muted,dashed:e.dashed,directed:e.directed});continue;}
+  else if(p.kind==='over'){const ly=laneY(p,1);const A=e.from.box,B=e.to.box;pts=[[p.xs,A.y],[p.xs,ly],[p.xt,ly],[p.xt,B.y]];pushRoute(e,'over',pts);continue;}
   else{ // side to side
    const left=e.from.box.x<e.to.box.x?e.from.box:e.to.box,right=left===e.from.box?e.to.box:e.from.box;
    const yy=sidePortY(left,right);
    pts=[[left.x+left.w,yy],[right.x,yy]];
    if(e.from.box!==left)pts.reverse();
-   routes.push({id:e.id,index:e.index,from:e.from.box.id,to:e.to.box.id,kind:'side',points:pts,hops:[],primary:e.primary,muted:e.muted,dashed:e.dashed,directed:e.directed});continue;
+   pushRoute(e,'side',pts);continue;
   }
   if(p.flip)pts.reverse();
-  routes.push({id:e.id,index:e.index,from:e.from.box.id,to:e.to.box.id,kind:p.kind,points:pts,hops:[],primary:e.primary,muted:e.muted,dashed:e.dashed,directed:e.directed});
+  pushRoute(e,p.kind,pts);
  }
  routes.sort((a,b)=>a.index-b.index);
 
@@ -450,52 +655,75 @@ const LEGEND_LABEL:Record<ArchProvider|'other'|'dashed'|'primary',string>={azure
  }
 
  // ---- zones, then pills, then headers -------------------------------------------------------------------------------
- const tintOf=(z:ZoneModel):ArchZone['tint']=>{const ps=new Set(z.boxes.map(b=>b.box.provider));const only=ps.size===1?[...ps][0]:undefined;return only==='azure'||only==='databricks'||only==='custom'?only:'neutral';};
- const headerWidth=(t:string)=>Math.ceil(textWidth(t,HEADER_SIZE,true)+t.length*0.05*HEADER_SIZE);
+ const tintOf=(z:ZoneModel):string=>{
+  if(z.role==='foundation')return 'foundation';
+  if(colorMode==='provider'){
+   const ps=new Set(z.boxes.map(b=>b.box.provider));
+   const only=ps.size===1?[...ps][0]:undefined;
+   return only&&only!=='external'&&only!=='user'?only:'neutral';
+  }
+  const rs=new Set(z.boxes.map(b=>b.box.node.role));
+  const only=rs.size===1?[...rs][0]:undefined;
+  return only&&only!=='external'&&only!=='actor'?'role:'+only:'neutral';
+ };
+ const headerWidth=(t:string)=>Math.ceil(textWidth(t,M.headerSize,true)+t.length*0.05*M.headerSize);
  const zoneOut:ArchZone[]=zones.filter(z=>z.boxes.length).map(z=>{
   const r=zoneRect.get(z.id)!,band=bands[z.band]!;
   const text=z.label.toUpperCase();
-  return {id:z.id,label:z.label,band:z.band,x:r.x,y:band.y,w:r.w,h:band.h,tint:tintOf(z),header:{text,lines:[text],x:r.x+ZONE_PAD,y:band.y+23,w:headerWidth(text),h:HEADER_H-8}};
+  return {id:z.id,label:z.label,role:z.role,tier:z.tier,band:z.band,x:r.x,y:band.y,w:r.w,h:band.h,tint:tintOf(z),header:{text,lines:[text],x:r.x+ZONE_PAD,y:band.y+(compact?18:23),w:headerWidth(text),h:HEADER_H-8}};
  });
  const rect=(x:number,y:number,w:number,h:number)=>({x0:x,y0:y,x1:x+w,y1:y+h});
  type Rect=ReturnType<typeof rect>;
  const hit=(a:Rect,b:Rect,pad=0)=>a.x0<b.x1+pad&&b.x0<a.x1+pad&&a.y0<b.y1+pad&&b.y0<a.y1+pad;
  const segHit=(r:Rect,a:ArchPoint,b:ArchPoint,pad:number)=>{const s=rect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));return hit(r,s,pad);};
  const boxRects=boxes.map(b=>rect(b.x,b.y,b.w,b.h));
- const gapAt=(yy:number)=>gaps.findIndex(g=>yy>=g.y&&yy<=g.y+g.h);
  const placed:Rect[]=[];
+ const edgeById=new Map(edges.map(e=>[e.id,e]));
  const labelOrder=[...routes].sort((a,b)=>Number(b.primary)-Number(a.primary)||a.index-b.index);
  for(const r of labelOrder){
-  const e=edges[r.index]!;if(!e.label)continue;
+  const e=edgeById.get(r.id)!;if(!e.displayLabel)continue;
   const w=e.pill,h=PILL_H;
   const midY=r.points.reduce((s,p)=>s+p[1],0)/r.points.length;
   const cands:{x:number;y:number;score:number;seg:number}[]=[];
   segs(r).forEach(([a,b],si)=>{
    if(a[0]===b[0]){ // vertical: the pill sits in a gap, never over a box or a zone header
     const lo=Math.min(a[1],b[1]),hi=Math.max(a[1],b[1]);
-    gaps.forEach(g=>{const from=Math.max(lo+14,g.y+h/2+9),to=Math.min(hi-14,g.y+g.h-h/2-9);for(let yy=Math.ceil(from);yy<=to;yy+=4)cands.push({x:a[0],y:yy,score:Math.abs(yy-midY)+Math.abs(yy-(g.y+g.h/2))*0.5,seg:si});});
+    gaps.forEach(g=>{const from=Math.max(lo+(compact?10:14),g.y+h/2+(compact?5:9)),to=Math.min(hi-(compact?10:14),g.y+g.h-h/2-(compact?5:9));for(let yy=Math.ceil(from);yy<=to;yy+=4)cands.push({x:a[0],y:yy,score:Math.abs(yy-midY)+Math.abs(yy-(g.y+g.h/2))*0.5,seg:si});});
    }else{ // horizontal run: a lane, or the line between two side-by-side boxes
     const lo=Math.min(a[0],b[0]),hi=Math.max(a[0],b[0]);
-    for(let xx=Math.ceil(lo+w/2+8);xx<=hi-w/2-8;xx+=4)cands.push({x:xx,y:a[1],score:Math.abs(xx-(lo+hi)/2)-80,seg:si});
+    for(let xx=Math.ceil(lo+w/2+(compact?4:8));xx<=hi-w/2-(compact?4:8);xx+=4)cands.push({x:xx,y:a[1],score:Math.abs(xx-(lo+hi)/2)-80,seg:si});
    }
   });
   cands.sort((p,q)=>p.score-q.score||p.y-q.y||p.x-q.x);
   const ok=(c:{x:number;y:number;seg:number})=>{
    const pr=rect(c.x-w/2,c.y-h/2,w,h);
    if(pr.x0<6||pr.x1>W-6)return false;
-   if(boxRects.some(b=>hit(pr,b,5)))return false;
-   if(placed.some(p=>hit(pr,p,5)))return false;
-   for(const o of routes)segs(o).forEach(([a,b],si)=>{if(o===r&&si===c.seg)return;if(segHit(pr,a,b,8))throw 0;});
+   if(boxRects.some(b=>hit(pr,b,compact?3:5)))return false;
+   if(placed.some(p=>hit(pr,p,compact?3:5)))return false;
+   for(const o of routes)segs(o).forEach(([a,b],si)=>{if(o===r&&si===c.seg)return;if(segHit(pr,a,b,compact?5:8))throw 0;});
    return true;
   };
   let chosen:typeof cands[number]|undefined;
   for(const c of cands){try{if(ok(c)){chosen=c;break;}}catch{}}
-  if(!chosen){chosen=cands[0];warnings.push('Label '+JSON.stringify(e.label)+' on line '+JSON.stringify(e.id)+' could not be placed clear of other lines');}
-  if(chosen){r.label={text:e.label,x:chosen.x,y:chosen.y,w,h};placed.push(rect(chosen.x-w/2,chosen.y-h/2,w,h));}
+  if(!chosen){
+   const inBounds=(c:{x:number;y:number})=>c.x-w/2>=6&&c.x+w/2<=W-6;
+   const clearOfBoxes=(c:{x:number;y:number})=>!boxRects.some(b=>hit(rect(c.x-w/2,c.y-h/2,w,h),b,compact?2:4));
+   const clearOfPills=(c:{x:number;y:number})=>!placed.some(p=>hit(rect(c.x-w/2,c.y-h/2,w,h),p,compact?2:4));
+   const fallback=cands.find(c=>inBounds(c)&&clearOfBoxes(c)&&clearOfPills(c))
+    ??cands.find(c=>inBounds(c)&&clearOfBoxes(c))
+    ??cands.find(inBounds)
+    ??cands[0];
+   if(fallback){
+    const cx=Math.max(w/2+6,Math.min(W-w/2-6,fallback.x));
+    chosen={...fallback,x:cx};
+   }
+   warnings.push('Label '+JSON.stringify(e.displayLabel)+' on line '+JSON.stringify(e.id)+' could not be placed clear of other lines');
+  }
+  if(chosen){r.label={text:e.displayLabel,x:chosen.x,y:chosen.y,w,h};placed.push(rect(chosen.x-w/2,chosen.y-h/2,w,h));}
  }
  // zone headers slide right until clear of every line that crosses the zone; failing that they take two lines
  for(const z of zoneOut){
-  const clear=(x:number,w:number,rows:number)=>{const strip=rect(x-26,z.y+4,w+52,rows===1?HEADER_H-8:HEADER_H-2);return !routes.some(r=>segs(r).some(([a,b])=>segHit(strip,a,b,0)))&&!placed.some(p=>hit(strip,p,0));};
+  const clear=(x:number,w:number,rows:number)=>{const strip=rect(x-(compact?14:26),z.y+4,w+(compact?28:52),rows===1?HEADER_H-8:HEADER_H-2);return !routes.some(r=>segs(r).some(([a,b])=>segHit(strip,a,b,0)))&&!placed.some(p=>hit(strip,p,0));};
   const x0=z.x+ZONE_PAD,xMax=z.x+z.w-ZONE_PAD;
   const words=z.header.text.split(' ');
   const variants:{lines:string[];w:number}[]=[{lines:[z.header.text],w:z.header.w}];
@@ -511,7 +739,8 @@ const LEGEND_LABEL:Record<ArchProvider|'other'|'dashed'|'primary',string>={azure
   }
   if(!done){warnings.push('Zone header '+JSON.stringify(z.label)+' could not clear every line');z.header={...z.header,haloed:true};}
  }
- const providers=(['azure','databricks','custom','external','user'] as ArchProvider[]).filter(p=>boxes.some(b=>b.provider===p));
- return {width:W,height,boxes,zones:zoneOut,routes,bands,gaps,warnings,legend,providers,hasDashed:boxes.some(b=>b.dashed),hasPrimary:routes.some(r=>r.primary),hasUncoloured:boxes.some(b=>b.provider===undefined),
-  };
+ return {
+  width:W,height,compact,metrics:M,boxes,zones:zoneOut,routes,implicitEdges,bands,gaps,warnings,legend,
+  providers:seenProviders,colorMode,hasDashed,hasPlanned,hasForbidden,hasPrimary,hasUncoloured
+ };
 }
