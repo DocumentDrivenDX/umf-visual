@@ -332,6 +332,7 @@ const formRules:Partial<Record<VisualForm,(v:Visual,problem:Problem)=>void>>={
   formRules.zoned!(v,problem);
   const ids=new Set((v.nodes??[]).map(n=>n.id));
   each(v.edges,'/edges',(edge,path)=>{if(edge.from===edge.to&&ids.has(edge.from))problem(path,'An architecture edge joins two different components');});
+  each(v.nodes,'/nodes',(node,path)=>{for(const other of node.beside??[]){if(other===node.id)problem(path+'/beside','A component is not beside itself');else if(!ids.has(other))problem(path+'/beside','beside names a node that does not exist: '+other);}});
  },
  lanes:(v,problem)=>each(v.nodes,'/nodes',(node,path)=>{if(!groupChain(v,node.group).some(g=>g.role==='lane'))problem(path,'Every node in a lanes flow is in a lane');}),
  stack:(v,problem)=>{

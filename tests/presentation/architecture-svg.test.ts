@@ -203,6 +203,20 @@ describe('architecture SVG',()=>{
   const v:Visual={id:'dense',kind:'flow',form:'architecture',question:'q',nodes,edges,groups};
   const r=draw(createVisualDocument(v,'test:dense','1.5.0'));wellFormed(r.svg);expectClean(r.layout,false);
  });
+ it('rejects a beside hint that names itself or a missing node',()=>{
+  const base=():Visual=>JSON.parse(JSON.stringify(getVisual(slate())));
+  const codes=(v:Visual)=>{try{createVisualDocument(v,'test:'+v.id,'1.5.0');return [] as string[];}catch(e){return JSON.parse((e as Error).message).map((d:{code:string})=>d.code) as string[];}};
+  const self=base();self.nodes![0]!.beside=[self.nodes![0]!.id];expect(codes(self)).toContain('VISUAL_FORM_RULE');
+  const gone=base();gone.nodes![0]!.beside=['no-such-node'];expect(codes(gone)).toContain('VISUAL_FORM_RULE');
+ });
+ it('keeps components declared beside one another neighbours in their band',()=>{
+  const {layout}=draw(slate());
+  const cms=layout.boxes.find(b=>b.id==='cms')!,site=layout.boxes.find(b=>b.id==='site')!;
+  expect(cms.node.beside).toEqual(['site']);
+  const band=layout.boxes.filter(b=>b.band===site.band).sort((a,b)=>a.x-b.x).map(b=>b.id);
+  expect(Math.abs(band.indexOf('cms')-band.indexOf('site'))).toBe(1);
+  expect(layout.warnings).toEqual([]);
+ });
  it('refuses other forms and bad widths with located diagnostics',()=>{
   const flow=createVisualDocument({id:'f',kind:'flow',form:'network',question:'q',nodes:[{id:'n',label:'N'}]},'test:f','1.5.0');
   const r=renderArchitectureSvg(flow);expect(r.ok).toBe(false);if(!r.ok)expect(r.diagnostics[0]).toMatchObject({code:'PRESENTATION_ARCHITECTURE_SCOPE',path:'/extensions/umf.visual/form'});

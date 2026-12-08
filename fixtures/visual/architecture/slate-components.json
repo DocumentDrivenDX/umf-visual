@@ -68,7 +68,10 @@
           "role": "own",
           "status": "decided",
           "group": "code",
-          "provider": "custom"
+          "provider": "custom",
+          "beside": [
+            "site"
+          ]
         },
         {
           "id": "pipe",

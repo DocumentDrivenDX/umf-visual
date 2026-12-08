@@ -145,6 +145,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  for(const g of roots)(g.layout?.order??[]).forEach((id,i)=>nodeOrderRank.set(id,i));
  const bandCount=tiers.length;
  const models:BoxModel[]=[];
+ const modelById=new Map<string,BoxModel>();
  (visual.nodes??[]).forEach((node,index)=>{
   const zone=zoneById.get(rootOf(groups,node.group)?.id??'')!;
   const name=nameWidth(node.label),detail=node.detail?detailWidth(node.detail):0;
@@ -168,7 +169,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   const min=Math.max(baseMin,Math.round(partMin));
   const dashed=node.status==='decided'||node.status==='unknown'||node.status==='placeholder';
   const box:ArchBox={id:node.id,index,zone:zone.id,band:zone.band,x:0,y:0,w:ideal,h:0,nameLines:[],detailLines:[],parts:[],provider:node.provider,dashed,node};
-  const model:BoxModel={box,zone,ideal,min,weight:ideal};models.push(model);zone.boxes.push(model);
+  const model:BoxModel={box,zone,ideal,min,weight:ideal};models.push(model);modelById.set(box.id,model);zone.boxes.push(model);
  });
  for(const z of zones)z.boxes.sort((a,b)=>(nodeOrderRank.get(a.box.id)??1e9)-(nodeOrderRank.get(b.box.id)??1e9)||a.box.index-b.box.index);
  const byId=new Map(models.map(m=>[m.box.id,m]));
@@ -265,6 +266,12 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   let total=0;
   const rankOf=new Map<BoxModel,number>();
   for(const zs of bandZones)seq(zs).forEach((m,i)=>rankOf.set(m,i));
+  // components declared `beside` one another want to be neighbours in one band
+  for(const m of models)for(const id of m.box.node.beside??[]){
+   const o=modelById.get(id);if(!o||o.box.id<m.box.id&&(o.box.node.beside??[]).includes(m.box.id))continue;
+   if(o.box.band!==m.box.band){total+=2500;continue;}
+   const apart=Math.abs(rankOf.get(m)!-rankOf.get(o)!);total+=apart===1?0:1500+800*(apart-1);
+  }
   for(const e of edges){
    const a=e.from.box,b=e.to.box,dist=Math.abs(centre(e.from)-centre(e.to)),weight=e.primary?2:1;
    let c:number;
@@ -723,7 +730,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  }
  // zone headers slide right until clear of every line that crosses the zone; failing that they take two lines
  for(const z of zoneOut){
-  const clear=(x:number,w:number,rows:number)=>{const strip=rect(x-(compact?14:26),z.y+4,w+(compact?28:52),rows===1?HEADER_H-8:HEADER_H-2);return !routes.some(r=>segs(r).some(([a,b])=>segHit(strip,a,b,0)))&&!placed.some(p=>hit(strip,p,0));};
+  const clear=(x:number,w:number,rows:number,pad=compact?14:26)=>{const strip=rect(x-pad,z.y+4,w+2*pad,rows===1?HEADER_H-8:HEADER_H-2);return !routes.some(r=>segs(r).some(([a,b])=>segHit(strip,a,b,0)))&&!placed.some(p=>hit(strip,p,0));};
   const x0=z.x+ZONE_PAD,xMax=z.x+z.w-ZONE_PAD;
   const words=z.header.text.split(' ');
   const variants:{lines:string[];w:number}[]=[{lines:[z.header.text],w:z.header.w}];
@@ -733,8 +740,12 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
   variants.sort((a,b)=>a.lines.length-b.lines.length||a.w-b.w);
   let done=false;
-  for(const v of variants){
-   for(let x=x0;x+v.w<=xMax+1;x+=4)if(clear(x,v.w,v.lines.length)){z.header={...z.header,lines:v.lines,x,w:v.w};done=true;break;}
+  // a generous clearance first; a tighter one (still never touching) before the header is haloed
+  for(const pad of [compact?14:26,compact?9:16,compact?6:9]){
+   for(const v of variants){
+    for(let x=x0;x+v.w<=xMax+1;x+=4)if(clear(x,v.w,v.lines.length,pad)){z.header={...z.header,lines:v.lines,x,w:v.w};done=true;break;}
+    if(done)break;
+   }
    if(done)break;
   }
   if(!done){warnings.push('Zone header '+JSON.stringify(z.label)+' could not clear every line');z.header={...z.header,haloed:true};}

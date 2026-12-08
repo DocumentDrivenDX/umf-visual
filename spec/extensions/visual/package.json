@@ -386,6 +386,15 @@
             "$ref": "#/$defs/id",
             "description": "Open symbolic provider or platform identifier (for example azure, databricks, aws, gcp, postgres, s3, custom, external, user). Unknown providers fall back to role or neutral styling."
           },
+          "beside": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Ids of other nodes this node belongs next to in an architecture diagram (for example two components that are used together from the same side). A layout hint about meaning, not about coordinates: a renderer keeps them in the same zone and neighbouring where it can, and may trade it against line clarity."
+          },
           "parts": {
             "type": "array",
             "items": {
