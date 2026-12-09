@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {SaxesParser} from 'saxes';
 import type {Document} from '@umf/core';
 import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
-import {renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitectureSvgResult} from '../../src/presentation';
+import {buildArchitecturePptx,renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitecturePptxModel,type ArchitectureSvgResult} from '../../src/presentation';
+import {inspectZip,partText} from '../../src/adapters/powerpoint/zip.js';
 
 const portal=()=>JSON.parse(readFileSync('fixtures/visual/architecture/portal-platform.json','utf8')) as Document;
 const aiqEco=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-ecosystem.json','utf8')) as Document;
@@ -285,5 +286,85 @@ describe('architecture SVG',()=>{
   expect(standalone.html).toContain('PostgreSQL Only');
   expect(standalone.html).toContain('1. Event Ingestion');
   expect(standalone.html).not.toContain('<script src=');
+ });
+});
+
+describe('architecture PPTX download',()=>{
+ const embeddedViews=(html:string)=>{
+  const marker='window.__UMF_ARCH_VIEWS__=';
+  const at=html.indexOf(marker);
+  expect(at).toBeGreaterThan(0);
+  const start=at+marker.length;
+  const end=html.indexOf(';\n',start);
+  return JSON.parse(html.slice(start,end)) as {title:string;takeaway?:string;omissions:string[];pptx:Omit<ArchitecturePptxModel,'theme'>}[];
+ };
+ const shape=(xml:string,name:string)=>{
+  const at=xml.indexOf('name="'+name+'"');
+  expect(at,name).toBeGreaterThan(0);
+  return xml.slice(Math.max(0,at-80),xml.indexOf('</p:sp>',at)+7);
+ };
+ it('writes the active view as a stored pptx with a shape for every visible zone and node',()=>{
+  const page=renderArchitectureHtml(telemetry(),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error(JSON.stringify(page.diagnostics));
+  expect(page.html).toContain('>Download PPTX</button>');
+  expect(page.html).toContain('id="arch-download-pptx"');
+  expect(page.html).not.toContain('<script src=');
+  expect(page.html.match(/<\/script>/gi)?.length).toBe(1);
+  const embedded=buildArchitecturePptx.toString();
+  expect(page.html).toContain(embedded);
+  expect(embedded.toLowerCase()).not.toContain('</script');
+  const view=embeddedViews(page.html)[0]!;
+  const model:ArchitecturePptxModel={...view.pptx,theme:'light'};
+  const bytes=buildArchitecturePptx(model);
+  const revived=new Function('return ('+embedded+');')() as typeof buildArchitecturePptx;
+  expect(revived(model)).toEqual(bytes);
+  expect(buildArchitecturePptx(model)).toEqual(bytes);
+  const parts=inspectZip(bytes);
+  expect(parts.has('ppt/slides/slide1.xml')).toBe(true);
+  const slide=partText(parts,'ppt/slides/slide1.xml');
+  wellFormed(slide);
+  const drawn=draw(telemetry());
+  for(const zone of drawn.layout.zones)expect(slide).toContain('name="zone:'+zone.id+'"');
+  for(const box of drawn.layout.boxes)expect(slide).toContain('name="node:'+box.id+'"');
+  expect(slide).toContain('Event Telemetry Lakehouse Architecture');
+  expect(slide).toContain('Collectors write immutable raw event batches');
+  const gate=shape(slide,'node:quota-gate');
+  expect(gate).toContain('A3411D');
+  expect(gate).toContain('FBEBE4');
+  expect(gate).toContain('prstDash val="dash"');
+  const meta=shape(slide,'node:meta-db');
+  expect(meta).toContain('336791');
+  expect(meta).toContain('E3EDF6');
+  expect(slide).toContain('name="part:part-schema-reg"');
+  expect(slide).toContain('Deduplicate &amp; rollup');
+  const forbidden=slide.slice(slide.indexOf('name="edge:no-direct-rpc:'));
+  expect(forbidden.slice(0,1500)).toContain('C62828');
+  expect(forbidden.slice(0,1500)).toContain('prstDash val="dash"');
+  expect(slide).toContain('Forbidden / no direct link');
+  expect(slide).toContain('<p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/>');
+  const notes=partText(parts,'ppt/notesSlides/notesSlide1.xml');
+  wellFormed(notes);
+  expect(notes).toContain('Rejects malformed payloads or over-quota bursts');
+  expect(notes).toContain('Omissions');
+  const darkSlide=partText(inspectZip(buildArchitecturePptx({...model,theme:'dark'})),'ppt/slides/slide1.xml');
+  expect(shape(darkSlide,'node:quota-gate')).toContain('FB923C');
+  expect(darkSlide).not.toContain('A3411D');
+  expect(darkSlide).toContain('<p:bg><p:bgPr><a:solidFill><a:srgbClr val="161B22"/>');
+  for(const zone of drawn.layout.zones)expect(darkSlide).toContain('name="zone:'+zone.id+'"');
+  for(const box of drawn.layout.boxes)expect(darkSlide).toContain('name="node:'+box.id+'"');
+
+  const portalPage=renderArchitectureHtml(portal(),{mode:'standalone'});
+  expect(portalPage.ok).toBe(true);if(!portalPage.ok)throw new Error();
+  const portalModel:ArchitecturePptxModel={...embeddedViews(portalPage.html)[0]!.pptx,theme:'light'};
+  const portalPack=inspectZip(buildArchitecturePptx(portalModel));
+  const portalNotes=partText(portalPack,'ppt/notesSlides/notesSlide1.xml');
+  expect(portalNotes).toContain('Backup schedules and non-production environments are documented separately.');
+  expect(partText(portalPack,'ppt/slides/slide1.xml')).toContain('Commerce Portal Components and Connections');
+
+  const inline=renderArchitectureHtml(telemetry(),{mode:'inline'});
+  expect(inline.ok).toBe(true);if(!inline.ok)throw new Error();
+  const inlineSlide=partText(inspectZip(buildArchitecturePptx({...embeddedViews(inline.html)[0]!.pptx,theme:'light'})),'ppt/slides/slide1.xml');
+  expect(inlineSlide).not.toContain('Forbidden / no direct link');
+  expect(draw(telemetry()).layout.boxes.length).toBe(embeddedViews(inline.html)[0]!.pptx.boxes.length);
  });
 });

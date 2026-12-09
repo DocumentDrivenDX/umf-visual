@@ -883,6 +883,13 @@ wraps one or more `flow/architecture` SVGs in a self-contained, dependency-free,
 light/dark-themeable HTML page (`mode: 'standalone'`, with header invariant pills,
 side component inspector, and named flow switcher) or compact widget
 (`mode: 'inline'`, with view tabs, planned-edge filter toggle, on-focus label pills,
-and bottom dependency detail strip).
+and bottom dependency detail strip). The page adds a `Download PPTX` control. That control
+writes the active view's rendered layout to a `.pptx` in the browser with a stored-ZIP
+writer and no network or runtime library. Zones, boxes, composite parts, orthogonal
+edge segments, arrowheads, edge pills, and the legend become editable DrawingML shapes.
+Colors are the active light or dark theme, including each provider palette entry.
+Planned, decided, and unknown items keep dashed borders, and `forbidden` edges stay
+red and dashed. The slide title and subtitle are the view title and takeaway. Speaker
+notes list `view.omissions` and each node summary.
 
 The same document always produces the same bytes.

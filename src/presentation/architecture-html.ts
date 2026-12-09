@@ -9,6 +9,7 @@ import {getVisual,type Visual} from '../extensions/visual';
 import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './index';
 import {renderArchitectureSvg,type ArchitectureSvgOptions} from './architecture-svg';
 import type {ArchLayout} from './architecture-layout';
+import {architecturePptxPayload,buildArchitecturePptx,type ArchitecturePptxPayload} from './architecture-pptx';
 
 export interface ArchitectureHtmlOptions {
  /** `'standalone'` (default): full page with header invariant pills, side inspector, and flow switcher. `'inline'`: flush compact widget with top bar and bottom detail strip. */
@@ -53,9 +54,10 @@ interface RuntimeView {
  hasPlanned:boolean;hasForbidden:boolean;
  nodes:Record<string,RuntimeNode>;edges:RuntimeEdge[];invariants:RuntimeInvariant[];flows:RuntimeFlow[];
  omissions:string[];
+ pptx:ArchitecturePptxPayload;
 }
 
-function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout):RuntimeView {
+function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout,showLegend:boolean):RuntimeView {
  const nodes:Record<string,RuntimeNode>={};
  for(const b of layout.boxes){
   const n=b.node;
@@ -86,7 +88,11 @@ function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout):RuntimeV
  return {
   id:visual.id,docId:doc.id,title:visual.title??visual.question,question:visual.question,takeaway:visual.takeaway,
   hasPlanned:layout.hasPlanned||edges.some(e=>e.planned),hasForbidden:layout.hasForbidden,
-  nodes,edges,invariants:visual.invariants??[],flows,omissions:visual.omissions??[]
+  nodes,edges,invariants:visual.invariants??[],flows,omissions:visual.omissions??[],
+  pptx:architecturePptxPayload(layout,{
+   title:visual.title??visual.question,takeaway:visual.takeaway??'',omissions:visual.omissions??[],showLegend,
+   summaries:(visual.nodes??[]).flatMap(n=>n.summary?[{label:n.label,summary:n.summary}]:[])
+  })
  };
 }
 
@@ -220,7 +226,22 @@ body.arch-inline .arch-view svg{min-width:620px}
 .arch-omissions{font-size:11.5px;color:var(--arch-muted);padding-top:4px}
 `;
 
+const PPTX_CLICK=`const pptxBtn=document.getElementById('arch-download-pptx');
+  if(pptxBtn)pptxBtn.addEventListener('click',function(){
+    const view=currentView();
+    if(!view||!view.pptx||typeof buildArchitecturePptx!=='function')return;
+    const theme=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+    const bytes=buildArchitecturePptx(Object.assign({theme:theme},view.pptx));
+    const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    const name=String(view.title||'architecture').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'')||'architecture';
+    a.href=url;a.download=name+'.pptx';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url);},1500);
+  });`;
 const RUNTIME_SCRIPT=`(function(){
+  /*__PPTX__*/
   const VIEWS=window.__UMF_ARCH_VIEWS__||[];
   const MODE=window.__UMF_ARCH_MODE__||'standalone';
   let activeViewIndex=0,selectedId=null,hoveredId=null,showPlanned=true,activeFlowId=null,activeStepId=null,activeInvariantId=null;
@@ -455,6 +476,7 @@ const RUNTIME_SCRIPT=`(function(){
   if(plannedToggle)plannedToggle.addEventListener('change',e=>{showPlanned=e.target.checked;applyHighlight();});
   if(clearBtn)clearBtn.addEventListener('click',()=>{selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();});
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();}});
+  /*__PPTX_CLICK__*/
   setView(0);
 })();`;
 
@@ -482,7 +504,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
   rendered.push({
    doc,visual,svg:res.svg,
    summary:{id:visual.id,title:visual.title??visual.question,width:res.width,height:res.height,elementMap:res.elementMap,omissions:res.omissions,approximations:res.approximations},
-   runtime:buildRuntimeView(doc,visual,res.layout)
+   runtime:buildRuntimeView(doc,visual,res.layout,mode==='standalone')
   });
  }
  const primary=rendered[0]!;
@@ -495,12 +517,15 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  const header=mode==='standalone'
   ?`<header class="arch-header"><div><h1>${esc(pageTitle)}</h1><p>${esc(primary.visual.takeaway??primary.visual.question)}</p></div><div id="arch-invariants" class="arch-invariants"></div></header>`
   :'';
- const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${anyPlanned?'<label class="arch-check"><input id="arch-toggle-planned" type="checkbox" checked /> Planned / experimental</label>':''}<button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div>`;
+ const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${anyPlanned?'<label class="arch-check"><input id="arch-toggle-planned" type="checkbox" checked /> Planned / experimental</label>':''}<button type="button" id="arch-download-pptx" class="arch-btn">Download PPTX</button><button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div>`;
  const canvas=`<div class="arch-canvas-card">${rendered.map((r,i)=>`<div class="arch-view${i===0?' is-active':''}" data-view-index="${i}">${r.svg.trim()}</div>`).join('')}</div>`;
  const main=mode==='standalone'
   ?`<div class="arch-main has-inspector">${canvas}<aside id="arch-inspector" class="arch-inspector" aria-live="polite"></aside></div><section id="arch-flows" class="arch-flows" hidden></section>`
   :`${canvas}<div class="arch-detail-strip"><div id="arch-detail-text" class="arch-detail-text"></div></div>`;
 
+ const script=RUNTIME_SCRIPT
+  .replace('/*__PPTX__*/','const buildArchitecturePptx=('+buildArchitecturePptx.toString()+');')
+  .replace('/*__PPTX_CLICK__*/',PPTX_CLICK);
  const html=`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -518,7 +543,7 @@ ${main}
 <script>
 window.__UMF_ARCH_MODE__=${scriptJson(mode)};
 window.__UMF_ARCH_VIEWS__=${scriptJson(rendered.map(r=>r.runtime))};
-${RUNTIME_SCRIPT}
+${script}
 </script>
 </body>
 </html>

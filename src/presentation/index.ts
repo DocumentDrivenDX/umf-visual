@@ -9,6 +9,7 @@ import {compileTimelinePresentation} from './timeline';
 export {renderTimelineSvg,type TimelineSvgOptions,type TimelineSvgResult} from './timeline-svg';
 export {renderArchitectureSvg,type ArchitectureSvgOptions,type ArchitectureSvgResult} from './architecture-svg';
 export {renderArchitectureHtml,type ArchitectureHtmlOptions,type ArchitectureHtmlResult,type ArchitectureHtmlViewSummary} from './architecture-html';
+export {buildArchitecturePptx,architecturePptxPayload,type ArchitecturePptxModel,type ArchitecturePptxPayload} from './architecture-pptx';
 export {layoutArchitecture,type ArchLayout,type ArchBox,type ArchRoute,type ArchZone,type ArchImplicitEdge,type ArchPartLayout,type ArchProvider,type ArchOptions} from './architecture-layout';
 import {compileLiniQuadrant} from './lini-quadrant';
 import {compileLiniMeter} from './lini-meter';
