@@ -287,6 +287,138 @@ describe('architecture SVG',()=>{
   expect(standalone.html).toContain('1. Event Ingestion');
   expect(standalone.html).not.toContain('<script src=');
  });
+ it('exposes theme, internals, and download controls and keeps theme classes to color variables',()=>{
+  for(const mode of ['inline','standalone'] as const){
+   const page=renderArchitectureHtml([aiqEco(),aiqInt()],{mode});
+   expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const html=page.html;
+   const again=renderArchitectureHtml([aiqEco(),aiqInt()],{mode});
+   expect(again.ok).toBe(true);if(!again.ok)throw new Error();
+   expect(html).toBe(again.html);
+   const start=html.indexOf('<div class="arch-controls">');
+   const main=html.indexOf('<div class="arch-main');
+   const canvas=html.indexOf('<div class="arch-canvas-card"');
+   const controls=html.slice(start,main>=0?main:canvas);
+   expect(controls).toContain('id="arch-toggle-internals"');
+   expect(controls).toContain('Internals');
+   expect(controls).toContain('data-theme="light"');
+   expect(controls).toContain('>Light</button>');
+   expect(controls).toContain('data-theme="dark"');
+   expect(controls).toContain('>Dark</button>');
+   expect(controls).toContain('data-theme="system"');
+   expect(controls).toContain('>System</button>');
+   expect(controls).toContain('id="arch-download-svg"');
+   expect(controls).toContain('Download SVG');
+   expect(controls).toContain('id="arch-download-png"');
+   expect(controls).toContain('Download PNG');
+   expect(controls).toContain('class="arch-download"');
+   const css=html.slice(html.indexOf('<style>'),html.indexOf('</style>'));
+   for(const name of ['theme-light','theme-dark']){
+    const block=new RegExp('body\\.'+name+'\\{([^}]*)\\}').exec(css);
+    expect(block,name).not.toBeNull();
+    const decls=block![1]!.split(';').map(s=>s.trim()).filter(Boolean);
+    expect(decls.length).toBeGreaterThan(10);
+    for(const decl of decls)expect(decl.startsWith('--arch-')||decl.startsWith('--umf-arch-'),decl).toBe(true);
+    expect(block![1]).toContain('--arch-bg:');
+    expect(block![1]).toContain('--arch-fg:');
+    expect(block![1]).toContain('--umf-arch-bg:');
+    expect(block![1]).toContain('--umf-arch-ink:');
+    expect(block![1]).toContain('--umf-arch-azure-fill:');
+    expect(block![1]).toContain('--umf-arch-forbidden-fill:');
+   }
+   const light=/body\.theme-light\{([^}]*)\}/.exec(css)![1]!;
+   const dark=/body\.theme-dark\{([^}]*)\}/.exec(css)![1]!;
+   expect(light).toContain('--arch-bg:#ffffff');
+   expect(light).toContain('--umf-arch-azure-fill:#e3effa');
+   expect(light).not.toContain('#0f1419');
+   expect(dark).toContain('--arch-bg:#0f1419');
+   expect(dark).toContain('--umf-arch-azure-fill:#13283d');
+   expect(dark).not.toContain('#ffffff');
+   expect(html).toMatch(/<body class="arch-(?:inline|standalone)">/);
+   expect(html).toContain("classList.add('theme-light')");
+   expect(html).toContain("classList.add('theme-dark')");
+   expect(html).toContain("classList.toggle('theme-light'");
+   expect(html).toContain("classList.toggle('theme-dark'");
+   expect(html).not.toContain('<script src=');
+  }
+ });
+ it('initializes view, flow, step, internals, planned, and theme from the query string and syncs them',()=>{
+  const page=renderArchitectureHtml([aiqEco(),aiqInt()],{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const html=page.html;
+  expect(html).toContain('history.replaceState');
+  expect(html).toContain("params.get('view')");
+  expect(html).toContain("params.get('flow')");
+  expect(html).toContain("params.get('step')");
+  expect(html).toContain("params.get('internals')");
+  expect(html).toContain("params.get('planned')");
+  expect(html).toContain("params.get('theme')");
+  expect(html).toContain('getComputedStyle(document.body)');
+  expect(html).toContain("querySelectorAll('.uxb-part')");
+  expect(html).toContain("querySelectorAll('.is-hidden-planned')");
+  expect(html).toContain('new XMLSerializer()');
+  expect(html).toContain("createElement('canvas')");
+  expect(html).toContain('const scale=2');
+  expect(html).not.toContain('appendChild(canvas)');
+
+  const shared='?view=aiq-studio-internals&flow=flow-agent-edit&step=step-edit-2&internals=0&planned=0&theme=dark';
+  const opened=bootArchitecture(html,shared);
+  expect(opened.body.className.split(/\s+/)).toContain('theme-dark');
+  expect(opened.body.className.split(/\s+/)).not.toContain('theme-light');
+  expect(opened.tabs[1]!.className).toContain('is-active');
+  expect(opened.tabs[0]!.className).not.toContain('is-active');
+  expect(opened.tabs[1]!.getAttribute('aria-selected')).toBe('true');
+  expect(opened.views[1]!.className).toContain('is-active');
+  expect(opened.internals.checked).toBe(false);
+  expect(opened.planned.checked).toBe(false);
+  expect(opened.themes.find(b=>b.getAttribute('data-theme')==='dark')!.getAttribute('aria-pressed')).toBe('true');
+  expect(opened.themes.find(b=>b.getAttribute('data-theme')==='system')!.className).not.toContain('is-active');
+  expect(opened.flows.innerHTML).toContain('data-flow-pick="flow-agent-edit"');
+  expect(opened.flows.innerHTML).toContain('arch-flow-btn is-active');
+  expect(opened.flows.innerHTML).toContain('data-step-pick="step-edit-2"');
+  expect(opened.flows.innerHTML).toContain('arch-step is-active');
+  expect(opened.clear.hidden).toBe(false);
+  expect(opened.replaced).toEqual([]);
+
+  const fresh=bootArchitecture(html,'');
+  expect(fresh.body.className).toBe('arch-standalone');
+  expect(fresh.internals.checked).toBe(true);
+  expect(fresh.planned.checked).toBe(true);
+  expect(fresh.views[0]!.className).toContain('is-active');
+  expect(fresh.flows.innerHTML).not.toContain('arch-step is-active');
+  const freshUrl=new URL(fresh.replaced.at(-1)!,'https://example.test');
+  expect(freshUrl.searchParams.get('view')).toBe('aiq-studio-ecosystem');
+  expect(freshUrl.searchParams.get('internals')).toBe('1');
+  expect(freshUrl.searchParams.get('planned')).toBe('1');
+  expect(freshUrl.searchParams.has('flow')).toBe(false);
+  expect(freshUrl.searchParams.has('step')).toBe(false);
+  expect(freshUrl.searchParams.has('theme')).toBe(false);
+
+  const ignored=bootArchitecture(html,'?view=missing&flow=missing&step=missing&internals=9&planned=no&theme=sepia');
+  expect(ignored.views[0]!.className).toContain('is-active');
+  expect(ignored.body.className).toBe('arch-standalone');
+  expect(ignored.internals.checked).toBe(true);
+  expect(ignored.planned.checked).toBe(true);
+  expect(ignored.clear.hidden).toBe(true);
+  const ignoredUrl=new URL(ignored.replaced.at(-1)!,'https://example.test');
+  expect(ignoredUrl.searchParams.get('view')).toBe('aiq-studio-ecosystem');
+  expect(ignoredUrl.searchParams.get('theme')).toBeNull();
+
+  const byDoc=bootArchitecture(html,'?view=visual:aiq-studio-internals&theme=light',state=>{
+   expect(state.views[1]!.className).toContain('is-active');
+   expect(state.body.className.split(/\s+/)).toContain('theme-light');
+   expect(state.body.className.split(/\s+/)).not.toContain('theme-dark');
+   state.themes.find(b=>b.getAttribute('data-theme')==='dark')!.listeners.click!.forEach(fn=>fn());
+   expect(state.body.className.split(/\s+/)).toContain('theme-dark');
+   expect(state.location.search).toContain('theme=dark');
+   expect(state.location.search).toContain('view=aiq-studio-internals');
+   state.internals.listeners.change!.forEach(fn=>fn({target:{checked:false}}));
+   expect(new URLSearchParams(state.location.search).get('internals')).toBe('0');
+   state.planned.listeners.change!.forEach(fn=>fn({target:{checked:false}}));
+   expect(new URLSearchParams(state.location.search).get('planned')).toBe('0');
+  });
+  expect(byDoc.body.className.split(/\s+/)).toContain('theme-dark');
+ });
 });
 
 describe('architecture PPTX download',()=>{
@@ -368,3 +500,96 @@ describe('architecture PPTX download',()=>{
   expect(draw(telemetry()).layout.boxes.length).toBe(embeddedViews(inline.html)[0]!.pptx.boxes.length);
  });
 });
+interface ArchBootEl{
+ className:string;hidden:boolean;checked:boolean;innerHTML:string;
+ listeners:Record<string,((...args:unknown[])=>void)[]>;
+ getAttribute(name:string):string|null;
+}
+interface ArchBoot{
+ body:ArchBootEl;views:ArchBootEl[];tabs:ArchBootEl[];themes:ArchBootEl[];
+ planned:ArchBootEl;internals:ArchBootEl;clear:ArchBootEl;flows:ArchBootEl;
+ replaced:string[];location:{search:string;pathname:string;hash:string};
+}
+/** Run the generated page scripts against a small DOM and return the settled share state. */
+function bootArchitecture(html:string,search:string,interact?:(state:ArchBoot)=>void):ArchBoot{
+ const listeners=(el:Record<string,unknown>)=>{const host=el as {listeners?:Record<string,((...args:unknown[])=>void)[]>};host.listeners??={};return host.listeners;};
+ class ClassList{
+  owner:{className:string};
+  constructor(owner:{className:string}){this.owner=owner;}
+  tokens(){return new Set((this.owner.className||'').split(/\s+/).filter(Boolean));}
+  write(set:Set<string>){this.owner.className=[...set].join(' ');}
+  toggle(name:string,force?:boolean){const set=this.tokens();const on=force===undefined?!set.has(name):force;if(on)set.add(name);else set.delete(name);this.write(set);return on;}
+  add(...names:string[]){const set=this.tokens();for(const name of names)set.add(name);this.write(set);}
+  remove(...names:string[]){const set=this.tokens();for(const name of names)set.delete(name);this.write(set);}
+  contains(name:string){return this.tokens().has(name);}
+ }
+ function makeEl(partial:{id?:string;className?:string;checked?:boolean;attributes?:Record<string,string>;parentElement?:unknown;query?:(sel:string)=>unknown}){
+  const el={
+   id:partial.id||'',className:partial.className||'',hidden:false,checked:partial.checked??false,innerHTML:'',textContent:'',open:false,
+   attributes:{...(partial.attributes||{})},parentElement:partial.parentElement||null,children:[] as unknown[],
+   setAttribute(k:string,v:string){this.attributes[k]=String(v);},
+   getAttribute(k:string){return Object.prototype.hasOwnProperty.call(this.attributes,k)?this.attributes[k]??null:null;},
+   addEventListener(type:string,fn:(...args:unknown[])=>void){const map=listeners(this);map[type]??=[];map[type].push(fn);},
+   querySelector(sel:string){return partial.query?partial.query(sel):null;},
+   querySelectorAll(){return [];},
+   closest(sel:string){return sel==='label'?this.parentElement:null;},
+   appendChild(child:unknown){this.children.push(child);return child;},
+   remove(){},click(){},
+   classList:undefined as unknown as ClassList
+  };
+  el.classList=new ClassList(el);
+  listeners(el);
+  return el as unknown as ArchBootEl;
+ }
+ const viewCount=(html.match(/data-view-index="/g)||[]).length;
+ const views=Array.from({length:viewCount},(_,i)=>makeEl({className:i===0?'arch-view is-active':'arch-view',query:sel=>sel==='svg'?{querySelectorAll:()=>[]}:null}));
+ const tabs=Array.from({length:(html.match(/data-view-tab="/g)||[]).length},(_,i)=>makeEl({className:'arch-tab'+(i===0?' is-active':''),attributes:{'data-view-tab':String(i),'aria-selected':i===0?'true':'false'}}));
+ const themes=['light','dark','system'].map(mode=>makeEl({className:'arch-btn'+(mode==='system'?' is-active':''),attributes:{'data-theme':mode,'aria-pressed':mode==='system'?'true':'false'}}));
+ const plannedLabel=makeEl({className:'arch-check'});
+ const planned=makeEl({id:'arch-toggle-planned',checked:true,parentElement:plannedLabel});
+ const internals=makeEl({id:'arch-toggle-internals',checked:true});
+ const clear=makeEl({id:'arch-clear'});
+ const inspector=makeEl({id:'arch-inspector'});
+ const flows=makeEl({id:'arch-flows'});
+ const invariants=makeEl({id:'arch-invariants'});
+ const body=makeEl({className:html.includes('class="arch-inline"')?'arch-inline':'arch-standalone'});
+ const byId:Record<string,ReturnType<typeof makeEl>>={
+  'arch-toggle-planned':planned,'arch-toggle-internals':internals,'arch-clear':clear,'arch-inspector':inspector,'arch-flows':flows,'arch-invariants':invariants
+ };
+ const previous={document:globalThis.document,location:globalThis.location,history:globalThis.history,window:globalThis.window};
+ const replaced:string[]=[];
+ const location={search,pathname:'/architecture.html',hash:''};
+ try{
+  globalThis.window=globalThis as unknown as Window & typeof globalThis;
+  globalThis.document={
+   body,
+   getElementById:(id:string)=>byId[id]??null,
+   querySelectorAll:(sel:string)=>{
+    if(sel==='.arch-view')return views;
+    if(sel==='[data-view-tab]')return tabs;
+    if(sel==='[data-theme]')return themes;
+    return [];
+   },
+   addEventListener(){}
+  } as unknown as typeof globalThis.document;
+  globalThis.location=location as unknown as Location;
+  globalThis.history={replaceState(_s:unknown,_t:unknown,url?:string|URL|null){
+   const text=String(url??'');
+   replaced.push(text);
+   const hashAt=text.indexOf('#');
+   const hash=hashAt>=0?text.slice(hashAt):'';
+   const q=text.indexOf('?');
+   location.search=q>=0?text.slice(q,hashAt>=0?hashAt:undefined):'';
+   location.hash=hash;
+  }} as unknown as History;
+  for(const source of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(source[1]!)();
+  const state:ArchBoot={body,views,tabs,themes,planned,internals,clear,flows,replaced,location};
+  interact?.(state);
+  return state;
+ }finally{
+  globalThis.document=previous.document;
+  globalThis.location=previous.location;
+  globalThis.history=previous.history;
+  globalThis.window=previous.window;
+ }
+}
