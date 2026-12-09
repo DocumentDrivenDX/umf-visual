@@ -883,11 +883,19 @@ wraps one or more `flow/architecture` SVGs in a self-contained, dependency-free,
 light/dark-themeable HTML page (`mode: 'standalone'`, with header invariant pills,
 side component inspector, and named flow switcher) or compact widget
 (`mode: 'inline'`, with view tabs, planned-edge filter toggle, on-focus label pills,
-and bottom dependency detail strip). The page adds a `Download PPTX` control. That control
+and bottom dependency detail strip). The page reads and writes `view`, `flow`,
+`step`, `internals` (`0` or `1`), `planned` (`0` or `1`), and `theme` (`light` or
+`dark`) on the query string with `history.replaceState`, so a link opens that view,
+walkthrough step, and detail level. Light, Dark, and System set or clear
+`theme-light` / `theme-dark` on `body`; those classes override `--arch-*` and
+`--umf-arch-*` and do not change layout. A Download menu in `.arch-controls` saves
+the active view as SVG, with theme colors inlined from the active `body` and hidden
+`.uxb-part` and `.is-hidden-planned` elements removed, or as a PNG drawn from that
+SVG on an offscreen canvas at twice the diagram resolution, or as an editable `.pptx`. The PPTX action
 writes the active view's rendered layout to a `.pptx` in the browser with a stored-ZIP
 writer and no network or runtime library. Zones, boxes, composite parts, orthogonal
 edge segments, arrowheads, edge pills, and the legend become editable DrawingML shapes.
-Colors are the active light or dark theme, including each provider palette entry.
+Colors follow the page theme (the Light or Dark choice, else the system preference), including each provider palette entry.
 Planned, decided, and unknown items keep dashed borders, and `forbidden` edges stay
 red and dashed. The slide title and subtitle are the view title and takeaway. Speaker
 notes list `view.omissions` and each node summary.

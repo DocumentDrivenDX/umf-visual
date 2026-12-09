@@ -3,6 +3,8 @@
  * Self-contained interactive HTML renderer for one or more `flow`/`architecture` documents (`umf.visual` 1.5.0).
  * Pure browser-compatible TypeScript with zero external dependencies, CDN links, or native runtimes:
  * builds directly on `renderArchitectureSvg` and its semantic `data-*` DOM contract.
+ * The page deep-links the open view, walkthrough step, internals, planned edges, and theme through the
+ * query string, and can download the active view as SVG or PNG.
  */
 import type {Document} from '@umf/core';
 import {getVisual,type Visual} from '../extensions/visual';
@@ -156,6 +158,46 @@ const CSS=`
     --umf-arch-forbidden-fill:#351417;
   }
 }
+body.theme-light{
+  --arch-bg:#ffffff;--arch-fg:#1f2328;--arch-card:#ffffff;--arch-surface:#f6f8fa;--arch-border:#d0d7de;--arch-card-border:#e2e8f0;--arch-muted:#59636e;--arch-primary:#0f6cbd;--arch-primary-fg:#ffffff;--arch-warning:#b45309;--arch-error:#c62828;
+  --umf-arch-bg:#ffffff;--umf-arch-ink:#1f2328;--umf-arch-sub-ink:#59636e;--umf-arch-header:#59636e;--umf-arch-edge:#59636e;--umf-arch-pill-bg:#ffffff;--umf-arch-pill-stroke:#d0d7de;--umf-arch-part-bg:#f6f8fa;--umf-arch-part-stroke:#d0d7de;--umf-arch-user-bg:#ffffff;--umf-arch-planned:#b45309;--umf-arch-forbidden:#c62828;--umf-arch-forbidden-fill:#fdecec;--umf-arch-neutral-fill:#ffffff;--umf-arch-neutral-zone:#f6f8fa;
+  --umf-arch-azure-fill:#e3effa;--umf-arch-azure-zone:#eff6fc;--umf-arch-azure-stroke:#0f6cbd;
+  --umf-arch-databricks-fill:#fcebdc;--umf-arch-databricks-zone:#fef5ec;--umf-arch-databricks-stroke:#c2570c;
+  --umf-arch-custom-fill:#ddf1ed;--umf-arch-custom-zone:#ebf7f4;--umf-arch-custom-stroke:#1b7a6e;
+  --umf-arch-aws-fill:#fff1dd;--umf-arch-aws-zone:#fff7ec;--umf-arch-aws-stroke:#c96d00;
+  --umf-arch-gcp-fill:#e4effd;--umf-arch-gcp-zone:#f0f6fe;--umf-arch-gcp-stroke:#1a73e8;
+  --umf-arch-postgres-fill:#e3edf6;--umf-arch-postgres-zone:#eff5fa;--umf-arch-postgres-stroke:#336791;
+  --umf-arch-s3-fill:#e2f3e9;--umf-arch-s3-zone:#eef8f2;--umf-arch-s3-stroke:#1e7e45;
+  --umf-arch-kafka-fill:#eeeaf8;--umf-arch-kafka-zone:#f6f4fb;--umf-arch-kafka-stroke:#5b4b8a;
+  --umf-arch-rust-fill:#fbebe4;--umf-arch-rust-zone:#fdf4f0;--umf-arch-rust-stroke:#a3411d;
+  --umf-arch-umf-fill:#efeaf8;--umf-arch-umf-zone:#f6f3fb;--umf-arch-umf-stroke:#6b4ca3;
+  --umf-arch-foundation-fill:#efeaf8;--umf-arch-foundation-zone:#f6f3fb;--umf-arch-foundation-stroke:#6b4ca3;
+  --umf-arch-role-own-fill:#ddf1ed;--umf-arch-role-own-zone:#ebf7f4;--umf-arch-role-own-stroke:#1b7a6e;
+  --umf-arch-role-platform-fill:#e3effa;--umf-arch-role-platform-zone:#eff6fc;--umf-arch-role-platform-stroke:#0f6cbd;
+  --umf-arch-role-store-fill:#e3edf6;--umf-arch-role-store-zone:#eff5fa;--umf-arch-role-store-stroke:#336791;
+  --umf-arch-role-document-fill:#efeaf8;--umf-arch-role-document-zone:#f6f3fb;--umf-arch-role-document-stroke:#6b4ca3;
+  --umf-arch-role-process-fill:#fbebe4;--umf-arch-role-process-zone:#fdf4f0;--umf-arch-role-process-stroke:#a3411d;
+}
+body.theme-dark{
+  --arch-bg:#0f1419;--arch-fg:#e6edf3;--arch-card:#161b22;--arch-surface:#1f2630;--arch-border:#30363d;--arch-card-border:#28303a;--arch-muted:#8b949e;--arch-primary:#4ea1ff;--arch-primary-fg:#0b1117;--arch-warning:#f59e0b;--arch-error:#f87171;
+  --umf-arch-bg:#161b22;--umf-arch-ink:#e6edf3;--umf-arch-sub-ink:#8b949e;--umf-arch-header:#8b949e;--umf-arch-edge:#8b949e;--umf-arch-pill-bg:#161b22;--umf-arch-pill-stroke:#30363d;--umf-arch-part-bg:#1f2630;--umf-arch-part-stroke:#30363d;--umf-arch-user-bg:#161b22;--umf-arch-planned:#f59e0b;--umf-arch-forbidden:#f87171;--umf-arch-forbidden-fill:#351417;--umf-arch-neutral-fill:#161b22;--umf-arch-neutral-zone:#1f2630;
+  --umf-arch-azure-fill:#13283d;--umf-arch-azure-zone:#0e1d2c;--umf-arch-azure-stroke:#4ea1ff;
+  --umf-arch-databricks-fill:#341c0d;--umf-arch-databricks-zone:#24140a;--umf-arch-databricks-stroke:#f97316;
+  --umf-arch-custom-fill:#112c27;--umf-arch-custom-zone:#0d201c;--umf-arch-custom-stroke:#2dd4bf;
+  --umf-arch-aws-fill:#33210b;--umf-arch-aws-zone:#231708;--umf-arch-aws-stroke:#f59e0b;
+  --umf-arch-gcp-fill:#142844;--umf-arch-gcp-zone:#0f1d32;--umf-arch-gcp-stroke:#60a5fa;
+  --umf-arch-postgres-fill:#152536;--umf-arch-postgres-zone:#101c29;--umf-arch-postgres-stroke:#60a5fa;
+  --umf-arch-s3-fill:#112b1d;--umf-arch-s3-zone:#0c1f15;--umf-arch-s3-stroke:#34d399;
+  --umf-arch-kafka-fill:#231c36;--umf-arch-kafka-zone:#191428;--umf-arch-kafka-stroke:#a78bfa;
+  --umf-arch-rust-fill:#331811;--umf-arch-rust-zone:#24110c;--umf-arch-rust-stroke:#fb923c;
+  --umf-arch-umf-fill:#241938;--umf-arch-umf-zone:#191228;--umf-arch-umf-stroke:#c084fc;
+  --umf-arch-foundation-fill:#241938;--umf-arch-foundation-zone:#191228;--umf-arch-foundation-stroke:#c084fc;
+  --umf-arch-role-own-fill:#112c27;--umf-arch-role-own-zone:#0d201c;--umf-arch-role-own-stroke:#2dd4bf;
+  --umf-arch-role-platform-fill:#13283d;--umf-arch-role-platform-zone:#0e1d2c;--umf-arch-role-platform-stroke:#4ea1ff;
+  --umf-arch-role-store-fill:#152536;--umf-arch-role-store-zone:#101c29;--umf-arch-role-store-stroke:#60a5fa;
+  --umf-arch-role-document-fill:#241938;--umf-arch-role-document-zone:#191228;--umf-arch-role-document-stroke:#c084fc;
+  --umf-arch-role-process-fill:#331811;--umf-arch-role-process-zone:#24110c;--umf-arch-role-process-stroke:#fb923c;
+}
 *{box-sizing:border-box}
 body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--arch-fg);background:var(--arch-bg);line-height:1.45;-webkit-font-smoothing:antialiased}
 body.arch-inline{background:transparent}
@@ -179,7 +221,14 @@ body.arch-inline .arch-shell{max-width:none;padding:4px 0;gap:8px}
 .arch-check{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
 .arch-btn{appearance:none;background:var(--arch-card);border:1px solid var(--arch-border);color:var(--arch-muted);border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer}
 .arch-btn:hover{color:var(--arch-fg);border-color:var(--arch-primary)}
+.arch-btn.is-active{color:var(--arch-fg);border-color:var(--arch-primary)}
 .arch-btn[hidden]{display:none}
+.arch-theme{display:inline-flex;gap:4px}
+.arch-download{position:relative}
+.arch-download>summary{list-style:none;cursor:pointer}
+.arch-download>summary::-webkit-details-marker{display:none}
+.arch-download-menu{position:absolute;z-index:5;top:calc(100% + 4px);right:0;display:flex;flex-direction:column;gap:4px;min-width:148px;padding:6px;border:1px solid var(--arch-border);border-radius:8px;background:var(--arch-card)}
+.arch-download-menu .arch-btn{width:100%;text-align:left}
 .arch-main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 @media (min-width:960px){.arch-main.has-inspector{grid-template-columns:minmax(0,2fr) minmax(270px,1fr)}}
 .arch-canvas-card{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:10px;overflow-x:auto}
@@ -196,6 +245,7 @@ body.arch-inline .arch-view svg{min-width:620px}
 .uxb-label.is-hit{opacity:1!important}
 .is-dimmed{opacity:0.16!important}
 .uxb-edge.is-hidden-planned,.uxb-label.is-hidden-planned{display:none}
+.uxb-part.is-hidden-internals{display:none}
 .uxb-node.is-selected .uxb-node-frame{stroke:var(--arch-primary)!important;stroke-width:2.6px!important}
 .uxb-edge.is-hit path{stroke-width:2.4px!important}
 .arch-inspector{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:12.5px}
@@ -230,7 +280,8 @@ const PPTX_CLICK=`const pptxBtn=document.getElementById('arch-download-pptx');
   if(pptxBtn)pptxBtn.addEventListener('click',function(){
     const view=currentView();
     if(!view||!view.pptx||typeof buildArchitecturePptx!=='function')return;
-    const theme=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+    const theme=document.body.classList.contains('theme-dark')?'dark':document.body.classList.contains('theme-light')?'light':window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+    const menu=document.getElementById('arch-download');if(menu)menu.open=false;
     const bytes=buildArchitecturePptx(Object.assign({theme:theme},view.pptx));
     const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
     const url=URL.createObjectURL(blob);
@@ -244,10 +295,11 @@ const RUNTIME_SCRIPT=`(function(){
   /*__PPTX__*/
   const VIEWS=window.__UMF_ARCH_VIEWS__||[];
   const MODE=window.__UMF_ARCH_MODE__||'standalone';
-  let activeViewIndex=0,selectedId=null,hoveredId=null,showPlanned=true,activeFlowId=null,activeStepId=null,activeInvariantId=null;
+  let activeViewIndex=0,selectedId=null,hoveredId=null,showPlanned=true,showInternals=true,activeFlowId=null,activeStepId=null,activeInvariantId=null,themeMode='system';
   const viewEls=[...document.querySelectorAll('.arch-view')];
   const viewTabEls=[...document.querySelectorAll('[data-view-tab]')];
   const plannedToggle=document.getElementById('arch-toggle-planned');
+  const internalsToggle=document.getElementById('arch-toggle-internals');
   const clearBtn=document.getElementById('arch-clear');
   const inspectorEl=document.getElementById('arch-inspector');
   const detailStripEl=document.getElementById('arch-detail-text');
@@ -257,6 +309,102 @@ const RUNTIME_SCRIPT=`(function(){
   function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function currentView(){return VIEWS[activeViewIndex];}
   function currentSvg(){return viewEls[activeViewIndex]?.querySelector('svg');}
+
+  function applyTheme(mode){
+    themeMode=mode==='light'||mode==='dark'?mode:'system';
+    document.body.classList.toggle('theme-light',themeMode==='light');
+    document.body.classList.toggle('theme-dark',themeMode==='dark');
+    document.querySelectorAll('[data-theme]').forEach(btn=>{
+      const on=btn.getAttribute('data-theme')===themeMode;
+      btn.classList.toggle('is-active',on);
+      btn.setAttribute('aria-pressed',on?'true':'false');
+    });
+  }
+
+  function syncQuery(){
+    const params=new URLSearchParams(location.search);
+    const view=currentView();
+    if(view)params.set('view',view.id);else params.delete('view');
+    if(activeFlowId)params.set('flow',activeFlowId);else params.delete('flow');
+    if(activeStepId)params.set('step',activeStepId);else params.delete('step');
+    params.set('internals',showInternals?'1':'0');
+    params.set('planned',showPlanned?'1':'0');
+    if(themeMode==='light'||themeMode==='dark')params.set('theme',themeMode);else params.delete('theme');
+    const search=params.toString();
+    const next=(search?'?'+search:'')+(location.hash||'');
+    const current=(location.search||'')+(location.hash||'');
+    if(current===next)return;
+    try{history.replaceState(null,'',(location.pathname||'')+next);}catch(_e){}
+  }
+
+  function activeFilename(ext){
+    const view=currentView();
+    const stem=(view&&view.id||'architecture').replace(/[^A-Za-z0-9._-]+/g,'-');
+    return stem+'.'+ext;
+  }
+  function downloadBlob(filename,blob){
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download=filename;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url);},0);
+  }
+  function inlineThemeVars(root){
+    const cs=getComputedStyle(document.body);
+    const re=/var\\(\\s*(--[\\w-]+)\\s*(?:,\\s*([^)]*))?\\)/g;
+    const resolve=function(value){return value.replace(re,function(_m,name,fallback){const resolved=cs.getPropertyValue(name).trim();return resolved||(fallback?fallback.trim():'');});};
+    const paint=function(el){
+      if(!el.getAttribute)return;
+      const style=el.getAttribute('style');
+      if(!style||style.indexOf('var(')<0)return;
+      let next=style;
+      for(let i=0;i<4&&next.indexOf('var(')>=0;i++)next=resolve(next);
+      el.setAttribute('style',next);
+    };
+    paint(root);
+    if(root.querySelectorAll)root.querySelectorAll('[style]').forEach(paint);
+  }
+  function exportSvgElement(){
+    const live=currentSvg();
+    if(!live)return null;
+    const clone=live.cloneNode(true);
+    clone.querySelectorAll('.uxb-part').forEach(function(el){if(el.hidden||el.classList.contains('is-hidden-internals'))el.remove();});
+    clone.querySelectorAll('.is-hidden-planned').forEach(function(el){el.remove();});
+    if(!clone.getAttribute('xmlns'))clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    inlineThemeVars(clone);
+    return new XMLSerializer().serializeToString(clone);
+  }
+  function downloadSvg(){
+    const text=exportSvgElement();
+    if(!text)return;
+    const menu=document.getElementById('arch-download');
+    if(menu)menu.open=false;
+    downloadBlob(activeFilename('svg'),new Blob([text],{type:'image/svg+xml;charset=utf-8'}));
+  }
+  function downloadPng(){
+    const text=exportSvgElement();
+    const live=currentSvg();
+    if(!text||!live)return;
+    const menu=document.getElementById('arch-download');
+    if(menu)menu.open=false;
+    const vb=live.viewBox&&live.viewBox.baseVal;
+    const w=(vb&&vb.width)||Number(live.getAttribute('width'))||live.clientWidth||1;
+    const h=(vb&&vb.height)||Number(live.getAttribute('height'))||live.clientHeight||1;
+    const scale=2;
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(w*scale));
+    canvas.height=Math.max(1,Math.round(h*scale));
+    const ctx=canvas.getContext('2d');
+    const img=new Image();
+    const url=URL.createObjectURL(new Blob([text],{type:'image/svg+xml;charset=utf-8'}));
+    img.onload=function(){
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(function(blob){if(blob)downloadBlob(activeFilename('png'),blob);},'image/png');
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);};
+    img.src=url;
+  }
 
   function applyHighlight(){
     const view=currentView(),svg=currentSvg();
@@ -268,6 +416,11 @@ const RUNTIME_SCRIPT=`(function(){
 
     for(const el of [...edgeEls,...labelEls]){
       el.classList.toggle('is-hidden-planned',!showPlanned&&el.dataset.planned==='true');
+    }
+    for(const el of svg.querySelectorAll('.uxb-part')){
+      const hide=!showInternals;
+      el.classList.toggle('is-hidden-internals',hide);
+      el.hidden=hide;
     }
 
     const focusId=hoveredId||selectedId;
@@ -435,14 +588,14 @@ const RUNTIME_SCRIPT=`(function(){
       btn.addEventListener('click',()=>{
         const id=btn.getAttribute('data-flow-pick')||null;
         activeFlowId=id;activeStepId=null;selectedId=null;activeInvariantId=null;
-        renderFlows();renderInvariants();applyHighlight();
+        renderFlows();renderInvariants();applyHighlight();syncQuery();
       });
     });
     flowsContainer.querySelectorAll('[data-step-pick]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const sid=btn.getAttribute('data-step-pick');
         activeStepId=activeStepId===sid?null:sid;selectedId=null;
-        renderFlows();applyHighlight();
+        renderFlows();applyHighlight();syncQuery();
       });
     });
   }
@@ -459,8 +612,9 @@ const RUNTIME_SCRIPT=`(function(){
     });
   }
 
-  function setView(idx){
-    activeViewIndex=idx;selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;
+  function setView(idx,preserve){
+    activeViewIndex=idx;
+    if(!preserve){selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;}
     viewEls.forEach((el,i)=>el.classList.toggle('is-active',i===idx));
     viewTabEls.forEach((el,i)=>{el.classList.toggle('is-active',i===idx);el.setAttribute('aria-selected',String(i===idx));});
     const view=currentView();
@@ -468,16 +622,47 @@ const RUNTIME_SCRIPT=`(function(){
       const wrap=plannedToggle.closest('label');
       if(wrap)wrap.hidden=!view.hasPlanned;
     }
-    renderInvariants();renderFlows();applyHighlight();
+    renderInvariants();renderFlows();applyHighlight();syncQuery();
+  }
+
+  const params=new URLSearchParams(location.search);
+  const viewParam=params.get('view');
+  const flowParam=params.get('flow');
+  const stepParam=params.get('step');
+  const internalsParam=params.get('internals');
+  const plannedParam=params.get('planned');
+  const themeParam=params.get('theme');
+  if(internalsParam==='0'||internalsParam==='1')showInternals=internalsParam==='1';
+  if(plannedParam==='0'||plannedParam==='1')showPlanned=plannedParam==='1';
+  if(themeParam==='light'||themeParam==='dark')themeMode=themeParam;
+  if(plannedToggle)plannedToggle.checked=showPlanned;
+  if(internalsToggle)internalsToggle.checked=showInternals;
+  applyTheme(themeMode);
+  let initialIndex=0;
+  if(viewParam){
+    const found=VIEWS.findIndex(function(v){return v.id===viewParam||v.docId===viewParam;});
+    if(found>=0)initialIndex=found;
+  }
+  const initialView=VIEWS[initialIndex];
+  if(initialView&&flowParam&&initialView.flows.some(function(f){return f.id===flowParam;})){
+    activeFlowId=flowParam;
+    const flow=initialView.flows.find(function(f){return f.id===flowParam;});
+    if(flow&&stepParam&&flow.steps.some(function(s){return s.id===stepParam;}))activeStepId=stepParam;
   }
 
   viewEls.forEach(v=>{const s=v.querySelector('svg');if(s)bindSvg(s);});
   viewTabEls.forEach(btn=>btn.addEventListener('click',()=>setView(Number(btn.getAttribute('data-view-tab')))));
-  if(plannedToggle)plannedToggle.addEventListener('change',e=>{showPlanned=e.target.checked;applyHighlight();});
-  if(clearBtn)clearBtn.addEventListener('click',()=>{selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();});
-  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();}});
+  if(plannedToggle)plannedToggle.addEventListener('change',e=>{showPlanned=e.target.checked;applyHighlight();syncQuery();});
+  if(internalsToggle)internalsToggle.addEventListener('change',e=>{showInternals=e.target.checked;applyHighlight();syncQuery();});
+  document.querySelectorAll('[data-theme]').forEach(btn=>btn.addEventListener('click',()=>{applyTheme(btn.getAttribute('data-theme'));syncQuery();}));
+  const downloadSvgBtn=document.getElementById('arch-download-svg');
+  const downloadPngBtn=document.getElementById('arch-download-png');
+  if(downloadSvgBtn)downloadSvgBtn.addEventListener('click',downloadSvg);
+  if(downloadPngBtn)downloadPngBtn.addEventListener('click',downloadPng);
+  if(clearBtn)clearBtn.addEventListener('click',()=>{selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();});
+  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();}});
   /*__PPTX_CLICK__*/
-  setView(0);
+  setView(initialIndex,true);
 })();`;
 
 /** Render one or more `flow`/`architecture` documents into a self-contained, theme-aware interactive HTML page or inline widget. */
@@ -517,7 +702,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  const header=mode==='standalone'
   ?`<header class="arch-header"><div><h1>${esc(pageTitle)}</h1><p>${esc(primary.visual.takeaway??primary.visual.question)}</p></div><div id="arch-invariants" class="arch-invariants"></div></header>`
   :'';
- const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${anyPlanned?'<label class="arch-check"><input id="arch-toggle-planned" type="checkbox" checked /> Planned / experimental</label>':''}<button type="button" id="arch-download-pptx" class="arch-btn">Download PPTX</button><button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div>`;
+ const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${anyPlanned?'<label class="arch-check"><input id="arch-toggle-planned" type="checkbox" checked /> Planned / experimental</label>':''}<label class="arch-check"><input id="arch-toggle-internals" type="checkbox" checked /> Internals</label><div class="arch-theme" role="group" aria-label="Theme"><button type="button" class="arch-btn" data-theme="light" aria-pressed="false">Light</button><button type="button" class="arch-btn" data-theme="dark" aria-pressed="false">Dark</button><button type="button" class="arch-btn is-active" data-theme="system" aria-pressed="true">System</button></div><details class="arch-download" id="arch-download"><summary class="arch-btn">Download</summary><div class="arch-download-menu" role="menu"><button type="button" class="arch-btn" id="arch-download-svg" role="menuitem">Download SVG</button><button type="button" class="arch-btn" id="arch-download-png" role="menuitem">Download PNG</button><button type="button" class="arch-btn" id="arch-download-pptx" role="menuitem">Download PPTX</button></div></details><button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div>`;
  const canvas=`<div class="arch-canvas-card">${rendered.map((r,i)=>`<div class="arch-view${i===0?' is-active':''}" data-view-index="${i}">${r.svg.trim()}</div>`).join('')}</div>`;
  const main=mode==='standalone'
   ?`<div class="arch-main has-inspector">${canvas}<aside id="arch-inspector" class="arch-inspector" aria-live="polite"></aside></div><section id="arch-flows" class="arch-flows" hidden></section>`
@@ -535,6 +720,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
 <style>${CSS}</style>
 </head>
 <body class="${mode==='inline'?'arch-inline':'arch-standalone'}">
+<script>(function(){var theme=new URLSearchParams(location.search).get('theme');if(theme==='light')document.body.classList.add('theme-light');else if(theme==='dark')document.body.classList.add('theme-dark');})();</script>
 <div class="arch-shell">
 ${header}
 ${controls}
