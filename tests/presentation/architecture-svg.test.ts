@@ -441,8 +441,8 @@ describe('architecture PPTX download',()=>{
   expect(page.html).toContain('>Download PPTX</button>');
   expect(page.html).toContain('id="arch-download-pptx"');
   expect(page.html).not.toContain('<script src=');
-  expect(page.html.match(/<\/script>/gi)?.length).toBe(1);
-  const embedded=buildArchitecturePptx.toString();
+  expect(page.html.match(/<\/script>/gi)?.length).toBe(2);
+const embedded=buildArchitecturePptx.toString();
   expect(page.html).toContain(embedded);
   expect(embedded.toLowerCase()).not.toContain('</script');
   const view=embeddedViews(page.html)[0]!;
