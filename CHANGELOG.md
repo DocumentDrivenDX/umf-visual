@@ -2,11 +2,16 @@
 
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
+## 0.10.0 - 2026-12-09
+- Added URL query-parameter deep-linking (`?view=&flow=&step=&internals=&planned=&theme=`), a `Light` / `Dark` / `System` theme toggle, an `Internals` toggle, and client-side `Download SVG` and `Download PNG` controls to `renderArchitectureHtml` (#32).
+- Added a client-side `Download PPTX` control to architecture HTML: writes the active layout as editable PowerPoint shapes (zones, boxes, parts, orthogonal edges, arrowheads, pills, and legend) in a dependency-free `.pptx`, using the active light or dark theme (#31).
+- Fixed right-edge clipping in `layoutArchitecture` when final band ordering moves side-connected boxes with `parts` adjacent, and added `#arch-breadcrumbs` drilldown navigation, double-click drilldown, and dynamic view titles in `renderArchitectureHtml` (#33).
+- Updated catalog build and site tests to account for the `flow/architecture` form (#30).
+
 ## 0.9.0 - 2026-12-08
 - Added an optional node `beside` (ids of other nodes) to `umf.visual` 1.5.0: a meaning-level hint that components belong next to each other. `flow/architecture` rejects a `beside` that names itself or a missing node, and the SVG layout keeps such components in one band as neighbours, trading it against line clarity. Zone headers also try a tighter clearance before falling back to a halo.
 - Added `umf.visual` 1.5.0 (1.4.0 is frozen as `spec/extensions/visual/1.4.0` and `src/extensions/visual/legacy-1-4.ts`): the `flow/architecture` form (every node in a zone, every root zone has a `tier`, no fifteen-node advice below 40 nodes), open symbolic `node.provider`, `group.role: foundation`, composite `node.parts[]`, `edge.bidirectional`, `edge.kind: forbidden`, `edge.presentation: implicit`, canvas-excluded disclosure metadata (`summary`, `statusLabel`, `attributes[]`, `artifacts[]`, `drilldown`), root `invariants[]`, and named `flows[]`. Existing documents are unchanged; `./schema/1.5.0` and `./manifest/1.5.0` are the new exports and `./schema/1.4.0` now points at the frozen file.
 - Added `renderArchitectureSvg`, `layoutArchitecture`, and `renderArchitectureHtml` (`inline` and `standalone` interactive modes) to the `/presentation` entry: deterministic, browser-free orthogonal SVG layout with crossing-aware ordering, provider/role palettes, CSS-variable theming (`staticColors: false`), `compact` scaling, semantic `data-*` DOM attributes, and self-contained interactive inspection, filtering, and flow walkthroughs.
-- Added a client-side `Download PPTX` control to architecture HTML. It writes the active layout as editable PowerPoint shapes (zones, boxes, parts, orthogonal edges, arrowheads, pills, and legend) in a dependency-free `.pptx`, using the active light or dark theme. The slide title and subtitle are the view title and takeaway; speaker notes list omissions and node summaries.
 
 ## 0.8.0 - 2026-12-08
 - Added `renderTimelineSvg(document, {width?})` to the `/presentation` entry: a portable, deterministic SVG for `timeline/history` and `milestones` (events in date order down one axis, exact date and label per row, 560 units wide by default). It needs no Graphviz or Lini, and discloses that spacing is categorical.
