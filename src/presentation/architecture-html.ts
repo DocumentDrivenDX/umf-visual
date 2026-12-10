@@ -45,10 +45,10 @@ interface RuntimePart {id?:string;label:string;maturity?:ArchitectureMaturity}
 interface RuntimeNode {
  id:string;label:string;detail?:string;role?:string;provider?:string;status?:string;statusLabel?:string;
  maturity?:ArchitectureMaturity;summary?:string;attributes?:{label:string;value:string}[];artifacts?:string[];
- links?:RuntimeLink[];parts?:RuntimePart[];drilldown?:string;zone:string;
+ links?:RuntimeLink[];parts?:RuntimePart[];drilldown?:string;zone:string;partLabels:Record<string,string>;
 }
 interface RuntimeEdge {
- id:string;from:string;to:string;label:string;why?:string;kind?:string;status?:string;statusLabel?:string;
+ id:string;from:string;to:string;fromPart?:string;toPart?:string;label:string;why?:string;kind?:string;status?:string;statusLabel?:string;
  maturity?:ArchitectureMaturity;summary?:string;planned:boolean;forbidden:boolean;implicit:boolean;bidirectional:boolean;
  links?:RuntimeLink[];
 }
@@ -125,17 +125,18 @@ function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout,showLegen
   nodes[n.id]={
    id:n.id,label:n.label,detail:n.detail,role:n.role,provider:n.provider,status:n.status,
    statusLabel:n.statusLabel,summary:n.summary,attributes:n.attributes,artifacts:n.artifacts,
-   ...(parts?{parts}:{}),drilldown:n.drilldown,zone:b.zone,...maturityFields(n,'node')
+   ...(parts?{parts}:{}),drilldown:n.drilldown,zone:b.zone,...maturityFields(n,'node'),
+    partLabels:Object.fromEntries((n.parts??[]).flatMap(p=>p.id?[[p.id,p.label]]:[]))
   };
  }
  const edges:RuntimeEdge[]=[
   ...layout.routes.map(r=>({
-   id:r.id,from:r.from,to:r.to,label:r.edge.label??'',why:r.edge.why,kind:r.edgeKind,status:r.status,
+   id:r.id,from:r.from,to:r.to,fromPart:r.fromPart,toPart:r.toPart,label:r.edge.label??'',why:r.edge.why,kind:r.edgeKind,status:r.status,
    statusLabel:r.edge.statusLabel,summary:r.edge.summary,planned:r.planned,forbidden:r.forbidden,
    implicit:false,bidirectional:r.bidirectional,...maturityFields(r.edge,'edge')
   })),
   ...layout.implicitEdges.map(i=>({
-   id:i.id,from:i.from,to:i.to,label:i.label,why:i.why,kind:i.kind,status:i.status,statusLabel:i.statusLabel,
+   id:i.id,from:i.from,to:i.to,fromPart:i.fromPart,toPart:i.toPart,label:i.label,why:i.why,kind:i.kind,status:i.status,statusLabel:i.statusLabel,
    summary:i.summary,planned:i.status==='decided'||i.status==='placeholder'||i.status==='unknown',
    forbidden:i.kind==='forbidden',implicit:true,bidirectional:i.edge.bidirectional===true,...maturityFields(i.edge,'edge')
   }))
@@ -493,8 +494,11 @@ const RUNTIME_SCRIPT=`(function(){
       return Object.assign({},b,{parts:b.parts.filter((p,i)=>stageOn(specs[i]?.maturity))},compactCanvas?{detailLines:[]}:{});
     });
     const routeIds=new Set(view.edges.filter(e=>!edgeHidden(view,e)).map(e=>e.id));
-    const emptied=new Set(model.boxes.map(b=>view.nodes[b.id]?.zone));
-    for(const b of boxes)emptied.delete(view.nodes[b.id]?.zone);
+    // A parent zone stays while any box in it or in one of its sub-zones is visible.
+    const parentOf=new Map(model.zones.map(z=>[z.id,z.parent]));
+    const zonesOf=b=>{const zone=view.nodes[b.id]?.zone;return [zone,parentOf.get(zone)];};
+    const emptied=new Set(model.boxes.flatMap(zonesOf));
+    for(const id of boxes.flatMap(zonesOf))emptied.delete(id);
     const summaries=model.summaries.filter(s=>!nodeHidden(view,s.id));
     return Object.assign({},model,{summaries,boxes,routes:model.routes.filter(r=>routeIds.has(r.id)),zones:model.zones.filter(z=>!emptied.has(z.id))});
   }
@@ -568,7 +572,8 @@ const RUNTIME_SCRIPT=`(function(){
       el.classList.toggle('is-hidden-maturity',edge?edgeHidden(view,edge):!stageOn(el.dataset.maturity));
     }
     for(const g of groupEls){
-      const members=nodeEls.filter(n=>n.dataset.zone===g.dataset.id);
+      const zoneIds=new Set([g.dataset.id,...groupEls.filter(c=>c.dataset.parent===g.dataset.id).map(c=>c.dataset.id)]);
+      const members=nodeEls.filter(n=>zoneIds.has(n.dataset.zone));
       const visible=members.some(n=>!n.classList.contains('is-hidden-maturity'));
       g.classList.toggle('is-collapsed',members.length>0&&!visible);
     }
@@ -638,8 +643,11 @@ const RUNTIME_SCRIPT=`(function(){
   function renderDetails(view,focusId){
     const n=focusId?view.nodes[focusId]:null;
     const visEdges=view.edges.filter(e=>!edgeHidden(view,e));
-    const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden).map(e=>({target:view.nodes[e.to]?.label||e.to,label:e.label,implicit:e.implicit})):[];
-    const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden).map(e=>({source:view.nodes[e.from]?.label||e.from,label:e.label,implicit:e.implicit})):[];
+    const partLabel=(id,part)=>view.nodes[id]?.partLabels[part]||part;
+    const endName=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+partLabel(id,part):'');
+    const ownPart=(id,part)=>part?' ('+partLabel(id,part)+')':'';
+    const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden).map(e=>({target:endName(e.to,e.toPart)+ownPart(e.from,e.fromPart),label:e.label,implicit:e.implicit})):[];
+    const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden).map(e=>({source:endName(e.from,e.fromPart)+ownPart(e.to,e.toPart),label:e.label,implicit:e.implicit})):[];
     const forbidden=n?visEdges.filter(e=>(e.from===n.id||e.to===n.id)&&e.forbidden):[];
     const drillIndex=n?.drilldown?VIEWS.findIndex(v=>v.id===n.drilldown||v.docId===n.drilldown):-1;
     const linksHtml=n?linkChips(sourceLinks(n,visEdges)):'';

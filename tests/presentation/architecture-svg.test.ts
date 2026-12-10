@@ -6,7 +6,7 @@ import {chromium} from 'playwright';
 import {architectureLinkTarget,resolveArchitectureMaturity} from '../../src/presentation/architecture-maturity';
 import type {Document} from '@umf/core';
 import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
-import {buildArchitecturePptx,renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitecturePptxModel,type ArchitectureSvgResult} from '../../src/presentation';
+import {buildArchitecturePptx,compilePresentation,renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitecturePptxModel,type ArchitectureSvgResult} from '../../src/presentation';
 import {inspectZip,partText} from '../../src/adapters/powerpoint/zip.js';
 
 const portal=()=>JSON.parse(readFileSync('fixtures/visual/architecture/portal-platform.json','utf8')) as Document;
@@ -107,7 +107,7 @@ describe('architecture form validation',()=>{
   expect(getVisual(portal()).nodes).toHaveLength(16);expect(getVisual(portal()).edges).toHaveLength(17);
  });
  const base=():Visual=>JSON.parse(JSON.stringify(getVisual(portal())));
- const codes=(v:Visual,version:'1.5.0'|'1.4.0'='1.5.0')=>{try{createVisualDocument(v,'test:'+v.id,version);return [];}catch(e){return JSON.parse((e as Error).message).map((d:{code:string})=>d.code) as string[];}};
+ const codes=(v:Visual,version:'1.6.0'|'1.5.0'|'1.4.0'='1.5.0')=>{try{createVisualDocument(v,'test:'+v.id,version);return [];}catch(e){return JSON.parse((e as Error).message).map((d:{code:string})=>d.code) as string[];}};
  it('requires every node in a zone and every root zone to carry a tier',()=>{
   const noZone=base();delete noZone.nodes![0]!.group;expect(codes(noZone)).toContain('VISUAL_FORM_RULE');
   const noTier=base();delete noTier.groups![0]!.tier;expect(codes(noTier)).toContain('VISUAL_FORM_RULE');
@@ -124,19 +124,43 @@ describe('architecture form validation',()=>{
   const anchored=base();
   anchored.nodes!.find(n=>n.id==='cdn')!.parts=[{id:'edge',label:'Edge'}];
   anchored.edges!.push({id:'part-edge',from:'users',to:'cdn#edge'});
-  expect(codes(anchored)).toEqual([]);
+  expect(codes(anchored,'1.6.0')).toEqual([]);
+  expect(codes(anchored,'1.5.0')).toContain('EXTENSION_STRUCTURE');
   const missing=base();
   missing.edges!.push({id:'part-edge',from:'users',to:'cdn#missing'});
-  expect(codes(missing)).toContain('VISUAL_REFERENCE');
+  expect(codes(missing,'1.6.0')).toContain('VISUAL_REFERENCE');
   const same=base();
   same.nodes!.find(n=>n.id==='cdn')!.parts=[{id:'edge',label:'Edge'},{id:'origin',label:'Origin'}];
   same.edges!.push({id:'part-loop',from:'cdn#edge',to:'cdn#origin'});
-  expect(codes(same)).toContain('VISUAL_FORM_RULE');
+  expect(codes(same,'1.6.0')).toContain('VISUAL_FORM_RULE');
   const zoned=base();
   zoned.form='zoned';
   zoned.nodes!.find(n=>n.id==='cdn')!.parts=[{id:'edge',label:'Edge'}];
   zoned.edges!.push({id:'part-edge',from:'users',to:'cdn#edge'});
   expect(()=>createVisualDocument(zoned,'test:zoned','1.6.0')).toThrow();
+ });
+ it('reports group.order on forms that do not read it and names parts in the inspector text',()=>{
+  const zoned=base();zoned.form='zoned';zoned.groups![0]!.order='preserve';
+  const doc=createVisualDocument(zoned,'test:zoned-order','1.6.0');
+  const released={...createVisualDocument(base(),'test:released','1.5.0')};
+  released.extensions={'umf.visual':zoned as never};
+  expect(inspectVisual(released).complete).toBe(false);
+  expect(inspectVisual(doc).advice.map(d=>d.code)).toContain('VISUAL_HINT_IGNORED');
+  for(const backend of ['graphviz','mermaid'] as const){
+   const plan=compilePresentation(doc,{backend});
+   expect(plan.ok).toBe(true);if(!plan.ok)throw new Error();
+   expect(plan.omissions.map(o=>o.sourcePath)).toContain('/extensions/umf.visual/groups/0/order');
+  }
+  const architecture=base();architecture.groups![0]!.order='preserve';
+  architecture.nodes!.find(n=>n.id==='cdn')!.parts=[{id:'edge',label:'Edge cache'}];
+  architecture.edges!.push({id:'part-edge',from:'users',to:'cdn#edge'});
+  const source=createVisualDocument(architecture,'test:inspector','1.6.0');
+  expect(inspectVisual(source).advice.map(d=>d.code)).not.toContain('VISUAL_HINT_IGNORED');
+  const page=renderArchitectureHtml(source,{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  expect(page.html).toContain('"toPart":"edge"');
+  expect(page.html).toContain('"partLabels":{"edge":"Edge cache"}');
+  expect(page.html).toContain('endName(e.to,e.toPart)');
  });
  it('accepts open symbolic providers, rejects malformed provider ids, and rejects a line from a box to itself',()=>{
   const aws=base();aws.nodes![0]!.provider='aws';expect(codes(aws)).toEqual([]);
@@ -573,6 +597,36 @@ describe('architecture SVG',()=>{
   }
   expect(checked).toBeGreaterThan(100);
  });
+ it('keeps a parent zone while a sub-zone still has a visible component',async()=>{
+  const v:Visual={id:'nested-filter',kind:'flow',form:'architecture',question:'q',
+   groups:[{id:'lz',label:'Landing',role:'zone',tier:1},{id:'hub',label:'Hub',role:'zone',parent:'lz'},{id:'spoke',label:'Spoke',role:'zone',parent:'lz'}],
+   nodes:[{id:'a',label:'A',group:'hub',maturity:'ga'},{id:'b',label:'B',group:'spoke',maturity:'beta'}]};
+  const page=renderArchitectureHtml(createVisualDocument(v,'test:nested-filter','1.6.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await browser.newPage({viewport:{width:1400,height:900},acceptDownloads:true});
+   await tab.setContent(page.html,{waitUntil:'load'});
+   await tab.locator('#arch-maturity > summary').click();
+   const collapsed=()=>tab.locator('.uxb-group.is-collapsed').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')).sort());
+   const slide=async()=>{
+    await tab.locator('.arch-download > summary').click();
+    const [download]=await Promise.all([tab.waitForEvent('download'),tab.locator('#arch-download-pptx').click()]);
+    return partText(inspectZip(new Uint8Array(readFileSync(await download.path()))),'ppt/slides/slide1.xml');
+   };
+   await tab.locator('#arch-maturity-panel input[data-maturity-stage="ga"]').uncheck();
+   expect(await collapsed()).toEqual(['hub']);
+   const partial=await slide();
+   expect(partial).toContain('name="zone:lz"');
+   expect(partial).toContain('name="zone:spoke"');
+   expect(partial).not.toContain('name="zone:hub"');
+   if(!await tab.locator('#arch-maturity-panel').isVisible())await tab.locator('#arch-maturity > summary').click();
+   await tab.locator('#arch-maturity-panel input[data-maturity-stage="beta"]').uncheck();
+   expect(await collapsed()).toEqual(['hub','lz','spoke']);
+  }finally{
+   await browser.close();
+  }
+ },45_000);
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',
@@ -666,6 +720,22 @@ describe('architecture SVG',()=>{
    await browser.close();
   }
  },45_000);
+ it('warns when a part anchor cannot be shown, between neighbours and over stacked parts',()=>{
+  const twin=(id:string)=>({id,label:id.toUpperCase(),group:'z',parts:[{id:id+'1',label:'One',items:['x']},{id:id+'2',label:'Two',items:['y']}]});
+  const side:Visual={id:'side',kind:'flow',form:'architecture',question:'Which part?',groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[twin('a'),twin('b')],edges:[{id:'first',from:'a#a1',to:'b#b1'},{id:'second',from:'a#a2',to:'b#b2'}]};
+  const beside=draw(createVisualDocument(side,'test:side','1.6.0')).layout.warnings.filter(w=>w.includes('anchor'));
+  expect(beside.sort()).toEqual(['Line "first" cannot show its anchor on part "a1" of "a"','Line "second" cannot show its anchor on part "b2" of "b"']);
+  const stacked:Visual={id:'stacked',kind:'flow',form:'architecture',question:'Which part?',
+   groups:[{id:'top',label:'Top',role:'zone',tier:1},{id:'low',label:'Low',role:'zone',tier:2}],
+   nodes:[{id:'c',label:'C',group:'top'},{id:'a',label:'A',group:'low',parts:[{id:'p1',label:'First'},{id:'p2',label:'Second'},{id:'p3',label:'Third'}]}],
+   edges:[{id:'one',from:'c',to:'a#p1'},{id:'three',from:'c',to:'a#p3'}]};
+  const result=draw(createVisualDocument(stacked,'test:stacked','1.6.0'),640);
+  const a=result.layout.boxes.find(b=>b.id==='a')!;
+  expect(a.parts[0]!.x).toBe(a.parts[2]!.x);
+  expect(result.layout.warnings.filter(w=>w.includes('anchor'))).toEqual(['Line "one" cannot show its anchor on part "p1" of "a"','Line "three" cannot show its anchor on part "p3" of "a"']);
+  expect(result.approximations.map(a=>a.representation)).toEqual(expect.arrayContaining(result.layout.warnings));
+ });
  it('draws nested cloud zones in authored order and anchors a wire to a part',()=>{
   const node=(id:string,label:string,group:string,provider:string,extra:Record<string,unknown>={})=>({id,label,group,provider,...extra});
   const groups=[
@@ -726,7 +796,7 @@ describe('architecture SVG',()=>{
   expect(r.layout.warnings).toEqual([]);
   const page=renderArchitectureHtml(createVisualDocument(v,'test:landing-zone','1.6.0'),{mode:'standalone'});
   expect(page.ok).toBe(true);if(!page.ok)throw new Error();
-  expect(page.html).toContain('"nested":true');
+  expect(page.html).toContain('"parent":"lz"');
  });
 });
 

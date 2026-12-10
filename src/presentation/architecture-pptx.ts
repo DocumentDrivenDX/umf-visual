@@ -10,7 +10,7 @@ export interface ArchitecturePptxPayload {
  title:string;takeaway:string;omissions:string[];summaries:{id:string;label:string;summary:string}[];
  showLegend:boolean;width:number;height:number;compact:boolean;colorMode:'provider'|'role';
  metrics:{nameSize:number;detailSize:number;labelSize:number;headerSize:number;partTitleSize:number;partDetailSize:number;partItemSize:number};
- zones:{id:string;role:string;tint:string;nested?:boolean;x:number;y:number;w:number;h:number;headerLines:string[];headerX:number;headerY:number;headerW:number;headerH:number}[];
+ zones:{id:string;role:string;tint:string;parent?:string;x:number;y:number;w:number;h:number;headerLines:string[];headerX:number;headerY:number;headerW:number;headerH:number}[];
  boxes:{id:string;provider?:string;role?:string;dashed:boolean;x:number;y:number;w:number;h:number;nameLines:string[];detailLines:string[];parts:ArchitecturePptxPart[]}[];
  routes:{id:string;dashed:boolean;planned:boolean;forbidden:boolean;directed:boolean;bidirectional:boolean;primary:boolean;muted:boolean;points:[number,number][];hops:[number,number][];label?:{text:string;x:number;y:number;w:number;h:number}}[];
  legend:{key:string;kind:string;label:string;x:number;y:number}[];
@@ -36,7 +36,7 @@ export function architecturePptxPayload(layout:ArchLayout,view:{title:string;tak
   zones:layout.zones.map(z=>{
    const firstBaseline=z.header.lines.length===1?z.header.y:z.y+(compact?14:18);
    return {
-    id:z.id,role:z.role,tint:z.tint,...(z.parent!==undefined?{nested:true}:{}),x:z.x,y:z.y,w:z.w,h:z.h,headerLines:[...z.header.lines],
+    id:z.id,role:z.role,tint:z.tint,...(z.parent!==undefined?{parent:z.parent}:{}),x:z.x,y:z.y,w:z.w,h:z.h,headerLines:[...z.header.lines],
     headerX:z.header.x,headerY:firstBaseline-layout.metrics.headerSize,headerW:Math.max(z.header.w,12),headerH:z.header.lines.length*lineStep+4
    };
   }),
@@ -154,7 +154,7 @@ export function buildArchitecturePptx(model:ArchitecturePptxModel):Uint8Array {
   const pal=toneOf(zone.tint||'neutral');
   const foundation=zone.role==='foundation';
   const dashed=foundation||zone.role==='boundary';
-  sp('zone:'+zone.id,X(zone.x),Y(zone.y),D(zone.w),D(zone.h),roundGeom(D(zone.w),D(zone.h),6),zone.nested?paint.bg:pal[2],{color:pal[0],w:lnW(foundation?1.4:1),dash:dashed,alpha:zone.nested?0.85:foundation?0.6:0.45},tx([],'l','t'));
+  sp('zone:'+zone.id,X(zone.x),Y(zone.y),D(zone.w),D(zone.h),roundGeom(D(zone.w),D(zone.h),6),zone.parent?paint.bg:pal[2],{color:pal[0],w:lnW(foundation?1.4:1),dash:dashed,alpha:zone.parent?0.85:foundation?0.6:0.45},tx([],'l','t'));
   const headerColor=(zone.tint||'neutral')==='neutral'?paint.header:pal[0];
   if(zone.headerLines?.length){
    sp('zone-label:'+zone.id,X(zone.headerX),Y(zone.headerY),D(zone.headerW),D(zone.headerH),rectGeom,null,null,tx(zone.headerLines.map(text=>({text,size:model.metrics.headerSize,bold:true,color:headerColor,spc:60})),'l','t'));

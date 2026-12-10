@@ -400,6 +400,7 @@ function advise(payload:unknown):Diagnostic[]{
   else if(v.nodes.length>SPLIT_NODES)out.push({code:'VISUAL_SPLIT',path:at+'/nodes',message:v.nodes.length+' nodes; above fifteen, split the visual',severity:'warning'});
   else if(v.nodes.length>ADVISED_NODES)out.push({code:'VISUAL_DENSITY',path:at+'/nodes',message:v.nodes.length+' nodes; five to seven read best',severity:'warning'});
  }
+ if(v.form!=='architecture'&&Array.isArray(v.groups))v.groups.forEach((group,i)=>{if(group?.order!==undefined)out.push({code:'VISUAL_HINT_IGNORED',path:at+'/groups/'+i+'/order',message:'Only flow/architecture reads group.order',severity:'warning'});});
  const participants=v.sequence?.participants;
  if(Array.isArray(participants)&&participants.length>ADVISED_PARTICIPANTS)out.push({code:'VISUAL_DENSITY',path:at+'/sequence/participants',message:participants.length+' participants; a sequence reads best with eight or fewer',severity:'warning'});
  return out;

@@ -42,7 +42,7 @@ export interface ArchRoute {
  label?:ArchLabel;edge:VisualEdge;
 }
 export interface ArchImplicitEdge {
- id:string;index:number;from:string;to:string;label:string;why?:string;
+ id:string;index:number;from:string;to:string;fromPart?:string;toPart?:string;label:string;why?:string;
  kind?:VisualEdge['kind'];status?:VisualStatus;summary?:string;statusLabel?:string;edge:VisualEdge;
 }
 export interface ArchMetrics {
@@ -221,7 +221,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  (visual.edges??[]).forEach((edge,index)=>{
   if(edge.presentation==='implicit'){
    const from=nodeRef(edge.from),to=nodeRef(edge.to);
-   implicitEdges.push({id:edge.id,index,from:from.node,to:to.node,label:edge.label??'',why:edge.why,kind:edge.kind,status:edge.status,summary:edge.summary,statusLabel:edge.statusLabel,edge});
+   implicitEdges.push({id:edge.id,index,from:from.node,to:to.node,fromPart:from.part,toPart:to.part,label:edge.label??'',why:edge.why,kind:edge.kind,status:edge.status,summary:edge.summary,statusLabel:edge.statusLabel,edge});
   }else{
    wireSource.push({edge,index});
   }
@@ -790,6 +790,20 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
    const lo=Math.min(a[0],b[0]),hi=Math.max(a[0],b[0]),found:number[]=[];
    for(const o of routes){if(o===r)continue;for(const[c,d]of segs(o)){if(c[0]!==d[0])continue;const top=Math.min(c[1],d[1]),bottom=Math.max(c[1],d[1]);if(c[0]>lo+12&&c[0]<hi-12&&a[1]>top+6&&a[1]<bottom-6)found.push(c[0]);}}
    found.sort((p,q)=>p-q).forEach((x,i)=>{if(i===0||x-found[i-1]!>=18)r.hops.push([x,a[1]]);});
+  }
+ }
+
+ // ---- part anchors: say so when the drawn end does not single out the part the edge names ---------------------
+ for(const r of routes){
+  for(const[nodeId,partId,end]of [[r.from,r.fromPart,r.points[0]!],[r.to,r.toPart,r.points.at(-1)!]] as const){
+   if(partId===undefined)continue;
+   const box=modelById.get(nodeId)!.box,part=box.parts.find(p=>p.id===partId)!,[x,y]=end;
+   const over=(p:ArchPartLayout)=>x>=p.x&&x<=p.x+p.w,level=(p:ArchPartLayout)=>y>=p.y&&y<=p.y+p.h;
+   // On a top or bottom edge only this part may lie under the end; on a side edge it must be the part nearest that edge at the line's height.
+   const shown=y===box.y||y===box.y+box.h
+    ?over(part)&&!box.parts.some(p=>p!==part&&over(p))
+    :level(part)&&!box.parts.some(p=>p!==part&&level(p)&&(x===box.x?p.x<part.x:p.x>part.x));
+   if(!shown)warnings.push('Line '+JSON.stringify(r.id)+' cannot show its anchor on part '+JSON.stringify(partId)+' of '+JSON.stringify(nodeId));
   }
  }
 
