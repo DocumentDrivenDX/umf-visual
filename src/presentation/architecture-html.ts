@@ -609,15 +609,17 @@ const RUNTIME_SCRIPT=`(function(){
       }
     }
 
+    const parentZone=new Map(groupEls.map(g=>[g.dataset.id,g.dataset.parent]));
     for(const n of nodeEls){
-      const id=n.dataset.id;
+      const id=n.dataset.id,zone=n.dataset.zone;
       n.classList.toggle('is-selected',selectedId===id);
-      n.classList.toggle('is-dimmed',Boolean(focusSet&&!focusSet.has(id)&&!focusSet.has(n.dataset.zone)));
+      n.classList.toggle('is-dimmed',Boolean(focusSet&&!focusSet.has(id)&&!focusSet.has(zone)&&!focusSet.has(parentZone.get(zone))));
     }
     for(const g of groupEls){
       const gid=g.dataset.id;
-      const anyChild=focusSet&&nodeEls.some(n=>n.dataset.zone===gid&&focusSet.has(n.dataset.id));
-      g.classList.toggle('is-dimmed',Boolean(focusSet&&!focusSet.has(gid)&&!anyChild));
+      const within=zone=>zone===gid||parentZone.get(zone)===gid;
+      const anyChild=focusSet&&(nodeEls.some(n=>within(n.dataset.zone)&&focusSet.has(n.dataset.id))||groupEls.some(c=>c.dataset.parent===gid&&focusSet.has(c.dataset.id)));
+      g.classList.toggle('is-dimmed',Boolean(focusSet&&!focusSet.has(gid)&&!focusSet.has(g.dataset.parent)&&!anyChild));
     }
     for(const e of edgeEls){
       const eid=e.dataset.id,hit=activeEdgeIds.has(eid);

@@ -33,8 +33,22 @@ function expectClean(layout:ArchLayout,strict=true){
   expect(p.r.x0).toBeGreaterThanOrEqual(zone.x);expect(p.r.x1).toBeLessThanOrEqual(zone.x+zone.w);expect(p.r.y0).toBeGreaterThanOrEqual(zone.y);expect(p.r.y1).toBeLessThanOrEqual(zone.y+zone.h);
   for(const q of boxes.slice(i+1))expect(overlaps(p.r,q.r),p.b.id+' overlaps '+q.b.id).toBe(false);
  }
- // zones of one band sit side by side; bands never overlap
- for(const[i,z]of layout.zones.entries())for(const w of layout.zones.slice(i+1))expect(overlaps(rect(z.x,z.y,z.w,z.h),rect(w.x,w.y,w.w,w.h)),z.id+' overlaps '+w.id).toBe(false);
+ // a child zone sits inside its parent, clear of the parent header; every other pair stays apart
+ for(const[i,z]of layout.zones.entries())for(const w of layout.zones.slice(i+1)){
+  const child=z.parent===w.id?z:w.parent===z.id?w:undefined,parent=child===z?w:child===w?z:undefined;
+  if(child&&parent){
+   expect(child.x,child.id+' is left of '+parent.id).toBeGreaterThan(parent.x);
+   expect(child.y,child.id+' overlaps the header of '+parent.id).toBeGreaterThanOrEqual(parent.y+8);
+   expect(child.x+child.w,child.id+' spills past '+parent.id).toBeLessThanOrEqual(parent.x+parent.w);
+   expect(child.y+child.h,child.id+' spills past '+parent.id).toBeLessThanOrEqual(parent.y+parent.h);
+  }else expect(overlaps(rect(z.x,z.y,z.w,z.h),rect(w.x,w.y,w.w,w.h)),z.id+' overlaps '+w.id).toBe(false);
+ }
+ for(const z of layout.zones){
+  expect(z.x,z.id+' clipped left').toBeGreaterThanOrEqual(0);
+  expect(z.x+z.w,z.id+' clipped right').toBeLessThanOrEqual(layout.width);
+  expect(z.header.x,z.id+' header clipped left').toBeGreaterThanOrEqual(0);
+  expect(z.header.x+z.header.w,z.id+' header clipped right').toBeLessThanOrEqual(layout.width);
+ }
  // every line is axis-aligned and passes through no box except at its two ends
  const segs=segments(layout);
  for(const s of segs){
@@ -70,6 +84,8 @@ function expectClean(layout:ArchLayout,strict=true){
  // label pills sit on their own line, clear of boxes, other pills, other lines and every zone header
  const pills=layout.routes.filter(r=>r.label).map(r=>({r,p:rect(r.label!.x-r.label!.w/2,r.label!.y-r.label!.h/2,r.label!.w,r.label!.h)}));
  for(const[i,a]of pills.entries()){
+  expect(a.p.x0,'pill '+a.r.label!.text+' clipped left').toBeGreaterThanOrEqual(0);
+  expect(a.p.x1,'pill '+a.r.label!.text+' clipped right').toBeLessThanOrEqual(layout.width);
   for(const b of boxes)expect(overlaps(a.p,b.r),'pill '+a.r.label!.text+' over box '+b.b.id).toBe(false);
   for(const b of pills.slice(i+1))expect(overlaps(a.p,b.p),'pills '+a.r.label!.text+' and '+b.r.label!.text+' overlap').toBe(false);
   for(const z of layout.zones){const h=rect(z.header.x,z.y+4,z.header.w,layout.zones.length?z.header.lines.length*17+4:0);expect(overlaps(a.p,h),'pill '+a.r.label!.text+' over header '+z.id).toBe(false);}
@@ -103,6 +119,24 @@ describe('architecture form validation',()=>{
   expect(inspectVisual(doc).advice.some(d=>d.code==='VISUAL_SPLIT')).toBe(false);
   const huge:Visual=base();huge.nodes=Array.from({length:41},(_,i)=>({id:'n'+i,label:'Node '+i,group:'u'}));delete huge.edges;
   expect(inspectVisual(createVisualDocument(huge,'test:huge','1.5.0')).advice.some(d=>d.code==='VISUAL_SPLIT')).toBe(true);
+ });
+ it('anchors an edge to a part and rejects a missing part or a part on the same node',()=>{
+  const anchored=base();
+  anchored.nodes!.find(n=>n.id==='cdn')!.parts=[{id:'edge',label:'Edge'}];
+  anchored.edges!.push({id:'part-edge',from:'users',to:'cdn#edge'});
+  expect(codes(anchored)).toEqual([]);
+  const missing=base();
+  missing.edges!.push({id:'part-edge',from:'users',to:'cdn#missing'});
+  expect(codes(missing)).toContain('VISUAL_REFERENCE');
+  const same=base();
+  same.nodes!.find(n=>n.id==='cdn')!.parts=[{id:'edge',label:'Edge'},{id:'origin',label:'Origin'}];
+  same.edges!.push({id:'part-loop',from:'cdn#edge',to:'cdn#origin'});
+  expect(codes(same)).toContain('VISUAL_FORM_RULE');
+  const zoned=base();
+  zoned.form='zoned';
+  zoned.nodes!.find(n=>n.id==='cdn')!.parts=[{id:'edge',label:'Edge'}];
+  zoned.edges!.push({id:'part-edge',from:'users',to:'cdn#edge'});
+  expect(()=>createVisualDocument(zoned,'test:zoned','1.6.0')).toThrow();
  });
  it('accepts open symbolic providers, rejects malformed provider ids, and rejects a line from a box to itself',()=>{
   const aws=base();aws.nodes![0]!.provider='aws';expect(codes(aws)).toEqual([]);
@@ -632,6 +666,68 @@ describe('architecture SVG',()=>{
    await browser.close();
   }
  },45_000);
+ it('draws nested cloud zones in authored order and anchors a wire to a part',()=>{
+  const node=(id:string,label:string,group:string,provider:string,extra:Record<string,unknown>={})=>({id,label,group,provider,...extra});
+  const groups=[
+   {id:'edge',label:'Edge',role:'zone' as const,tier:1},
+   {id:'lz',label:'Landing zone',role:'zone' as const,tier:2,order:'preserve' as const},
+   {id:'hub',label:'Hub',role:'zone' as const,parent:'lz'},
+   {id:'spoke',label:'Spoke',role:'zone' as const,parent:'lz',order:'preserve' as const},
+   {id:'ws',label:'Workspace',role:'zone' as const,tier:3,order:'preserve' as const},
+   {id:'serverless',label:'Serverless',role:'zone' as const,parent:'ws'},
+   {id:'classic',label:'Classic',role:'zone' as const,parent:'ws',order:'preserve' as const},
+   {id:'out',label:'Consumers',role:'zone' as const,tier:4}
+  ];
+  const nodes=[
+   node('users','Users','edge','user',{role:'actor'}),
+   node('entra','Entra ID','edge','azure'),
+   node('firewall','Firewall','hub','azure'),
+   node('dns','DNS','hub','azure'),
+   node('web','Web','spoke','azure'),
+   node('app','App','spoke','azure'),
+   node('data','Data','spoke','azure'),
+   node('wh','Warehouse','serverless','databricks',{parts:[{id:'hot',label:'Hot cache',items:['Recent']},{id:'cold',label:'Archive',items:['History']}]}),
+   node('bronze','Bronze','classic','databricks'),
+   node('silver','Silver','classic','databricks'),
+   node('gold','Gold','classic','databricks'),
+   node('bi','BI','out','custom'),
+   node('apps','Apps','out','custom')
+  ];
+  const link=(from:string,to:string,label:string)=>({id:from.split('#')[0]+'--'+to.split('#')[0],from,to,label});
+  const edges=[
+   link('users','entra','Sign-in'),link('entra','firewall','Identity'),link('firewall','web','Ingress'),link('firewall','data','Private'),
+   link('web','app','Call'),link('app','data','Read'),link('data','bronze','Ingest'),link('bronze','silver','Refine'),link('silver','gold','Promote'),
+   link('gold','wh#hot','Curate'),link('wh','bi','Query'),link('gold','apps','Serve')
+  ];
+  const v:Visual={id:'landing-zone',kind:'flow',form:'architecture',question:'How does a landing zone feed a medallion workspace?',groups,nodes,edges};
+  const r=draw(createVisualDocument(v,'test:landing-zone','1.6.0'));
+  wellFormed(r.svg);expectClean(r.layout,true);
+  const order=(zone:string)=>r.layout.boxes.filter(b=>b.zone===zone).sort((a,b)=>a.x-b.x).map(b=>b.id);
+  expect(order('spoke')).toEqual(['web','app','data']);
+  expect(order('classic')).toEqual(['bronze','silver','gold']);
+  const zone=(id:string)=>r.layout.zones.find(z=>z.id===id)!;
+  expect(zone('hub').parent).toBe('lz');expect(zone('spoke').parent).toBe('lz');
+  expect(zone('serverless').parent).toBe('ws');expect(zone('classic').parent).toBe('ws');
+  expect(zone('hub').x+zone('hub').w).toBeLessThan(zone('spoke').x);
+  expect(zone('serverless').x+zone('serverless').w).toBeLessThan(zone('classic').x);
+  expect(zone('spoke').y).toBeGreaterThanOrEqual(zone('lz').y+8);
+  expect(zone('classic').y).toBeGreaterThanOrEqual(zone('ws').y+8);
+  const route=r.layout.routes.find(x=>x.id==='gold--wh')!;
+  expect(route.toPart).toBe('hot');expect(route.kind).toBe('over');
+  const wh=r.layout.boxes.find(b=>b.id==='wh')!,hot=wh.parts.find(p=>p.id==='hot')!,cold=wh.parts.find(p=>p.id==='cold')!;
+  const end=route.points.at(-1)!;
+  expect(end[1]).toBe(wh.y);
+  expect(end[0]).toBeGreaterThanOrEqual(hot.x);expect(end[0]).toBeLessThanOrEqual(hot.x+hot.w);
+  expect(cold.x).toBeGreaterThan(hot.x+hot.w);
+  expect(end[0]).toBeLessThan(cold.x);
+  expect(r.svg).toContain('data-parent="lz"');
+  expect(r.svg).toContain('data-to-part="hot"');
+  expect(r.svg).toContain('stroke-opacity:0.85');
+  expect(r.layout.warnings).toEqual([]);
+  const page=renderArchitectureHtml(createVisualDocument(v,'test:landing-zone','1.6.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  expect(page.html).toContain('"nested":true');
+ });
 });
 
 describe('architecture PPTX download',()=>{

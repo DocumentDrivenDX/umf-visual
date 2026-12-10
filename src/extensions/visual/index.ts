@@ -168,11 +168,21 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
  });
  each(v.nodes,'/nodes',(node,path)=>{resolve(node.group,['group'],path+'/group');resolve(node.parent,['node'],path+'/parent');resolve(node.layer,['layer'],path+'/layer');});
  const portsByNode=new Map((v.nodes??[]).map(node=>[node.id,new Set((node.ports??[]).map(port=>port.id))]));
+ const nodesById=new Map((v.nodes??[]).map(node=>[node.id,node]));
+ const splitRef=(ref:string)=>{const hash=ref.indexOf('#');return hash<0?{node:ref,part:undefined as string|undefined}:{node:ref.slice(0,hash),part:ref.slice(hash+1)};};
+ const checkPart=(end:{node:string;part?:string},path:string)=>{
+  if(end.part===undefined)return;
+  const node=nodesById.get(end.node);
+  if(!node?.parts?.some(part=>part.id===end.part))add('VISUAL_REFERENCE',path,'Node '+JSON.stringify(end.node)+' has no part '+JSON.stringify(end.part));
+ };
  each(v.edges,'/edges',(edge,path)=>{
-  resolve(edge.from,['node'],path+'/from');resolve(edge.to,['node'],path+'/to');
+  const from=splitRef(edge.from),to=splitRef(edge.to);
+  resolve(from.node,['node'],path+'/from');resolve(to.node,['node'],path+'/to');
+  checkPart(from,path+'/from');checkPart(to,path+'/to');
+  if(v.form!=='architecture')for(const[end,at]of[[from,'/from'],[to,'/to']] as const)if(end.part!==undefined)add('VISUAL_FORM_RULE',path+at,'Only an architecture edge may name a part');
   if(edge.bidirectional===true&&edge.directed===false)add('VISUAL_VALUE',path+'/bidirectional','An undirected edge cannot also be bidirectional');
-  if(edge.fromPort!==undefined&&!portsByNode.get(edge.from)?.has(edge.fromPort))add('VISUAL_PORT',path+'/fromPort','Node '+JSON.stringify(edge.from)+' declares no port '+JSON.stringify(edge.fromPort));
-  if(edge.toPort!==undefined&&!portsByNode.get(edge.to)?.has(edge.toPort))add('VISUAL_PORT',path+'/toPort','Node '+JSON.stringify(edge.to)+' declares no port '+JSON.stringify(edge.toPort));
+  if(edge.fromPort!==undefined&&!portsByNode.get(from.node)?.has(edge.fromPort))add('VISUAL_PORT',path+'/fromPort','Node '+JSON.stringify(from.node)+' declares no port '+JSON.stringify(edge.fromPort));
+  if(edge.toPort!==undefined&&!portsByNode.get(to.node)?.has(edge.toPort))add('VISUAL_PORT',path+'/toPort','Node '+JSON.stringify(to.node)+' declares no port '+JSON.stringify(edge.toPort));
  });
  each(v.invariants,'/invariants',(invariant,path)=>{each(invariant.scope,path+'/scope',(id,at)=>resolve(id,[],at));});
  const validateStep=(step:VisualStep,path:string)=>{
@@ -334,7 +344,7 @@ const formRules:Partial<Record<VisualForm,(v:Visual,problem:Problem)=>void>>={
  architecture:(v,problem)=>{
   formRules.zoned!(v,problem);
   const ids=new Set((v.nodes??[]).map(n=>n.id));
-  each(v.edges,'/edges',(edge,path)=>{if(edge.from===edge.to&&ids.has(edge.from))problem(path,'An architecture edge joins two different components');});
+  each(v.edges,'/edges',(edge,path)=>{const from=edge.from.split('#')[0]!,to=edge.to.split('#')[0]!;if(from===to&&ids.has(from))problem(path,'An architecture edge joins two different components');});
   each(v.nodes,'/nodes',(node,path)=>{for(const other of node.beside??[]){if(other===node.id)problem(path+'/beside','A component is not beside itself');else if(!ids.has(other))problem(path+'/beside','beside names a node that does not exist: '+other);}});
  },
  lanes:(v,problem)=>each(v.nodes,'/nodes',(node,path)=>{if(!groupChain(v,node.group).some(g=>g.role==='lane'))problem(path,'Every node in a lanes flow is in a lane');}),
