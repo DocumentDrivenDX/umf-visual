@@ -22,6 +22,8 @@ export interface ArchitectureSvgOptions extends ArchOptions {
  edgeLabels?:'always'|'on-focus';
  /** Hide the generated legend footer when a host renders its own interactive legend. Default true. */
  showLegend?:boolean;
+ /** Node ids whose `drilldown` opens another view in the host bundle. Those nodes get a corner mark. */
+ drilldownNodes?:readonly string[];
 }
 export type ArchitectureSvgResult=
  |{ok:true;profileId:'umf.visual.presentation/1';svg:string;width:number;height:number;layout:ArchLayout;elementMap:PresentationElement[];omissions:PresentationOmission[];approximations:PresentationApproximation[]}
@@ -177,6 +179,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
    +`<path d="${pathOf(r)}" style="fill:none;stroke:${color};stroke-width:${sw}px${r.dashed?';stroke-dasharray:6 4':''}"/>${startArrow}${endArrow}</g>`);
   elementMap.push({logicalId:r.id,sourcePath:BASE+'/edges/'+edgeIndex.get(r.id),nativeId:nid,kind:'edge'});
  }
+ const drillSet=new Set(options.drilldownNodes??[]);
  for(const b of layout.boxes){
   const nid=`${id}--${slug(b.id)}`;
   const toneKey=layout.colorMode==='provider'
@@ -227,6 +230,8 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   }
   s.push(badge(b.provider,b.x+(compact?11:14),b.y+2,stroke,compact,paint.bg));
   if(nodeMaturity)s.push(maturityChip(nodeMaturity,b.x+b.w-(compact?6:8),b.y+(compact?3:5),compact,paint.header));
+  // bottom right, because the maturity chip owns the top right corner
+  if(drillSet.has(b.id))s.push(`<text class="uxb-drill" x="${num(b.x+b.w-4)}" y="${num(b.y+b.h-4)}" text-anchor="end" aria-hidden="true" style="fill:${stroke};font-size:${compact?10:12}px;font-weight:650">↗</text>`);
   if(b.provider==='user'||(layout.colorMode==='role'&&b.node.role==='actor')){
    const sc=compact?0.75:1;
    s.push(`<circle cx="${num(b.x+18*sc)}" cy="${num(b.y+16*sc)}" r="${num(4*sc)}" style="fill:none;stroke:${paint.edge};stroke-width:1.5px"/><path d="M${num(b.x+10*sc)} ${num(b.y+30*sc)} C${num(b.x+10*sc)} ${num(b.y+21*sc)} ${num(b.x+26*sc)} ${num(b.y+21*sc)} ${num(b.x+26*sc)} ${num(b.y+30*sc)}" style="fill:none;stroke:${paint.edge};stroke-width:1.5px"/>`);

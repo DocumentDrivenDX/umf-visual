@@ -372,6 +372,16 @@ describe('architecture SVG',()=>{
   expect(stageCount(standalone.html,'open')).toBe('2');
   expect(stageCount(standalone.html,'planned')).toBe('1');
  });
+ it('marks drilldown nodes and titles the inline widget',()=>{
+  const r=renderArchitectureHtml([aiqEco(),aiqInt()],{mode:'inline'});
+  expect(r.ok).toBe(true);if(!r.ok)throw new Error();
+  expect(r.html).toContain('class="uxb-drill"');
+  expect(r.html).toContain('id="arch-title"');
+  expect(r.html).toContain('id="arch-subtitle"');
+  const alone=renderArchitectureHtml(aiqEco(),{mode:'inline'});
+  expect(alone.ok).toBe(true);if(!alone.ok)throw new Error();
+  expect(alone.html).not.toContain('class="uxb-drill"');
+ });
  it('exposes theme, internals, and download controls and keeps theme classes to color variables',()=>{
   for(const mode of ['inline','standalone'] as const){
    const page=renderArchitectureHtml([aiqEco(),aiqInt()],{mode});
@@ -597,6 +607,23 @@ describe('architecture SVG',()=>{
   }
   expect(checked).toBeGreaterThan(100);
  });
+ it('hides an edge that ends on a part whose stage is filtered out',async()=>{
+  const v:Visual={id:'part-filter',kind:'flow',form:'architecture',question:'q',groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z'},{id:'b',label:'B',group:'z',maturity:'ga',parts:[{id:'p',label:'Preview part',maturity:'beta'}]}],
+   edges:[{id:'e',from:'a',to:'b#p',label:'calls'}]};
+  const page=renderArchitectureHtml(createVisualDocument(v,'test:part-filter','1.6.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await browser.newPage();
+   await tab.setContent(page.html,{waitUntil:'load'});
+   const edge=tab.locator('.uxb-edge[data-id="e"]');
+   expect(await edge.isVisible()).toBe(true);
+   await tab.locator('#arch-maturity > summary').click();
+   await tab.locator('#arch-maturity-panel input[data-maturity-stage="beta"]').uncheck();
+   expect(await edge.isVisible()).toBe(false);
+  }finally{await browser.close();}
+ },30000);
  it('keeps a parent zone while a sub-zone still has a visible component',async()=>{
   const v:Visual={id:'nested-filter',kind:'flow',form:'architecture',question:'q',
    groups:[{id:'lz',label:'Landing',role:'zone',tier:1},{id:'hub',label:'Hub',role:'zone',parent:'lz'},{id:'spoke',label:'Spoke',role:'zone',parent:'lz'}],

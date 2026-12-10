@@ -274,6 +274,10 @@ body.arch-inline .arch-shell{max-width:none;padding:4px 0;gap:8px}
 .arch-inv-pill[data-scoped="true"]:hover,.arch-inv-pill.is-active{border-color:var(--arch-primary)}
 .arch-inv-label{display:block;font-size:11px;color:var(--arch-muted)}
 .arch-inv-val{display:block;font-weight:600;margin-top:1px}
+.arch-inline-head h1{margin:0;font-size:15px;font-weight:650}
+.arch-inline-head p{margin:2px 0 0;font-size:12px;color:var(--arch-muted)}
+.uxb-drill{opacity:.6}
+.uxb-node:hover .uxb-drill{opacity:1}
 .arch-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--arch-card-border);font-size:12px}
 .arch-tabs{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:7px;border:1px solid var(--arch-border);background:var(--arch-surface)}
 .arch-tab{appearance:none;border:0;background:transparent;color:var(--arch-muted);padding:4px 10px;border-radius:5px;font-size:12px;font-weight:500;cursor:pointer}
@@ -536,7 +540,8 @@ const RUNTIME_SCRIPT=`(function(){
 
   function stageOn(stage){return !stage||enabled[stage]!==false;}
   function nodeHidden(view,id){const n=view.nodes[id];return Boolean(n&&!stageOn(n.maturity));}
-  function edgeHidden(view,e){return !stageOn(e.maturity)||nodeHidden(view,e.from)||nodeHidden(view,e.to);}
+  function partHidden(view,id,partId){const part=partId&&view.nodes[id]&&(view.nodes[id].parts||[]).find(p=>p.id===partId);return Boolean(part&&!stageOn(part.maturity));}
+  function edgeHidden(view,e){return !stageOn(e.maturity)||nodeHidden(view,e.from)||nodeHidden(view,e.to)||partHidden(view,e.from,e.fromPart)||partHidden(view,e.to,e.toPart);}
   function linkChips(links){
     if(!links||!links.length)return '';
     return '<div class="arch-chips">'+links.map(link=>{
@@ -881,8 +886,13 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
   showLegend:mode==='standalone'
  };
  const rendered:{doc:Document;visual:Visual;svg:string;summary:ArchitectureHtmlViewSummary;runtime:RuntimeView}[]=[];
+ // ids a drilldown can open; an unreadable document is left for the renderer to report
+ const peek=(doc:Document)=>{try{return getVisual(doc);}catch{return undefined;}};
+ const bundleIds=new Set(docs.flatMap(doc=>{const v=peek(doc);return v?[v.id,doc.id]:[];}));
  for(const doc of docs){
-  const res=renderArchitectureSvg(doc,svgOptions);
+  const own=peek(doc);
+  const drilldownNodes=(own?.nodes??[]).filter(n=>n.drilldown&&n.drilldown!==own!.id&&n.drilldown!==doc.id&&bundleIds.has(n.drilldown)).map(n=>n.id);
+  const res=renderArchitectureSvg(doc,{...svgOptions,drilldownNodes});
   if(!res.ok)return res;
   const visual=getVisual(doc);
   rendered.push({
@@ -895,11 +905,13 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  const pageTitle=options.title??primary.summary.title;
  const viewTabs=rendered.length>1
   ?`<div class="arch-tabs" role="tablist">${rendered.map((r,i)=>`<button type="button" role="tab" aria-selected="${i===0}" class="arch-tab${i===0?' is-active':''}" data-view-tab="${i}">${esc(r.summary.title)}</button>`).join('')}</div>`
-  :`<div style="font-weight:600;color:var(--arch-muted)">${esc(mode==='inline'?primary.summary.title:'Click any component to inspect · Hover to trace connections')}</div>`;
+  :mode==='standalone'
+   ?`<div style="font-weight:600;color:var(--arch-muted)">Click any component to inspect · Hover to trace connections</div>`
+   :'';
 
  const header=mode==='standalone'
   ?`<header class="arch-header"><div><h1 id="arch-title">${esc(pageTitle)}</h1><p id="arch-subtitle">${esc(primary.visual.takeaway??primary.visual.question)}</p></div><div id="arch-invariants" class="arch-invariants"></div></header>`
-  :'';
+  :`<div class="arch-inline-head"><h1 id="arch-title">${esc(pageTitle)}</h1><p id="arch-subtitle">${esc(primary.visual.takeaway??primary.visual.question)}</p></div>`;
  const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${maturityMenu(primary.runtime)}<label class="arch-check"><input id="arch-toggle-internals" type="checkbox" checked /> Internals</label><label class="arch-check"><input id="arch-toggle-compact-canvas" type="checkbox" /> Compact canvas</label><div class="arch-theme" role="group" aria-label="Theme"><button type="button" class="arch-btn" data-theme="light" aria-pressed="false">Light</button><button type="button" class="arch-btn" data-theme="dark" aria-pressed="false">Dark</button><button type="button" class="arch-btn is-active" data-theme="system" aria-pressed="true">System</button></div><details class="arch-download" id="arch-download"><summary class="arch-btn">Download</summary><div class="arch-download-menu" role="menu"><button type="button" class="arch-btn" id="arch-download-svg" role="menuitem">Download SVG</button><button type="button" class="arch-btn" id="arch-download-png" role="menuitem">Download PNG</button><button type="button" class="arch-btn" id="arch-download-pptx" role="menuitem">Download PPTX</button></div></details><button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div><nav id="arch-breadcrumbs" class="arch-breadcrumbs" aria-label="Drilldown path" hidden></nav>`;
  const canvas=`<div class="arch-canvas-card">${rendered.map((r,i)=>`<div class="arch-view${i===0?' is-active':''}" data-view-index="${i}">${r.svg.trim()}</div>`).join('')}</div>`;
  const main=mode==='standalone'
