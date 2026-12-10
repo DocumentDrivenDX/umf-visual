@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Deterministic layout for a `flow`/`architecture` visual: horizontal tier bands from top to bottom, zones side by
- * side inside a band, boxes ordered so connected boxes overlap in x, and orthogonal lines that are straight wherever
- * two boxes overlap. Pure geometry (no rendering, no measurement of real fonts): the SVG writer draws what this returns.
+ * side inside a band, and one level of sub-zones drawn inside a tier-bearing parent. Boxes are ordered so connected
+ * boxes overlap in x, unless a group sets `order: 'preserve'`. Orthogonal lines are straight wherever two boxes
+ * overlap. Pure geometry (no rendering, no measurement of real fonts): the SVG writer draws what this returns.
  *
  * Routing rules, in the order they are tried for a line between a box in band a and a box in band b (a < b):
  *  1. one straight vertical inside the x-overlap of both boxes, clear of every box in the bands between;
@@ -29,18 +30,19 @@ export interface ArchBox {
 }
 export interface ArchZone {
  id:string;label:string;role:VisualGroup['role'];tier:number;band:number;x:number;y:number;w:number;h:number;
+ parent?:string;
  tint:string;header:{text:string;lines:string[];x:number;y:number;w:number;h:number;haloed?:boolean};
 }
 export interface ArchLabel {text:string;x:number;y:number;w:number;h:number}
 export interface ArchRoute {
- id:string;index:number;from:string;to:string;kind:'straight'|'jog'|'jog2'|'side'|'over';
+ id:string;index:number;from:string;to:string;fromPart?:string;toPart?:string;kind:'straight'|'jog'|'jog2'|'side'|'over';
  points:ArchPoint[];hops:ArchPoint[];
  primary:boolean;muted:boolean;dashed:boolean;planned:boolean;forbidden:boolean;
  directed:boolean;bidirectional:boolean;status?:VisualStatus;edgeKind?:VisualEdge['kind'];
  label?:ArchLabel;edge:VisualEdge;
 }
 export interface ArchImplicitEdge {
- id:string;index:number;from:string;to:string;label:string;why?:string;
+ id:string;index:number;from:string;to:string;fromPart?:string;toPart?:string;label:string;why?:string;
  kind?:VisualEdge['kind'];status?:VisualStatus;summary?:string;statusLabel?:string;edge:VisualEdge;
 }
 export interface ArchMetrics {
@@ -109,14 +111,17 @@ export function wrapText(text:string,limit:number,width:(text:string)=>number):s
 const longestWord=(text:string,width:(text:string)=>number)=>Math.max(0,...text.split(/\s+/).map(width));
 
 // ---- model ------------------------------------------------------------------------------------------------------
-interface ZoneModel {id:string;label:string;role:VisualGroup['role'];tier:number;band:number;authored:number;boxes:BoxModel[]}
+interface ZoneModel {
+ id:string;label:string;role:VisualGroup['role'];tier:number;band:number;authored:number;boxes:BoxModel[];
+ parent?:ZoneModel;children:ZoneModel[];order:'auto'|'preserve';gutter:number;
+}
 interface BoxModel {box:ArchBox;zone:ZoneModel;ideal:number;min:number;weight:number}
 interface EdgeModel {
- id:string;index:number;from:BoxModel;to:BoxModel;label:string;displayLabel:string;pill:number;
+ id:string;index:number;from:BoxModel;to:BoxModel;fromPart?:string;toPart?:string;label:string;displayLabel:string;pill:number;
  primary:boolean;muted:boolean;dashed:boolean;planned:boolean;forbidden:boolean;
  directed:boolean;bidirectional:boolean;status?:VisualStatus;edgeKind?:VisualEdge['kind'];edge:VisualEdge;
 }
-const rootOf=(groups:Map<string,VisualGroup>,id:string|undefined)=>{let g=id?groups.get(id):undefined;const seen=new Set<string>();while(g?.parent&&groups.has(g.parent)&&!seen.has(g.id)){seen.add(g.id);g=groups.get(g.parent)!;}return g;};
+const nodeRef=(ref:string)=>{const hash=ref.indexOf('#');return hash<0?{node:ref,part:undefined as string|undefined}:{node:ref.slice(0,hash),part:ref.slice(hash+1)};};
 const scan=(intervals:[number,number][],pref:number,ok:(x:number)=>boolean):number|undefined=>{
  const found:number[]=[];
  for(const[lo,hi]of intervals){if(hi<lo)continue;for(let x=Math.ceil(lo);x<=hi;x+=2)found.push(x);if(Number.isInteger(hi)&&(hi-Math.ceil(lo))%2)found.push(hi);}
@@ -131,6 +136,16 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  const M=compact?COMPACT_METRICS:FULL_METRICS;
  const MARGIN=compact?20:40,ZONE_PAD=compact?10:12,ZONE_GAP=compact?24:44,BOX_GAP=compact?24:44;
  const HEADER_H=M.headerH,ZONE_FOOT=compact?10:14,PORT_SEP=16,PORT_SIDE=compact?10:14,PORT_EDGE=compact?18:26,CHANNEL_PAD=compact?10:12,PILL_H=M.pillH;
+ const INNER_PAD=compact?8:10,INNER_H=compact?28:40,SUB_FOOT=compact?6:8,HEADER_CLEAR=compact?16:28;
+ const headerWidth=(t:string)=>Math.ceil(textWidth(t,M.headerSize,true)+t.length*0.05*M.headerSize);
+ const slidePad=compact?14:26;
+ // The gutter holds the sub-zone header and is the clear window the parent header slides into. It stays left of the channel beside the first box, where upward stubs run.
+ const gutterSlack=CHANNEL_PAD+8;
+ const gutterFor=(label:string,parentLabel?:string)=>{
+  const own=headerWidth(label.toUpperCase())+HEADER_CLEAR*2+gutterSlack;
+  const parentNeed=parentLabel===undefined?0:headerWidth(parentLabel.toUpperCase())+slidePad*2+gutterSlack;
+  return Math.max(own,parentNeed);
+ };
  const nameWidth=(text:string)=>textWidth(text,M.nameSize,true);
  const detailWidth=(text:string)=>textWidth(text,M.detailSize);
  const partTitleWidth=(text:string)=>textWidth(text,M.partTitleSize,true);
@@ -139,18 +154,36 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
 
  const warnings:string[]=[];
  const groups=new Map((visual.groups??[]).map(g=>[g.id,g]));
- const roots=(visual.groups??[]).filter(g=>g.parent===undefined||!groups.has(g.parent));
- const tiers=[...new Set(roots.map(g=>g.tier??0))].sort((a,b)=>a-b);
- const zones:ZoneModel[]=roots.map((g,authored)=>({id:g.id,label:g.label,role:g.role,tier:g.tier??0,band:tiers.indexOf(g.tier??0),authored,boxes:[]}));
+ const rootGroups=(visual.groups??[]).filter(g=>g.parent===undefined||!groups.has(g.parent));
+ const tiers=[...new Set(rootGroups.map(g=>g.tier??0))].sort((a,b)=>a-b);
+ const groupOrder=(g:VisualGroup):'auto'|'preserve'=>g.order==='preserve'?'preserve':'auto';
+ const zones:ZoneModel[]=rootGroups.map((g,authored)=>({id:g.id,label:g.label,role:g.role,tier:g.tier??0,band:tiers.indexOf(g.tier??0),authored,boxes:[],children:[],order:groupOrder(g),gutter:0}));
  const zoneById=new Map(zones.map(z=>[z.id,z]));
- for(const g of visual.groups??[])if(!roots.includes(g))warnings.push('Nested group '+JSON.stringify(g.id)+' is drawn as part of its zone '+JSON.stringify(rootOf(groups,g.id)?.id));
+ for(const g of visual.groups??[]){
+  if(zoneById.has(g.id))continue;
+  const parentZone=g.parent?zoneById.get(g.parent):undefined;
+  if(!parentZone||parentZone.parent)continue;
+  const child:ZoneModel={id:g.id,label:g.label,role:g.role,tier:g.tier??parentZone.tier,band:parentZone.band,authored:parentZone.children.length,boxes:[],parent:parentZone,children:[],order:groupOrder(g),gutter:gutterFor(g.label,parentZone.label)};
+  parentZone.children.push(child);zoneById.set(g.id,child);
+ }
+ for(const g of visual.groups??[])if(!zoneById.has(g.id)){
+  const seen=new Set<string>();let home:ZoneModel|undefined;
+  for(let p=g.parent?groups.get(g.parent):undefined;p&&!seen.has(p.id);p=p.parent?groups.get(p.parent):undefined){seen.add(p.id);const z=zoneById.get(p.id);if(z){home=z;break;}}
+  warnings.push('Nested group '+JSON.stringify(g.id)+' is drawn inside '+JSON.stringify(home?.id));
+ }
+ const containerOf=(groupId:string|undefined)=>{
+  const seen=new Set<string>();
+  for(let g=groupId?groups.get(groupId):undefined;g&&!seen.has(g.id);g=g.parent?groups.get(g.parent):undefined){seen.add(g.id);const z=zoneById.get(g.id);if(z)return z;}
+  return zones[0];
+ };
  const nodeOrderRank=new Map<string,number>();
- for(const g of roots)(g.layout?.order??[]).forEach((id,i)=>nodeOrderRank.set(id,i));
+ for(const g of rootGroups)(g.layout?.order??[]).forEach((id,i)=>nodeOrderRank.set(id,i));
+ for(const z of zones)for(const c of z.children)(groups.get(c.id)?.layout?.order??[]).forEach((id,i)=>{if(!nodeOrderRank.has(id))nodeOrderRank.set(id,i);});
  const bandCount=tiers.length;
  const models:BoxModel[]=[];
  const modelById=new Map<string,BoxModel>();
  (visual.nodes??[]).forEach((node,index)=>{
-  const zone=zoneById.get(rootOf(groups,node.group)?.id??'')!;
+  const zone=containerOf(node.group)!;
   const name=nameWidth(node.label),detail=node.detail?detailWidth(node.detail):0;
   const parts=node.parts??[];
   const hasBulletedParts=parts.some(p=>(p.items?.length??0)>0);
@@ -174,7 +207,12 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   const box:ArchBox={id:node.id,index,zone:zone.id,band:zone.band,x:0,y:0,w:ideal,h:0,nameLines:[],detailLines:[],inset:0,parts:[],provider:node.provider,dashed,node};
   const model:BoxModel={box,zone,ideal,min,weight:ideal};models.push(model);modelById.set(box.id,model);zone.boxes.push(model);
  });
- for(const z of zones)z.boxes.sort((a,b)=>(nodeOrderRank.get(a.box.id)??1e9)-(nodeOrderRank.get(b.box.id)??1e9)||a.box.index-b.box.index);
+ const byAuthored=(a:BoxModel,b:BoxModel)=>(nodeOrderRank.get(a.box.id)??1e9)-(nodeOrderRank.get(b.box.id)??1e9)||a.box.index-b.box.index;
+ for(const z of zones){
+  z.boxes.sort(byAuthored);z.children=z.children.filter(c=>c.boxes.length);for(const c of z.children)c.boxes.sort(byAuthored);
+  const rank=new Map((groups.get(z.id)?.layout?.order??[]).map((id,i)=>[id,i]));
+  if(rank.size)z.children.sort((a,b)=>(rank.get(a.id)??1e9)-(rank.get(b.id)??1e9)||a.authored-b.authored);
+ }
  const byId=new Map(models.map(m=>[m.box.id,m]));
 
  // Partition implicit (cross-cutting / foundation) edges from routed wires.
@@ -182,7 +220,8 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  const wireSource:{edge:VisualEdge;index:number}[]=[];
  (visual.edges??[]).forEach((edge,index)=>{
   if(edge.presentation==='implicit'){
-   implicitEdges.push({id:edge.id,index,from:edge.from,to:edge.to,label:edge.label??'',why:edge.why,kind:edge.kind,status:edge.status,summary:edge.summary,statusLabel:edge.statusLabel,edge});
+   const from=nodeRef(edge.from),to=nodeRef(edge.to);
+   implicitEdges.push({id:edge.id,index,from:from.node,to:to.node,fromPart:from.part,toPart:to.part,label:edge.label??'',why:edge.why,kind:edge.kind,status:edge.status,summary:edge.summary,statusLabel:edge.statusLabel,edge});
   }else{
    wireSource.push({edge,index});
   }
@@ -190,8 +229,8 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
 
  // a box with many lines is stretched wider so more of them can be straight verticals
  for(const m of models){
-  const degree=wireSource.filter(({edge:e})=>e.from===m.box.id||e.to===m.box.id).length;
-  const side=(dir:number)=>wireSource.flatMap(({edge:e})=>e.from===m.box.id?[e.to]:e.to===m.box.id?[e.from]:[]).map(id=>byId.get(id)!).filter(n=>Math.sign(n.box.band-m.box.band)===dir).reduce((t,n)=>t+n.ideal,0);
+  const degree=wireSource.filter(({edge:e})=>nodeRef(e.from).node===m.box.id||nodeRef(e.to).node===m.box.id).length;
+  const side=(dir:number)=>wireSource.flatMap(({edge:e})=>{const from=nodeRef(e.from).node,to=nodeRef(e.to).node;return from===m.box.id?[to]:to===m.box.id?[from]:[];}).map(id=>byId.get(id)!).filter(n=>n&&Math.sign(n.box.band-m.box.band)===dir).reduce((t,n)=>t+n.ideal,0);
   m.weight=Math.max(m.ideal*(1+0.35*Math.max(0,degree-1)),0.55*Math.max(side(-1),side(1)));
  }
  const edges:EdgeModel[]=wireSource.map(({edge:e,index})=>{
@@ -201,8 +240,9 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   const directed=forbidden?e.directed===true:e.directed!==false;
   const rawLabel=e.label??'';
   const displayLabel=forbidden&&rawLabel&&!rawLabel.startsWith('✕')?'✕ '+rawLabel:rawLabel;
+  const from=nodeRef(e.from),to=nodeRef(e.to);
   return {
-   id:e.id,index,from:byId.get(e.from)!,to:byId.get(e.to)!,
+   id:e.id,index,from:byId.get(from.node)!,to:byId.get(to.node)!,fromPart:from.part,toPart:to.part,
    label:rawLabel,displayLabel,pill:displayLabel?pillWidth(displayLabel,M.labelSize):0,
    primary:e.emphasis==='focus',muted:e.emphasis==='muted',
    dashed:e.kind==='return'||planned||forbidden,planned,forbidden,directed,bidirectional,
@@ -212,17 +252,36 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
 
  // ---- band x layout for one ordering ---------------------------------------------------------------------------
  let W=Math.max(640,Math.round(options.width??(compact?920:1500)));
- const bandZones:ZoneModel[][]=Array.from({length:bandCount},(_,b)=>zones.filter(z=>z.band===b&&z.boxes.length));
- const seq=(zs:ZoneModel[])=>zs.flatMap(z=>z.boxes);
+ const occupied=(z:ZoneModel)=>z.boxes.length>0||z.children.some(c=>c.boxes.length>0);
+ const bandZones:ZoneModel[][]=Array.from({length:bandCount},(_,b)=>zones.filter(z=>z.band===b&&occupied(z)));
+ const boxesOf=(z:ZoneModel)=>[...z.children.flatMap(c=>c.boxes),...z.boxes];
+ const seq=(zs:ZoneModel[])=>zs.flatMap(boxesOf);
  /** Extra gap between two neighbouring boxes so the pill of a line joining them fits between them. */
  const sideNeed=(a:BoxModel,b:BoxModel)=>Math.max(0,...edges.filter(e=>(e.from===a&&e.to===b)||(e.from===b&&e.to===a)).map(e=>e.pill+(compact?18:28)));
  const gapBetween=(a:BoxModel,b:BoxModel)=>{const base=a.zone===b.zone?BOX_GAP:2*ZONE_PAD+ZONE_GAP;return Math.max(base,sideNeed(a,b));};
  const zoneRect=new Map<string,{x:number;w:number}>();
- const bandNeed=(zs:ZoneModel[])=>{const bs=seq(zs);let need=2*MARGIN+zs.length*2*ZONE_PAD;for(const b of bs)need+=b.min;for(let i=1;i<bs.length;i++)need+=gapBetween(bs[i-1]!,bs[i]!)-(bs[i-1]!.zone===bs[i]!.zone?0:2*ZONE_PAD);return need;};
- function placeBands():boolean {
+ const flatNeed=(zs:ZoneModel[])=>{const bs=seq(zs);let need=2*MARGIN+zs.length*2*ZONE_PAD;for(const b of bs)need+=b.min;for(let i=1;i<bs.length;i++)need+=gapBetween(bs[i-1]!,bs[i]!)-(bs[i-1]!.zone===bs[i]!.zone?0:2*ZONE_PAD);return need;};
+ const subGap=(a:ZoneModel,b:ZoneModel)=>Math.max(compact?16:22,sideNeed(a.boxes.at(-1)!,b.boxes[0]!)-INNER_PAD-b.gutter);
+ const rootGap=(a:ZoneModel,b:ZoneModel)=>Math.max(ZONE_GAP,gapBetween(seq([a]).at(-1)!,seq([b])[0]!)-2*ZONE_PAD);
+ const directGap=(sub:ZoneModel,box:BoxModel)=>Math.max(compact?16:22,sideNeed(sub.boxes.at(-1)!,box)-INNER_PAD);
+ const nestedFixed=(zs:ZoneModel[])=>{
+  let fixed=2*MARGIN;
+  zs.forEach((root,ri)=>{
+   fixed+=2*ZONE_PAD;
+   const subs=root.children;
+   for(const sub of subs){fixed+=sub.gutter+INNER_PAD;for(let i=1;i<sub.boxes.length;i++)fixed+=gapBetween(sub.boxes[i-1]!,sub.boxes[i]!);}
+   for(let i=1;i<subs.length;i++)fixed+=subGap(subs[i-1]!,subs[i]!);
+   for(let i=1;i<root.boxes.length;i++)fixed+=gapBetween(root.boxes[i-1]!,root.boxes[i]!);
+   if(subs.length&&root.boxes.length)fixed+=directGap(subs.at(-1)!,root.boxes[0]!);
+   if(ri>0)fixed+=rootGap(zs[ri-1]!,root);
+  });
+  return fixed;
+ };
+ const bandNeed=(zs:ZoneModel[])=>zs.some(z=>z.children.length)?nestedFixed(zs)+seq(zs).reduce((t,b)=>t+b.min,0):flatNeed(zs);
+ function placeFlat(zs:ZoneModel[]):boolean {
   let fits=true;
-  for(const zs of bandZones){
-   const bs=seq(zs);if(!bs.length)continue;
+  {
+   const bs=seq(zs);if(!bs.length)return true;
    let fixed=2*MARGIN+zs.length*2*ZONE_PAD;for(let i=1;i<bs.length;i++)fixed+=gapBetween(bs[i-1]!,bs[i]!)-(bs[i-1]!.zone===bs[i]!.zone?0:2*ZONE_PAD);
    const avail=W-fixed;
    // share the band's width out by weight, never below a box's minimum nor above its cap; foundation singletons fill full band width
@@ -257,7 +316,52 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
   return fits;
  }
- for(let attempt=0;attempt<6;attempt++){const need=Math.max(0,...bandZones.map(bandNeed));if(need>W)W=Math.ceil(need/10)*10;if(placeBands())break;W+=40;}
+ function placeNested(zs:ZoneModel[]):boolean {
+  const bs=seq(zs);if(!bs.length)return true;
+  const fixed=nestedFixed(zs),avail=W-fixed;
+  const widths=new Map<BoxModel,number>(),locked=new Set<BoxModel>();
+  const cap=(b:BoxModel)=>Math.max(b.ideal*3,b.weight*1.6);
+  for(let round=0;round<=bs.length;round++){
+   const free=bs.filter(b=>!locked.has(b));
+   const rest=avail-[...locked].reduce((t,b)=>t+(widths.get(b)??0),0),sum=free.reduce((t,b)=>t+b.weight,0)||1;
+   let changed=false;
+   for(const b of free){
+    const share=rest*b.weight/sum;
+    if(share<b.min){widths.set(b,b.min);locked.add(b);changed=true;}
+    else if(share>cap(b)){widths.set(b,cap(b));locked.add(b);changed=true;}
+    else widths.set(b,share);
+   }
+   if(!changed)break;
+  }
+  let fits=[...widths.values()].reduce((t,w)=>t+w,0)<=avail+0.5;
+  for(const b of bs)widths.set(b,Math.floor(widths.get(b)??b.min));
+  let cursor=MARGIN;
+  zs.forEach((root,ri)=>{
+   const rootX=cursor;cursor+=ZONE_PAD;
+   const subs=root.children;
+   subs.forEach((sub,si)=>{
+    const subX=cursor;let x=cursor+sub.gutter;
+    sub.boxes.forEach((b,bi)=>{b.box.x=x;b.box.w=widths.get(b)!;x+=b.box.w;if(bi<sub.boxes.length-1)x+=gapBetween(b,sub.boxes[bi+1]!);});
+    x+=INNER_PAD;zoneRect.set(sub.id,{x:subX,w:x-subX});cursor=x;
+    if(si<subs.length-1)cursor+=subGap(sub,subs[si+1]!);
+   });
+   if(subs.length&&root.boxes.length)cursor+=directGap(subs.at(-1)!,root.boxes[0]!);
+   root.boxes.forEach((b,bi)=>{b.box.x=cursor;b.box.w=widths.get(b)!;cursor+=b.box.w;if(bi<root.boxes.length-1)cursor+=gapBetween(b,root.boxes[bi+1]!);});
+   cursor+=ZONE_PAD;zoneRect.set(root.id,{x:rootX,w:cursor-rootX});
+   if(ri<zs.length-1)cursor+=rootGap(root,zs[ri+1]!);
+  });
+  if(cursor>W-MARGIN+0.5)fits=false;
+  return fits;
+ }
+ function placeBands():boolean {
+  let fits=true;
+  for(const zs of bandZones){
+   if(!seq(zs).length)continue;
+   if(!(zs.some(z=>z.children.length)?placeNested(zs):placeFlat(zs)))fits=false;
+  }
+  return fits;
+ }
+ for(let attempt=0;attempt<12;attempt++){const need=Math.max(0,...bandZones.map(bandNeed));if(need>W)W=Math.ceil(need/10)*10;if(placeBands())break;W+=40;}
  placeBands();
 
  // ---- ordering: barycentre sweeps, then swaps, so connected boxes overlap in x and lines do not cross ------------
@@ -300,16 +404,21 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
   return total;
  };
- const snapshot=()=>({boxes:bandZones.map(zs=>zs.map(z=>[...z.boxes])),zs:bandZones.map(zs=>[...zs])});
- const restore=(s:ReturnType<typeof snapshot>)=>{s.zs.forEach((zs,b)=>{bandZones[b]!.splice(0,bandZones[b]!.length,...zs);zs.forEach((z,i)=>z.boxes.splice(0,z.boxes.length,...s.boxes[b]![i]!));});placeBands();};
+ const snapshot=()=>({boxes:bandZones.map(zs=>zs.map(z=>[...z.boxes])),kids:bandZones.map(zs=>zs.map(z=>z.children.map(c=>({zone:c,boxes:[...c.boxes]})))),zs:bandZones.map(zs=>[...zs])});
+ const restore=(s:ReturnType<typeof snapshot>)=>{s.zs.forEach((zs,b)=>{bandZones[b]!.splice(0,bandZones[b]!.length,...zs);zs.forEach((z,i)=>{z.boxes.splice(0,z.boxes.length,...s.boxes[b]![i]!);const saved=s.kids[b]![i]!;z.children.splice(0,z.children.length,...saved.map(k=>k.zone));saved.forEach(k=>k.zone.boxes.splice(0,k.zone.boxes.length,...k.boxes));});});placeBands();};
  const bary=(b:BoxModel)=>{const ns=neighbours.get(b)!;return ns.length?ns.reduce((s,n)=>s+centre(n),0)/ns.length:centre(b);};
+ const zoneBary=(z:ZoneModel)=>{const bs=boxesOf(z);return bs.reduce((s,b)=>s+bary(b),0)/Math.max(1,bs.length);};
+ const sortBoxes=(z:ZoneModel)=>{if(z.order==='preserve'||z.boxes.length<2)return;const bc=new Map(z.boxes.map(b=>[b,bary(b)]));z.boxes.sort((a,b)=>bc.get(a)!-bc.get(b)!||a.box.index-b.box.index);};
  const sweeps=()=>{
   for(let pass=0;pass<6;pass++){
    const order=pass%2===0?[...Array(bandCount).keys()]:[...Array(bandCount).keys()].reverse();
    for(const band of order){
     const zs=bandZones[band]!;
-    for(const z of zs){const bc=new Map(z.boxes.map(b=>[b,bary(b)]));z.boxes.sort((a,b)=>bc.get(a)!-bc.get(b)!||a.box.index-b.box.index);}
-    if(zs.length>1){const zc=new Map(zs.map(z=>[z,z.boxes.reduce((s,b)=>s+bary(b),0)/z.boxes.length]));zs.sort((a,b)=>zc.get(a)!-zc.get(b)!||a.authored-b.authored);}
+    for(const z of zs){
+     if(z.order!=='preserve'){sortBoxes(z);if(z.children.length>1){const zc=new Map(z.children.map(c=>[c,zoneBary(c)]));z.children.sort((a,b)=>zc.get(a)!-zc.get(b)!||a.authored-b.authored);}}
+     for(const c of z.children)sortBoxes(c);
+    }
+    if(zs.length>1){const zc=new Map(zs.map(z=>[z,zoneBary(z)]));zs.sort((a,b)=>zc.get(a)!-zc.get(b)!||a.authored-b.authored);}
     placeBands();
    }
   }
@@ -330,16 +439,22 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
    };
    for(let band=0;band<bandCount;band++){
     const zs=bandZones[band]!;
-    for(const z of zs)for(let i=0;i<z.boxes.length;i++)for(let j=i+1;j<z.boxes.length;j++){trySwap(z.boxes,i,j);tryMove(z.boxes,i,j);tryMove(z.boxes,j,i);}
+    for(const z of zs){
+     if(z.order!=='preserve'){
+      for(let i=0;i<z.boxes.length;i++)for(let j=i+1;j<z.boxes.length;j++){trySwap(z.boxes,i,j);tryMove(z.boxes,i,j);tryMove(z.boxes,j,i);}
+      for(let i=0;i<z.children.length;i++)for(let j=i+1;j<z.children.length;j++){trySwap(z.children,i,j);tryMove(z.children,i,j);tryMove(z.children,j,i);}
+     }
+     for(const c of z.children)if(c.order!=='preserve')for(let i=0;i<c.boxes.length;i++)for(let j=i+1;j<c.boxes.length;j++){trySwap(c.boxes,i,j);tryMove(c.boxes,i,j);tryMove(c.boxes,j,i);}
+    }
     for(let i=0;i<zs.length;i++)for(let j=i+1;j<zs.length;j++){trySwap(zs,i,j);tryMove(zs,i,j);tryMove(zs,j,i);}
    }
    // small bands: try every order of the zones and of the boxes in each zone
    for(let band=0;band<bandCount;band++){
-    const zs=bandZones[band]!,count=zs.reduce((n,z)=>n+z.boxes.length,0);
+    const zs=bandZones[band]!,count=zs.reduce((n,z)=>n+boxesOf(z).length,0);
     const fact=(n:number):number=>n<2?1:n*fact(n-1);
-    if(count>7||fact(zs.length)*zs.reduce((n,z)=>n*fact(z.boxes.length),1)>1500)continue;
+    if(count>7||fact(zs.length)*zs.reduce((n,z)=>n*fact(z.order==='preserve'?1:z.boxes.length),1)>1500)continue;
     const perms=<T,>(list:T[]):T[][]=>list.length<2?[list]:list.flatMap((x,i)=>perms([...list.slice(0,i),...list.slice(i+1)]).map(r=>[x,...r]));
-    const orig=[...zs],zoneOrders=perms(orig),boxOrders=orig.map(z=>perms([...z.boxes]));
+    const orig=[...zs],zoneOrders=perms(orig),boxOrders=orig.map(z=>z.order==='preserve'?[[...z.boxes]]:perms([...z.boxes]));
     const startZones=[...zs],startBoxes=zs.map(z=>[...z.boxes]);
     let bestZ=startZones,bestB=startBoxes,bestC=current;
     const walk=(zi:number,chosen:BoxModel[][])=>{
@@ -368,7 +483,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  const starts:ReturnType<typeof snapshot>[]=[snapshot()];
  sweeps();starts.push(snapshot());
  const restarts=Math.max(3,Math.min(14,Math.floor(2400/(models.length+1))));
- for(let r=0;r<restarts;r++){for(const zs of bandZones){shuffle(zs);for(const z of zs)shuffle(z.boxes);}placeBands();starts.push(snapshot());}
+ for(let r=0;r<restarts;r++){for(const zs of bandZones){shuffle(zs);for(const z of zs){if(z.order!=='preserve'){shuffle(z.boxes);shuffle(z.children);}for(const c of z.children)if(c.order!=='preserve')shuffle(c.boxes);}}placeBands();starts.push(snapshot());}
  // size boxes so that connected ones overlap: try a wider share of the band for each box, keep what straightens lines
  const refine=()=>{
   let current=cost();
@@ -445,7 +560,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  const bandBoxH:number[]=[];
  for(let b=0;b<bandCount;b++){
   let h=compact?46:78;
-  for(const m of bandZones[b]!.flatMap(z=>z.boxes)){
+  for(const m of seq(bandZones[b]!)){
    const w=m.box.w-(compact?20:28);
    m.box.nameLines=wrapText(m.box.node.label,w,nameWidth);
    m.box.detailLines=m.box.node.detail?wrapText(m.box.node.detail,w,detailWidth):[];
@@ -471,9 +586,11 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  interface VSeg {x:number;r0:number;r1:number;edge:number;label:number}
  const vsegs:VSeg[]=[];
  const bandBlocks=(band:number)=>{
-  const bs=bandZones[band]!.flatMap(z=>z.boxes),out=bs.map(m=>[m.box.x-CHANNEL_PAD,m.box.x+m.box.w+CHANNEL_PAD] as [number,number]);
+  const bs=seq(bandZones[band]!),out=bs.map(m=>[m.box.x-CHANNEL_PAD,m.box.x+m.box.w+CHANNEL_PAD] as [number,number]);
   // the gap between neighbours joined side to side carries a line and its pill: no column passes through it
   for(let i=1;i<bs.length;i++)if(sideNeed(bs[i-1]!,bs[i]!)>0)out.push([bs[i-1]!.box.x+bs[i-1]!.box.w,bs[i]!.box.x]);
+  // sub-zone header gutters stay free of vertical columns so inner and outer headers can sit there
+  for(const z of bandZones[band]!)for(const c of z.children){const r=zoneRect.get(c.id);if(r)out.push([r.x-2,r.x+c.gutter+2]);}
   return out;
  };
  const freeIn=(band:number):[number,number][]=>{
@@ -489,7 +606,11 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   return free;
  };
  const hasTopBadge=(b:ArchBox)=>b.provider!==undefined&&(BADGED_PROVIDERS.has(b.provider)||b.provider!=='external');
- const span=(b:ArchBox,side:'top'|'bottom'):[number,number][]=>{const inset=side==='top'&&hasTopBadge(b)?PORT_EDGE:PORT_SIDE;return [[b.x+inset,b.x+b.w-inset]];};
+ const span=(b:ArchBox,side:'top'|'bottom',partId?:string):[number,number][]=>{
+  const inset=side==='top'&&hasTopBadge(b)?PORT_EDGE:PORT_SIDE;const base:[number,number][]=[[b.x+inset,b.x+b.w-inset]];
+  if(!partId)return base;const part=b.parts.find(p=>p.id===partId);if(!part)return base;
+  const clipped=intersect(base,[[part.x+4,part.x+part.w-4]]);return clipped.length?clipped:base;
+ };
  const vfree=(x:number,r0:number,r1:number,edge:number,label:number,strict:boolean)=>vsegs.every(s=>s.edge===edge||!(s.r0<r1&&r0<s.r1)||Math.abs(s.x-x)>=Math.max(PORT_SEP,strict?Math.max(label,s.label)/2+8:0));
  const pickColumn=(intervals:[number,number][],pref:number,r0:number,r1:number,edge:number,label:number)=>
   scan(intervals,pref,x=>vfree(x,r0,r1,edge,label,true))??scan(intervals,pref,x=>vfree(x,r0,r1,edge,label,false))??scan(intervals,pref,()=>true);
@@ -504,6 +625,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  for(const e of order){
   const flip=e.from.box.band>e.to.box.band;
   const up=flip?e.to:e.from,down=flip?e.from:e.to,a=up.box.band,b=down.box.band;
+  const upPart=up===e.from?e.fromPart:e.toPart,downPart=down===e.from?e.fromPart:e.toPart;
   if(a===b){plans.push({edge:e,kind:'side',up,down,xs:0,xt:0,flip:e.from.box.x>e.to.box.x});continue;}
   const skipped=[];for(let k=a+1;k<b;k++)skipped.push(k);
   const free=skipped.reduce((acc,k)=>intersect(acc,freeIn(k)),[[14,W-14]] as [number,number][]);
@@ -511,20 +633,20 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   const pref=(()=>{const lo=Math.max(up.box.x,down.box.x),hi=Math.min(up.box.x+up.box.w,down.box.x+down.box.w);return hi>lo?(lo+hi)/2:centre(down);})();
   const attempt=(free:[number,number][]):boolean=>{
   // 1. straight
-  const both=intersect(intersect(span(up.box,'bottom'),span(down.box,'top')),free);
+  const both=intersect(intersect(span(up.box,'bottom',upPart),span(down.box,'top',downPart)),free);
   const sx=both.length?scan(both,pref,x=>vfree(x,r0,r1,e.index,label,true))??scan(both,pref,x=>vfree(x,r0,r1,e.index,label,false)):undefined;
   if(sx!==undefined){vsegs.push({x:sx,r0,r1,edge:e.index,label});plans.push({edge:e,kind:'straight',up,down,xs:sx,xt:sx,flip});return true;}
   // 2. one jog: next to the lower end (straight over the upper) or next to the upper end
   const options:{kind:'jog';xs:number;xt:number;lane:number;dist:number;mine:VSeg[]}[]=[];
   // jog next to the upper end: stub down from `up`, lane in gap a+1, then straight down a free column inside `down`
   {
-   const iv=intersect(span(down.box,'top'),free),xt0=iv.length?scan(iv,centre(up),x=>vfree(x,2*a+2,r1,e.index,0,false)):undefined;
-   if(xt0!==undefined){const xs0=pickColumn(span(up.box,'bottom'),xt0,2*a+2,2*a+3,e.index,0);if(xs0!==undefined)options.push({kind:'jog',xs:xs0,xt:xt0,lane:a+1,dist:Math.abs(xs0-xt0),mine:[{x:xs0,r0:2*a+2,r1:2*a+3,edge:e.index,label:0},{x:xt0,r0:2*a+2,r1:r1,edge:e.index,label:0}]});}
+   const iv=intersect(span(down.box,'top',downPart),free),xt0=iv.length?scan(iv,centre(up),x=>vfree(x,2*a+2,r1,e.index,0,false)):undefined;
+   if(xt0!==undefined){const xs0=pickColumn(span(up.box,'bottom',upPart),xt0,2*a+2,2*a+3,e.index,0);if(xs0!==undefined)options.push({kind:'jog',xs:xs0,xt:xt0,lane:a+1,dist:Math.abs(xs0-xt0),mine:[{x:xs0,r0:2*a+2,r1:2*a+3,edge:e.index,label:0},{x:xt0,r0:2*a+2,r1:r1,edge:e.index,label:0}]});}
   }
   // jog next to the lower end: straight down a free column inside `up`, lane in gap b, stub into `down`
   {
-   const iv=intersect(span(up.box,'bottom'),free),xs0=iv.length?scan(iv,centre(down),x=>vfree(x,r0,2*b+1,e.index,0,false)):undefined;
-   if(xs0!==undefined){const xt0=pickColumn(span(down.box,'top'),xs0,2*b,2*b+1,e.index,0);if(xt0!==undefined)options.push({kind:'jog',xs:xs0,xt:xt0,lane:b,dist:Math.abs(xs0-xt0),mine:[{x:xs0,r0,r1:2*b+1,edge:e.index,label:0},{x:xt0,r0:2*b,r1:2*b+1,edge:e.index,label:0}]});}
+   const iv=intersect(span(up.box,'bottom',upPart),free),xs0=iv.length?scan(iv,centre(down),x=>vfree(x,r0,2*b+1,e.index,0,false)):undefined;
+   if(xs0!==undefined){const xt0=pickColumn(span(down.box,'top',downPart),xs0,2*b,2*b+1,e.index,0);if(xt0!==undefined)options.push({kind:'jog',xs:xs0,xt:xt0,lane:b,dist:Math.abs(xs0-xt0),mine:[{x:xs0,r0,r1:2*b+1,edge:e.index,label:0},{x:xt0,r0:2*b,r1:2*b+1,edge:e.index,label:0}]});}
   }
   options.sort((p,q)=>p.dist-q.dist||p.lane-q.lane);
   const pick=options[0];
@@ -537,18 +659,18 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   if(attempt(free))continue;
   // 3. two jogs around a free column through the bands between
   const xc=scan(outside,(centre(up)+centre(down))/2,x=>vfree(x,2*a+2,2*b+1,e.index,0,false))??scan(free,(centre(up)+centre(down))/2,x=>vfree(x,2*a+2,2*b+1,e.index,0,false))??scan(free,(centre(up)+centre(down))/2,()=>true)??W-22;
-  const xs1=pickColumn(span(up.box,'bottom'),xc,2*a+2,2*a+3,e.index,0)??centre(up),xt1=pickColumn(span(down.box,'top'),xc,2*b,2*b+1,e.index,0)??centre(down);
+  const xs1=pickColumn(span(up.box,'bottom',upPart),xc,2*a+2,2*a+3,e.index,0)??centre(up),xt1=pickColumn(span(down.box,'top',downPart),xc,2*b,2*b+1,e.index,0)??centre(down);
   vsegs.push({x:xs1,r0:2*a+2,r1:2*a+3,edge:e.index,label:0},{x:xc,r0:2*a+2,r1:2*b+1,edge:e.index,label:0},{x:xt1,r0:2*b,r1:2*b+1,edge:e.index,label:0});
   plans.push({edge:e,kind:'jog2',up,down,xs:xs1,xt:xt1,xc,lane1:a+1,lane2:b,flip});
  }
  // side routes: neighbours in the band join side to side; others go over the band in a lane in the gap above
  for(const p of plans.filter(p=>p.kind==='side')){
-  const e=p.edge,bs=bandZones[e.from.box.band]!.flatMap(z=>z.boxes);
+  const e=p.edge,bs=seq(bandZones[e.from.box.band]!);
   const i=bs.indexOf(e.from),j=bs.indexOf(e.to);
   if(Math.abs(i-j)===1){p.y=-1;continue;}
   const band=e.from.box.band,r0=2*band,r1=2*band+1;
-  const xa=pickColumn(span(e.from.box,'top'),centre(e.to),r0,r1,e.index,0)??centre(e.from);vsegs.push({x:xa,r0,r1,edge:e.index,label:0});
-  const xb=pickColumn(span(e.to.box,'top'),centre(e.from),r0,r1,e.index,0)??centre(e.to);vsegs.push({x:xb,r0,r1,edge:e.index,label:0});
+  const xa=pickColumn(span(e.from.box,'top',e.fromPart),centre(e.to),r0,r1,e.index,0)??centre(e.from);vsegs.push({x:xa,r0,r1,edge:e.index,label:0});
+  const xb=pickColumn(span(e.to.box,'top',e.toPart),centre(e.from),r0,r1,e.index,0)??centre(e.to);vsegs.push({x:xb,r0,r1,edge:e.index,label:0});
   p.kind='over';p.xs=xa;p.xt=xb;p.lane1=band;
  }
 
@@ -615,13 +737,14 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  let y=compact?10:18;
  for(let b=0;b<=bandCount;b++){
   gaps[b]={y,h:gapH[b]!};y+=gapH[b]!;
-  if(b<bandCount){bands[b]={y,h:HEADER_H+bandBoxH[b]!+ZONE_FOOT};y+=bands[b]!.h;}
+  if(b<bandCount){const nest=bandZones[b]!.some(z=>z.children.length)?INNER_H:0;bands[b]={y,h:HEADER_H+nest+bandBoxH[b]!+ZONE_FOOT};y+=bands[b]!.h;}
  }
  const legRowH=compact?24:30;
  const legend={y:y+(compact?10:16),h:legendEntries.length?legRowH*legendRows:0,items:legendItems.map(i=>({...i,y:y+(compact?10:16)+legRowH*i.y}))};
  const height=Math.ceil(legend.y+legend.h+(compact?12:22));
+ const nestTop=(band:number)=>bandZones[band]!.some(z=>z.children.length)?INNER_H:0;
  for(const m of models){
-  m.box.y=bands[m.box.band]!.y+HEADER_H;
+  m.box.y=bands[m.box.band]!.y+HEADER_H+nestTop(m.box.band);
   for(const part of m.box.parts)part.y+=m.box.y;
  }
  gapLanes.forEach((ls,g)=>ls.forEach((l,k)=>{l.y=gaps[g]!.y+(k+1)*gaps[g]!.h/(ls.length+1);}));
@@ -636,7 +759,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   lu.push(y);ru.push(y);sideAt.set(lk,lu);sideAt.set(rk,ru);return y;
  };
  const pushRoute=(e:EdgeModel,kind:ArchRoute['kind'],pts:ArchPoint[])=>routes.push({
-  id:e.id,index:e.index,from:e.from.box.id,to:e.to.box.id,kind,points:pts,hops:[],
+  id:e.id,index:e.index,from:e.from.box.id,to:e.to.box.id,fromPart:e.fromPart,toPart:e.toPart,kind,points:pts,hops:[],
   primary:e.primary,muted:e.muted,dashed:e.dashed,planned:e.planned,forbidden:e.forbidden,
   directed:e.directed,bidirectional:e.bidirectional,status:e.status,edgeKind:e.edgeKind,edge:e.edge
  });
@@ -670,24 +793,53 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
  }
 
+ // ---- part anchors: say so when the drawn end does not single out the part the edge names ---------------------
+ for(const r of routes){
+  for(const[nodeId,partId,end]of [[r.from,r.fromPart,r.points[0]!],[r.to,r.toPart,r.points.at(-1)!]] as const){
+   if(partId===undefined)continue;
+   const box=modelById.get(nodeId)!.box,part=box.parts.find(p=>p.id===partId)!,[x,y]=end;
+   const over=(p:ArchPartLayout)=>x>=p.x&&x<=p.x+p.w,level=(p:ArchPartLayout)=>y>=p.y&&y<=p.y+p.h;
+   // On a top or bottom edge only this part may lie under the end; on a side edge it must be the part nearest that edge at the line's height.
+   const shown=y===box.y||y===box.y+box.h
+    ?over(part)&&!box.parts.some(p=>p!==part&&over(p))
+    :level(part)&&!box.parts.some(p=>p!==part&&level(p)&&(x===box.x?p.x<part.x:p.x>part.x));
+   if(!shown)warnings.push('Line '+JSON.stringify(r.id)+' cannot show its anchor on part '+JSON.stringify(partId)+' of '+JSON.stringify(nodeId));
+  }
+ }
+
  // ---- zones, then pills, then headers -------------------------------------------------------------------------------
+ const tintBoxes=(z:ZoneModel)=>z.boxes.length?z.boxes:z.children.flatMap(c=>c.boxes);
  const tintOf=(z:ZoneModel):string=>{
   if(z.role==='foundation')return 'foundation';
+  const members=tintBoxes(z);
   if(colorMode==='provider'){
-   const ps=new Set(z.boxes.map(b=>b.box.provider));
+   const ps=new Set(members.map(b=>b.box.provider));
    const only=ps.size===1?[...ps][0]:undefined;
    return only&&only!=='external'&&only!=='user'?only:'neutral';
   }
-  const rs=new Set(z.boxes.map(b=>b.box.node.role));
+  const rs=new Set(members.map(b=>b.box.node.role));
   const only=rs.size===1?[...rs][0]:undefined;
   return only&&only!=='external'&&only!=='actor'?'role:'+only:'neutral';
  };
- const headerWidth=(t:string)=>Math.ceil(textWidth(t,M.headerSize,true)+t.length*0.05*M.headerSize);
- const zoneOut:ArchZone[]=zones.filter(z=>z.boxes.length).map(z=>{
-  const r=zoneRect.get(z.id)!,band=bands[z.band]!;
+ const zoneOut:ArchZone[]=[];
+ const emitZone=(z:ZoneModel,nested:boolean)=>{
+  const r=zoneRect.get(z.id);if(!r)return;
+  const band=bands[z.band]!;
   const text=z.label.toUpperCase();
-  return {id:z.id,label:z.label,role:z.role,tier:z.tier,band:z.band,x:r.x,y:band.y,w:r.w,h:band.h,tint:tintOf(z),header:{text,lines:[text],x:r.x+ZONE_PAD,y:band.y+(compact?18:23),w:headerWidth(text),h:HEADER_H-8}};
- });
+  const y=nested?band.y+HEADER_H:band.y;
+  const h=nested?band.h-HEADER_H-(ZONE_FOOT-SUB_FOOT):band.h;
+  const zone:ArchZone={
+   id:z.id,label:z.label,role:z.role,tier:z.tier,band:z.band,x:r.x,y,w:r.w,h,tint:tintOf(z),
+   header:{text,lines:[text],x:nested?r.x+HEADER_CLEAR:r.x+ZONE_PAD,y:nested?y+(compact?16:20):band.y+(compact?18:23),w:headerWidth(text),h:(nested?INNER_H:HEADER_H)-8}
+  };
+  if(z.parent)zone.parent=z.parent.id;
+  zoneOut.push(zone);
+ };
+ for(const z of zones){
+  if(!occupied(z)||!zoneRect.has(z.id))continue;
+  emitZone(z,false);
+  for(const c of z.children)emitZone(c,true);
+ }
  const rect=(x:number,y:number,w:number,h:number)=>({x0:x,y0:y,x1:x+w,y1:y+h});
  type Rect=ReturnType<typeof rect>;
  const hit=(a:Rect,b:Rect,pad=0)=>a.x0<b.x1+pad&&b.x0<a.x1+pad&&a.y0<b.y1+pad&&b.y0<a.y1+pad;
@@ -739,8 +891,14 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  }
  // zone headers slide right until clear of every line that crosses the zone; failing that they take two lines
  for(const z of zoneOut){
-  const clear=(x:number,w:number,rows:number,pad=compact?14:26)=>{const strip=rect(x-pad,z.y+4,w+2*pad,rows===1?HEADER_H-8:HEADER_H-2);return !routes.some(r=>segs(r).some(([a,b])=>segHit(strip,a,b,0)))&&!placed.some(p=>hit(strip,p,0));};
-  const x0=z.x+ZONE_PAD,xMax=z.x+z.w-ZONE_PAD;
+  const nested=z.parent!==undefined;
+  const clear=(x:number,w:number,rows:number,pad=compact?14:26)=>{
+   const stripH=nested?(rows===1?INNER_H-8:INNER_H-2):(rows===1?HEADER_H-8:HEADER_H-2);
+   const strip=rect(x-pad,z.y+4,w+2*pad,stripH);
+   return !routes.some(r=>segs(r).some(([a,b])=>segHit(strip,a,b,0)))&&!placed.some(p=>hit(strip,p,0));
+  };
+  const x0=nested?z.x+HEADER_CLEAR:z.x+ZONE_PAD;
+  const xMax=nested?z.x+Math.max(HEADER_CLEAR,(zoneById.get(z.id)?.gutter??0)-HEADER_CLEAR):z.x+z.w-ZONE_PAD;
   const words=z.header.text.split(' ');
   const variants:{lines:string[];w:number}[]=[{lines:[z.header.text],w:z.header.w}];
   for(let cut=Math.ceil(words.length/2);cut>=1&&words.length>1;cut--){

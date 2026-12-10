@@ -152,12 +152,15 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
  const edgeIndex=new Map((visual.edges??[]).map((e,i)=>[e.id,i]));
 
  for(const z of layout.zones){
-  const[stroke,,fill]=paint.tone(z.tint),nid=`${id}--${slug(z.id)}`;
+  const[stroke,,toneFill]=paint.tone(z.tint),nid=`${id}--${slug(z.id)}`;
+  const nested=z.parent!==undefined;
+  const fill=nested?paint.bg:toneFill;
   const isFoundation=z.role==='foundation';
   const isDashedZone=isFoundation||z.role==='boundary';
   const headerColor=z.tint==='neutral'?paint.header:stroke;
-  out.push(`<g class="uxb-group" id="${nid}" data-id="${esc(z.id)}" data-role="${esc(z.role)}" data-tier="${z.tier}">`
-   +`<rect x="${num(z.x)}" y="${num(z.y)}" width="${num(z.w)}" height="${num(z.h)}" rx="6" style="fill:${fill};stroke:${stroke};stroke-width:${isFoundation?1.4:1}px;stroke-opacity:${isFoundation?0.6:0.45}${isDashedZone?';stroke-dasharray:5 4':''}"/>`
+  const opacity=nested?0.85:isFoundation?0.6:0.45;
+  out.push(`<g class="uxb-group" id="${nid}" data-id="${esc(z.id)}" data-role="${esc(z.role)}" data-tier="${z.tier}"${nested?` data-parent="${esc(z.parent!)}"`:''}>`
+   +`<rect x="${num(z.x)}" y="${num(z.y)}" width="${num(z.w)}" height="${num(z.h)}" rx="6" style="fill:${fill};stroke:${stroke};stroke-width:${isFoundation?1.4:1}px;stroke-opacity:${opacity}${isDashedZone?';stroke-dasharray:5 4':''}"/>`
    +`<text style="fill:${headerColor};font-size:${M.headerSize}px;font-weight:700;letter-spacing:0.05em${z.header.haloed?`;paint-order:stroke;stroke:${paint.bg};stroke-width:4px`:''}">${z.header.lines.map((line,i)=>`<tspan x="${num(z.header.x)}" y="${num(z.header.lines.length===1?z.header.y:z.y+(compact?14:18)+(compact?13:17)*i)}">${esc(line)}</tspan>`).join('')}</text></g>`);
   elementMap.push({logicalId:z.id,sourcePath:BASE+'/groups/'+groupIndex.get(z.id),nativeId:nid,kind:'group'});
  }
@@ -168,8 +171,9 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   const first=r.points[0]!,second=r.points[1]!,last=r.points.at(-1)!,prev=r.points.at(-2)!;
   const startArrow=r.bidirectional?arrow(second,first,color,compact):'';
   const endArrow=r.directed||r.bidirectional?arrow(prev,last,color,compact):'';
+  const partAttr=(name:string,value?:string)=>value?` data-${name}="${esc(value)}"`:'';
   const edgeMaturity=resolveArchitectureMaturity({maturity:r.edge.maturity,status:r.status,statusLabel:r.edge.statusLabel,role:'edge'});
-  out.push(`<g class="uxb-edge" id="${nid}" data-id="${esc(r.id)}" data-from="${esc(r.from)}" data-to="${esc(r.to)}" data-kind="${esc(r.edgeKind??'action')}" data-status="${esc(r.status??'built')}" data-primary="${r.primary}" data-planned="${r.planned}" data-forbidden="${r.forbidden}" data-bidirectional="${r.bidirectional}"${edgeMaturity?` data-maturity="${esc(edgeMaturity)}"`:''}>`
+  out.push(`<g class="uxb-edge" id="${nid}" data-id="${esc(r.id)}" data-from="${esc(r.from)}" data-to="${esc(r.to)}"${partAttr('from-part',r.fromPart)}${partAttr('to-part',r.toPart)} data-kind="${esc(r.edgeKind??'action')}" data-status="${esc(r.status??'built')}" data-primary="${r.primary}" data-planned="${r.planned}" data-forbidden="${r.forbidden}" data-bidirectional="${r.bidirectional}"${edgeMaturity?` data-maturity="${esc(edgeMaturity)}"`:''}>`
    +`<path d="${pathOf(r)}" style="fill:none;stroke:${color};stroke-width:${sw}px${r.dashed?';stroke-dasharray:6 4':''}"/>${startArrow}${endArrow}</g>`);
   elementMap.push({logicalId:r.id,sourcePath:BASE+'/edges/'+edgeIndex.get(r.id),nativeId:nid,kind:'edge'});
  }

@@ -315,6 +315,13 @@
           "parent": {
             "$ref": "#/$defs/id"
           },
+          "order": {
+            "enum": [
+              "auto",
+              "preserve"
+            ],
+            "description": "Architecture layout hint. preserve keeps this group's boxes in authored left-to-right order and skips barycentre reordering. auto (the default) may reorder boxes so connectors overlap."
+          },
           "status": {
             "$ref": "#/$defs/status"
           },
@@ -555,10 +562,16 @@
             "$ref": "#/$defs/id"
           },
           "from": {
-            "$ref": "#/$defs/id"
+            "type": "string",
+            "maxLength": 257,
+            "pattern": "^[a-z0-9]+(?:[_-]+[a-z0-9]+)*(?:#[a-z0-9]+(?:[_-]+[a-z0-9]+)*)?$",
+            "description": "Node id. An architecture edge may use nodeId#partId to anchor the wire to one part of a composite node."
           },
           "to": {
-            "$ref": "#/$defs/id"
+            "type": "string",
+            "maxLength": 257,
+            "pattern": "^[a-z0-9]+(?:[_-]+[a-z0-9]+)*(?:#[a-z0-9]+(?:[_-]+[a-z0-9]+)*)?$",
+            "description": "Node id. An architecture edge may use nodeId#partId to anchor the wire to one part of a composite node."
           },
           "label": {
             "type": "string",

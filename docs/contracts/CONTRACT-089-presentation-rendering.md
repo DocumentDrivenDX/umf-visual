@@ -833,7 +833,7 @@ instead of `neato -n2` ignores the fixed positions and stacks the cards.
 
 `renderArchitectureSvg(document, {width?, compact?, showTitle?, staticColors?, transparentBackground?, edgeLabels?, showLegend?})`, exported by `/presentation`
 with `layoutArchitecture` and `renderArchitectureHtml`, draws a `flow/architecture`
-document (`umf.visual` 1.5.0) as a deterministic SVG with no native runtime and no
+document (`umf.visual` 1.5.0 or 1.6.0) as a deterministic SVG with no native runtime and no
 browser. It is not a `compilePresentation` backend: it returns the SVG, its size,
 the computed layout (boxes with optional internal `parts`, zones, routed wires,
 implicit foundation edges, and label pills), an element map for every
@@ -848,10 +848,14 @@ Layout rules (normative for this renderer):
 
 1. Each distinct root-group `tier` is a full-width band, top to bottom in tier
    order; zones of one band sit side by side. A `foundation` singleton band spans
-   the full band width. Nested groups are drawn as part of their root zone and reported.
+   the full band width. A group whose `parent` is a root zone is a sub-zone inside
+   it; deeper groups are drawn inside their nearest drawn ancestor and reported.
 2. Boxes of a band are ordered by barycentre sweeps and a deterministic search
    (fixed-seed restarts) so connected boxes overlap in x and lines do not cross.
-   Composite `node.parts[]` are laid out strictly inside their owning box.
+   A group with `order: preserve` (1.6.0) keeps its authored left-to-right order.
+   Composite `node.parts[]` are laid out strictly inside their owning box. A
+   `nodeId#partId` end (1.6.0) is aimed at that part, and the layout lists a
+   warning when the drawn end does not single it out.
 3. A line between boxes in different bands whose x-spans overlap, with a free
    column through the bands between, is one straight vertical in the overlap. Any
    other line has one orthogonal jog on its own lane in the gap beside one end; a
