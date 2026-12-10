@@ -35,7 +35,7 @@ describe('visual interchange catalogue data', () => {
     expect(Object.keys(schemaDefinition.$defs)).toHaveLength(29);
     expect(schemaDefinition.$defs.maturity.enum).toEqual(['ga','public-preview','beta','private-preview','open','planned']);
     expect(schemaDefinition.$defs.link.required).toEqual(['label','href']);
-    expect(schemaDefinition.$id).toBe('urn:umf:visual:1.5.0');
+    expect(schemaDefinition.$id).toBe('urn:umf:visual:1.6.0');
     expect(schemaDefinition.$defs.attribute).toBeDefined();
     expect(schemaDefinition.$defs.part).toBeDefined();
     expect(schemaDefinition.$defs.invariant).toBeDefined();

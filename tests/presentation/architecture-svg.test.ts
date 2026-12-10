@@ -3,7 +3,7 @@ import {describe,expect,it} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import {SaxesParser} from 'saxes';
 import {chromium} from 'playwright';
-import {resolveArchitectureMaturity} from '../../src/presentation/architecture-maturity';
+import {architectureLinkTarget,resolveArchitectureMaturity} from '../../src/presentation/architecture-maturity';
 import type {Document} from '@umf/core';
 import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
 import {buildArchitecturePptx,renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitecturePptxModel,type ArchitectureSvgResult} from '../../src/presentation';
@@ -479,7 +479,7 @@ describe('architecture SVG',()=>{
     {id:'b--a',from:'b',to:'a',label:'stable',status:'built',maturity:'open'}
    ]
   };
-  const r=draw(createVisualDocument(v,'test:norm','1.5.0'));
+  const r=draw(createVisualDocument(v,'test:norm','1.6.0'));
   wellFormed(r.svg);
   expect(r.svg).toMatch(/data-id="a"[^>]*data-maturity="beta"/);
   expect(r.svg).toMatch(/data-id="b"[^>]*data-maturity="ga"/);
@@ -490,9 +490,54 @@ describe('architecture SVG',()=>{
   expect(r.svg).toContain('>GA<');
   expect(r.omissions.some(o=>o.sourcePath.endsWith('/nodes/1/links'))).toBe(true);
  });
- it('does not read a negated or pending label as GA',()=>{
-  for(const statusLabel of ['Pre-GA','Not yet GA','not generally available','Non-GA'])expect(resolveArchitectureMaturity({statusLabel})).toBeUndefined();
-  for(const statusLabel of ['GA','Generally available'])expect(resolveArchitectureMaturity({statusLabel})).toBe('ga');
+ it('reads a statusLabel only when it names a stage outright',()=>{
+  for(const statusLabel of ['Planned GA','GA planned Q3','Targeting GA','No GA','Awaiting GA','Not yet in GA','Pre-GA','GA (planned)','GA (pre-release)','GA (not-yet)','Not planned','Open issue','Peer library'])expect(resolveArchitectureMaturity({statusLabel}),statusLabel).toBeUndefined();
+  for(const [statusLabel,stage] of [['GA','ga'],['Generally available','ga'],['GA (2.1)','ga'],['Beta (0.x)','beta'],['Alpha (0.1.0a3)',undefined],['Experimental (umf-truss)','planned'],['Private preview','private-preview'],['Open','open']] as const)expect(resolveArchitectureMaturity({statusLabel}),statusLabel).toBe(stage as never);
+  for(const status of ['decided','placeholder','unknown'])expect(resolveArchitectureMaturity({status,statusLabel:'GA planned Q3',role:'edge'})).toBe('planned');
+ });
+ it('links only the addresses the schema allows and reports the rest',()=>{
+  for(const href of ['https://example.com/a','HTTP://example.com','mailto:a@example.com','docs/adr.md','./a.md','../a.md','/docs/a','#part','?q=1'])expect(architectureLinkTarget(href),href).toBe(href);
+  for(const href of ['//host/x','/\\host','\\\\host','\\/host','javascript:alert(1)','JavaScript:alert(1)','data:text/html,x','file:///etc/passwd','ftp://host','/\t/host','  '])expect(architectureLinkTarget(href),href).toBeUndefined();
+  const doc=createVisualDocument({
+   id:'links',kind:'flow',form:'architecture',question:'q',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z',maturity:'ga',parts:[{id:'p',label:'P',maturity:'beta'}],links:[{label:'Rel',href:'docs/adr.md'},{label:'Host',href:'//host/x'}]},{id:'b',label:'B',group:'z'}],
+   edges:[{id:'e',from:'a',to:'b',maturity:'planned'}]
+  },'test:links','1.6.0');
+  const svg=draw(doc),paths=svg.omissions.map(o=>o.sourcePath.replace('/extensions/umf.visual',''));
+  expect(paths).toContain('/nodes/0/parts/0/maturity');
+  expect(paths).toContain('/edges/0/maturity');
+  const page=renderArchitectureHtml(doc);
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const reported=page.views[0]!.omissions.map(o=>o.sourcePath.replace('/extensions/umf.visual',''));
+  for(const path of ['/nodes/0/links/1/href','/nodes/0/maturity','/nodes/0/parts/0/maturity','/edges/0/maturity'])expect(reported).toContain(path);
+  expect(reported).not.toContain('/nodes/0/links/0/href');
+  expect(reported).not.toContain('/nodes/0/links');
+  expect(page.html).toContain('"href":"docs/adr.md"');
+  expect(page.html).not.toContain('//host/x');
+  expect(page.html).toContain('Maturity stages are not drawn in this PowerPoint.');
+ });
+ it('keeps node names clear of the maturity chip',()=>{
+  const docs=['aiq-studio-internals','aiq-studio-ecosystem','telemetry-lakehouse'].map(name=>JSON.parse(readFileSync(`fixtures/visual/architecture/${name}.json`,'utf8')) as Document);
+  const long=createVisualDocument({
+   id:'chips',kind:'flow',form:'architecture',question:'q',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:['Notification Hub','Telemetry Collector','Realtime Rooms','Event Stream Processor','Metadata Database','Query Router'].map((label,i)=>({id:'n'+i,label,group:'z',maturity:'private-preview' as const,...(i%2?{parts:[{label:'Part'}]}:{})}))
+  },'test:chips','1.6.0');
+  let checked=0;
+  for(const doc of [...docs,long])for(const compact of [true,false])for(const width of [640,960,1280]){
+   const r=renderArchitectureSvg(doc,{width,compact});
+   expect(r.ok).toBe(true);if(!r.ok)throw new Error();
+   for(const node of r.svg.split('<g class="uxb-node"').slice(1)){
+    const chip=/<g class="uxb-maturity"[^>]*><rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/.exec(node);
+    if(!chip)continue;
+    const name=/<text x="[\d.]+" y="([\d.]+)" text-anchor="middle" style="[^"]*font-size:([\d.]+)px;font-weight:600/.exec(node)!;
+    // cap height is under 0.8 of the font size, measured up from the baseline
+    expect(Number(name[1])-0.8*Number(name[2])).toBeGreaterThanOrEqual(Number(chip[1])+Number(chip[2]));
+    checked++;
+   }
+  }
+  expect(checked).toBeGreaterThan(100);
  });
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
@@ -500,15 +545,15 @@ describe('architecture SVG',()=>{
    groups:[{id:'live',label:'Live',role:'zone',tier:1},{id:'next',label:'Next',role:'zone',tier:2}],
    nodes:[
     {id:'api',label:'Public API',detail:'Request router and auth',group:'live',provider:'rust',maturity:'ga',parts:[{id:'auth',label:'Auth',detail:'OIDC',maturity:'beta'}],links:[{label:'API contract',href:'https://example.com/api',kind:'doc'},{label:'Bad',href:'javascript:alert(1)',kind:'doc'}]},
-    {id:'draft',label:'Draft gateway',detail:'Not shipped',group:'next',provider:'custom',maturity:'planned',links:[{label:'Gateway ADR',href:'https://example.com/adr/gateway',kind:'adr'}]}
+    {id:'draft',label:'Draft gateway',detail:'Not shipped',summary:'Unshipped summary',group:'next',provider:'custom',maturity:'planned',links:[{label:'Gateway ADR',href:'https://example.com/adr/gateway',kind:'adr'}]}
    ],
    edges:[{id:'api--draft',from:'api',to:'draft',label:'future hop',maturity:'planned',links:[{label:'Evidence log',href:'https://example.com/evidence/hop',kind:'evidence'}]}]
-  },'test:maturity','1.5.0');
+  },'test:maturity','1.6.0');
   const openOnly=createVisualDocument({
    id:'open-only',kind:'flow',form:'architecture',title:'Open only',question:'What is open?',audience:'architect',
    groups:[{id:'z',label:'Shared',role:'zone',tier:1}],
    nodes:[{id:'lib',label:'Open library',detail:'Published sources',group:'z',provider:'rust',maturity:'open'}]
-  },'test:open','1.5.0');
+  },'test:open','1.6.0');
   const pageHtml=renderArchitectureHtml([ready,openOnly],{mode:'standalone'});
   expect(pageHtml.ok).toBe(true);if(!pageHtml.ok)throw new Error();
   const browser=await chromium.launch({headless:true});
@@ -534,7 +579,7 @@ describe('architecture SVG',()=>{
    expect(await evidence.getAttribute('target')).toBe('_blank');
    expect(await evidence.getAttribute('rel')).toBe('noopener noreferrer');
    expect(await page.locator('#arch-inspector a',{hasText:'Bad'}).count()).toBe(0);
-   expect(await page.locator('#arch-inspector .arch-chip',{hasText:'Bad'}).count()).toBe(1);
+   expect(await page.locator('#arch-inspector .arch-chip',{hasText:'Bad (not linked)'}).count()).toBe(1);
    await page.locator('#arch-toggle-compact-canvas').check();
    expect(await page.locator('.uxb-node[data-id="api"] .uxb-node-detail').first().isHidden()).toBe(true);
    expect(await page.locator('.uxb-node[data-id="api"] .uxb-maturity').isVisible()).toBe(true);
@@ -581,6 +626,8 @@ describe('architecture SVG',()=>{
    expect(slides).not.toContain('name="node:draft"');
    expect(slides).not.toContain('name="zone:next"');
    expect(slides).not.toContain('name="part:auth"');
+   expect(slides).toContain('Maturity stages are not drawn in this PowerPoint.');
+   expect(slides).not.toContain('Unshipped summary');
   }finally{
    await browser.close();
   }

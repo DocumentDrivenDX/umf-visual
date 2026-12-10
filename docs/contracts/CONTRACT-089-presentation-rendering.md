@@ -877,7 +877,7 @@ Layout rules (normative for this renderer):
    `data-role`, `data-status`, `data-maturity`, `data-from`, `data-to`, `data-edge`,
    `data-reveal`) allow interactive shells to attach without scraping geometry. A
    resolved `maturity` also draws a short white indicator on the node. Source
-   `links` are omitted from the static drawing. The legend lists only what the
+   `links` are omitted from the static drawing, as is part and connection `maturity`; both are reported as omissions. The legend lists only what the
    drawing uses.
 
 `renderArchitectureHtml(document | documents[], {mode?, width?, compact?, edgeLabels?, showTitle?, title?})`
@@ -907,6 +907,9 @@ in the active view, with a live count; turning a stage off hides matching nodes,
 parts, and edges and collapses a zone whose nodes are all hidden), a compact-canvas
 toggle that hides node detail text on the drawing while the inspector keeps it,
 and clickable source-link chips (`target="_blank"` `rel="noopener noreferrer"`)
-for the selected node and its visible incident edges.
+for the selected node and its visible incident edges. An address that is not an
+http, https, or mailto URL or a same-site path is shown as unlinked text and
+reported as an omission. The PowerPoint download draws no maturity; it says so in
+its speaker notes and the view's omissions list it.
 
 The same document always produces the same bytes.

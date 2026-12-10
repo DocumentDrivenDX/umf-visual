@@ -1,4 +1,4 @@
-// Render one or more umf.visual 1.5.0 `flow/architecture` documents to SVG or interactive HTML.
+// Render one or more umf.visual 1.5.0 or 1.6.0 `flow/architecture` documents to SVG or interactive HTML.
 // Usage:
 //   bun scripts/render-architecture.ts <in.visual.json> <out.svg> [width]
 //   bun scripts/render-architecture.ts --html [--mode inline|standalone] [--compact] [--width N] <out.html> <in1.visual.json> [in2.visual.json ...]

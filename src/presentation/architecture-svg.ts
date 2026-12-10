@@ -186,7 +186,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   const s=[`<g class="uxb-node" id="${nid}" data-provider="${esc(b.provider??'none')}" data-id="${esc(b.id)}" data-role="${esc(b.node.role??'own')}" data-status="${esc(b.node.status??'built')}" data-zone="${esc(b.zone)}"${nodeMaturity?` data-maturity="${esc(nodeMaturity)}"`:''}><rect class="uxb-node-frame" x="${num(b.x)}" y="${num(b.y)}" width="${num(b.w)}" height="${num(b.h)}" rx="8" style="fill:${fill};stroke:${stroke};stroke-width:${pal?2:1.5}px${dash}"/>`];
   const cx=b.x+b.w/2;
   if(b.parts.length){
-   const headerTop=b.y+(compact?10:16);
+   const headerTop=b.y+(compact?10:16)+b.inset;
    b.nameLines.forEach((line,i)=>s.push(`<text x="${num(cx)}" y="${num(headerTop+M.nameSize+M.lineName*i)}" text-anchor="middle" style="fill:${paint.ink};font-size:${M.nameSize}px;font-weight:600">${esc(line)}</text>`));
    b.detailLines.forEach((line,i)=>s.push(`<text class="uxb-node-detail" x="${num(cx)}" y="${num(headerTop+M.lineName*b.nameLines.length+M.detailSize+M.lineDetail*i)}" text-anchor="middle" style="fill:${paint.subInk};font-size:${M.detailSize}px">${esc(line)}</text>`));
    b.parts.forEach((part,pi)=>{
@@ -280,5 +280,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
  for(const n of visual.nodes??[])if(n.shape&&n.shape!=='rectangle'&&n.shape!=='rounded-rectangle')omissions.push({sourcePath:BASE+'/nodes/'+nodeIndex.get(n.id)+'/shape',reason:'Architecture boxes are rounded rectangles; the declared shape is not drawn.'});
  for(const n of visual.nodes??[])if(n.links?.length)omissions.push({sourcePath:BASE+'/nodes/'+nodeIndex.get(n.id)+'/links',reason:'Source links are omitted from the static architecture drawing and shown as chips in the interactive viewer.'});
  for(const e of visual.edges??[])if(e.links?.length)omissions.push({sourcePath:BASE+'/edges/'+edgeIndex.get(e.id)+'/links',reason:'Source links are omitted from the static architecture drawing and shown as chips in the interactive viewer.'});
+ (visual.nodes??[]).forEach((n,i)=>(n.parts??[]).forEach((part,j)=>{if(part.maturity)omissions.push({sourcePath:BASE+'/nodes/'+i+'/parts/'+j+'/maturity',reason:'Part maturity is not drawn by the static architecture SVG.'});}));
+ (visual.edges??[]).forEach((e,i)=>{if(e.maturity)omissions.push({sourcePath:BASE+'/edges/'+i+'/maturity',reason:'Connection maturity is not drawn by the static architecture SVG.'});});
  return {ok:true,profileId:'umf.visual.presentation/1',svg:out.join('\n')+'\n',width:W,height:H,layout,elementMap,omissions,approximations};
 }

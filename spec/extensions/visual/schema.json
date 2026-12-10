@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:umf:visual:1.5.0",
+  "$id": "urn:umf:visual:1.6.0",
   "title": "UMF visual vocabulary 1.5.0",
   "type": "object",
   "required": [
@@ -198,7 +198,7 @@
         "href": {
           "type": "string",
           "minLength": 1,
-          "description": "http(s) or mailto URL, or a same-site path. Interactive viewers open it in a new tab."
+          "description": "An http, https, or mailto URL, or a same-site path: relative, or starting with a single /. Protocol-relative addresses and backslashes are not allowed. Interactive viewers open a conforming link in a new tab and show any other as unlinked text."
         },
         "kind": {
           "enum": [
