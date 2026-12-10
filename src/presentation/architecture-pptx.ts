@@ -7,7 +7,7 @@
 import type {ArchLayout} from './architecture-layout';
 
 export interface ArchitecturePptxPayload {
- title:string;takeaway:string;omissions:string[];summaries:{label:string;summary:string}[];
+ title:string;takeaway:string;omissions:string[];summaries:{id:string;label:string;summary:string}[];
  showLegend:boolean;width:number;height:number;compact:boolean;colorMode:'provider'|'role';
  metrics:{nameSize:number;detailSize:number;labelSize:number;headerSize:number;partTitleSize:number;partDetailSize:number;partItemSize:number};
  zones:{id:string;role:string;tint:string;x:number;y:number;w:number;h:number;headerLines:string[];headerX:number;headerY:number;headerW:number;headerH:number}[];
@@ -22,12 +22,12 @@ export interface ArchitecturePptxPart {
 export interface ArchitecturePptxModel extends ArchitecturePptxPayload {theme:'light'|'dark'}
 
 /** Geometry and copy the download action needs. Colors are applied later from the active theme. */
-export function architecturePptxPayload(layout:ArchLayout,view:{title:string;takeaway?:string;omissions:string[];summaries:{label:string;summary:string}[];showLegend:boolean}):ArchitecturePptxPayload {
+export function architecturePptxPayload(layout:ArchLayout,view:{title:string;takeaway?:string;omissions:string[];summaries:{id:string;label:string;summary:string}[];showLegend:boolean}):ArchitecturePptxPayload {
  const compact=layout.compact;
  const lineStep=compact?13:17;
  const height=view.showLegend?layout.height:Math.ceil(layout.legend.y+(compact?4:8));
  return {
-  title:view.title,takeaway:view.takeaway??'',omissions:[...view.omissions],summaries:view.summaries.map(s=>({label:s.label,summary:s.summary})),
+  title:view.title,takeaway:view.takeaway??'',omissions:[...view.omissions],summaries:view.summaries.map(s=>({id:s.id,label:s.label,summary:s.summary})),
   showLegend:view.showLegend&&layout.legend.items.length>0,width:layout.width,height,compact,colorMode:layout.colorMode,
   metrics:{
    nameSize:layout.metrics.nameSize,detailSize:layout.metrics.detailSize,labelSize:layout.metrics.labelSize,headerSize:layout.metrics.headerSize,

@@ -2,6 +2,9 @@
 
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
+## Unreleased
+- Added `umf.visual` 1.6.0 (1.5.0 is frozen as `spec/extensions/visual/1.5.0` and `src/extensions/visual/legacy-1-5.ts`; `./schema/1.6.0` and `./manifest/1.6.0` are new exports and `./schema/1.5.0` now points at the frozen file). The architecture renderers read both. 1.6.0 adds optional `maturity` (`ga`, `public-preview`, `beta`, `private-preview`, `open`, `planned`) on architecture nodes, parts, and edges, optional `links` (`doc`, `adr`, `evidence`, `repo`) on nodes and edges, and `architect` and `security` audiences. The interactive architecture page filters by the stages present in the active view, shows those links as chips in the inspector and detail strip, and can hide node detail text on the canvas. The maturity filter replaces the `Planned / experimental` toggle; `?planned=0` links still turn the `planned` stage off (now including planned components), and `hide` and `details=0` carry the other filter state.
+
 ## 0.10.0 - 2026-12-09
 - Added URL query-parameter deep-linking (`?view=&flow=&step=&internals=&planned=&theme=`), a `Light` / `Dark` / `System` theme toggle, an `Internals` toggle, and client-side `Download SVG` and `Download PNG` controls to `renderArchitectureHtml` (#32).
 - Added a client-side `Download PPTX` control to architecture HTML: writes the active layout as editable PowerPoint shapes (zones, boxes, parts, orthogonal edges, arrowheads, pills, and legend) in a dependency-free `.pptx`, using the active light or dark theme (#31).

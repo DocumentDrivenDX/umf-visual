@@ -10,6 +10,7 @@
  *  3. otherwise (no clear column between the two) two jogs and a free column in the bands between.
  * Boxes in one band join side to side; a line between non-adjacent boxes of one band runs over the band in a lane.
  */
+import {resolveArchitectureMaturity} from './architecture-maturity';
 import type {Visual,VisualNode,VisualGroup,VisualEdge,VisualPart,VisualStatus} from '../extensions/visual';
 
 export type ArchProvider=string;
@@ -22,6 +23,8 @@ export interface ArchPartLayout {
 export interface ArchBox {
  id:string;index:number;zone:string;band:number;x:number;y:number;w:number;h:number;
  nameLines:string[];detailLines:string[];parts:ArchPartLayout[];
+ /** Extra space above the text, kept clear for the maturity chip. */
+ inset:number;
  provider?:ArchProvider;dashed:boolean;node:VisualNode;
 }
 export interface ArchZone {
@@ -168,7 +171,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   const ideal=Math.max(baseIdeal,Math.round(partIdeal));
   const min=Math.max(baseMin,Math.round(partMin));
   const dashed=node.status==='decided'||node.status==='unknown'||node.status==='placeholder';
-  const box:ArchBox={id:node.id,index,zone:zone.id,band:zone.band,x:0,y:0,w:ideal,h:0,nameLines:[],detailLines:[],parts:[],provider:node.provider,dashed,node};
+  const box:ArchBox={id:node.id,index,zone:zone.id,band:zone.band,x:0,y:0,w:ideal,h:0,nameLines:[],detailLines:[],inset:0,parts:[],provider:node.provider,dashed,node};
   const model:BoxModel={box,zone,ideal,min,weight:ideal};models.push(model);modelById.set(box.id,model);zone.boxes.push(model);
  });
  for(const z of zones)z.boxes.sort((a,b)=>(nodeOrderRank.get(a.box.id)??1e9)-(nodeOrderRank.get(b.box.id)??1e9)||a.box.index-b.box.index);
@@ -446,7 +449,10 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
    const w=m.box.w-(compact?20:28);
    m.box.nameLines=wrapText(m.box.node.label,w,nameWidth);
    m.box.detailLines=m.box.node.detail?wrapText(m.box.node.detail,w,detailWidth):[];
-   const headerPad=compact?10:16;
+   // the maturity chip sits in the top right corner, so a staged box starts its text below it
+   const staged=resolveArchitectureMaturity({maturity:m.box.node.maturity,status:m.box.node.status,statusLabel:m.box.node.statusLabel,role:'node'});
+   m.box.inset=staged?(compact?7:5):0;
+   const headerPad=(compact?10:16)+m.box.inset;
    const headerBlock=headerPad+M.lineName*m.box.nameLines.length+M.lineDetail*m.box.detailLines.length+(compact?6:10);
    if(m.box.node.parts?.length){
     const laid=layoutParts(m.box,m.box.node.parts,headerBlock);

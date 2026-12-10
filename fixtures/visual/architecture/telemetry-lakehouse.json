@@ -3,7 +3,7 @@
   "id": "visual:telemetry-lakehouse",
   "vocabularies": {
     "umf.visual": {
-      "version": "1.5.0"
+      "version": "1.6.0"
     }
   },
   "extensions": {
@@ -14,7 +14,7 @@
       "title": "Event Telemetry Lakehouse Architecture",
       "question": "How do stateless collectors, micro-batch compactors, a PostgreSQL metadata store, and an S3 object lake coordinate event ingestion and queries?",
       "takeaway": "Collectors write immutable raw event batches straight to object storage without forwarding to query nodes; compactors merge batches into Parquet tables coordinated through PostgreSQL.",
-      "audience": "developer",
+      "audience": "architect",
       "invariants": [
         {
           "id": "inv-no-direct-rpc",
@@ -73,7 +73,11 @@
           "provider": "kafka",
           "status": "built",
           "statusLabel": "External producers",
+          "maturity": "ga",
           "group": "tier-clients",
+          "links": [
+            { "label": "Producer contract", "href": "https://example.com/telemetry/producers", "kind": "doc" }
+          ],
           "summary": "Client SDKs, edge gateways, and batch uploaders sending structured telemetry events into any healthy collector behind the load balancer.",
           "parts": [
             {
@@ -84,7 +88,8 @@
             {
               "id": "part-batch-ingest",
               "label": "Batch Uploads",
-              "detail": "HTTPS NDJSON"
+              "detail": "HTTPS NDJSON",
+              "maturity": "public-preview"
             }
           ],
           "attributes": [
@@ -100,6 +105,7 @@
           "provider": "user",
           "status": "built",
           "statusLabel": "Interactive readers",
+          "maturity": "beta",
           "group": "tier-clients",
           "summary": "Operational dashboards, alert rules, and ad-hoc SQL sessions running read-only queries against curated Parquet partitions.",
           "attributes": [
@@ -129,7 +135,11 @@
           "provider": "external",
           "status": "built",
           "statusLabel": "Direct lake readers",
+          "maturity": "open",
           "group": "tier-clients",
+          "links": [
+            { "label": "Lake read evidence", "href": "https://example.com/telemetry/lake-reads", "kind": "evidence" }
+          ],
           "summary": "External query engines reading curated Parquet tables directly from object storage using published table manifests.",
           "attributes": [
             { "label": "Read Path", "value": "Direct object-store access with zero compute-fleet hop" }
@@ -143,7 +153,11 @@
           "provider": "rust",
           "status": "decided",
           "statusLabel": "Ingress policy",
+          "maturity": "planned",
           "group": "tier-compute",
+          "links": [
+            { "label": "Quota ADR", "href": "https://example.com/adr/telemetry-quota", "kind": "adr" }
+          ],
           "summary": "Rejects malformed payloads or over-quota bursts at the edge before buffering raw event batches.",
           "attributes": [
             { "label": "Policy Source", "value": "Cached tenant limits refreshed from PostgreSQL" }
@@ -158,7 +172,11 @@
           "provider": "rust",
           "status": "built",
           "statusLabel": "Stateless fleet",
+          "maturity": "ga",
           "group": "tier-compute",
+          "links": [
+            { "label": "Collector repo", "href": "https://example.com/telemetry/collector", "kind": "repo" }
+          ],
           "summary": "Receives streaming and batch events, validates against cached schemas, buffers briefly in memory/local disk, and flushes immutable raw archive objects to S3.",
           "parts": [
             {
@@ -202,6 +220,7 @@
             {
               "id": "part-query-cache",
               "label": "Query & LRU Cache",
+              "maturity": "private-preview",
               "items": ["Read-only SQL engine", "Local NVMe file cache", "Manifest version check", "Direct S3 fallback"]
             }
           ],
@@ -275,7 +294,7 @@
         { "id": "producers--collector", "from": "producers", "to": "collector", "label": "ingest events", "kind": "action", "emphasis": "focus" },
         { "id": "dashboards--processor", "from": "dashboards", "to": "processor", "label": "SQL queries", "kind": "action" },
         { "id": "processor--subscribers", "from": "processor", "to": "subscribers", "label": "notify batches", "kind": "control" },
-        { "id": "notebooks--lake", "from": "notebooks", "to": "object-lake", "label": "direct Parquet read", "kind": "data" },
+        { "id": "notebooks--lake", "from": "notebooks", "to": "object-lake", "label": "direct Parquet read", "kind": "data", "maturity": "open", "links": [{ "label": "Direct-read note", "href": "https://example.com/telemetry/direct-read", "kind": "doc" }] },
         { "id": "no-direct-rpc", "from": "collector", "to": "processor", "label": "No direct RPC", "kind": "forbidden" },
         { "id": "collector--lake", "from": "collector", "to": "object-lake", "label": "write raw archive", "kind": "data", "emphasis": "focus" },
         { "id": "collector--meta", "from": "collector", "to": "meta-db", "label": "register batch", "kind": "control" },

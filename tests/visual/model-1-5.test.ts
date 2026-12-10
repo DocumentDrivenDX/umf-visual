@@ -9,8 +9,8 @@ test('1.4 schema, manifest and semantics are frozen while 1.5 adds the architect
  const frozen=JSON.parse(readFileSync('spec/extensions/visual/1.4.0/schema.json','utf8')),frozenManifest=JSON.parse(readFileSync('spec/extensions/visual/1.4.0/package.json','utf8'));
  const schema=JSON.parse(readFileSync('spec/extensions/visual/schema.json','utf8')),manifest=JSON.parse(readFileSync('spec/extensions/visual/package.json','utf8'));
  expect(frozen.$id).toBe('urn:umf:visual:1.4.0');expect(frozenManifest.version).toBe('1.4.0');expect(frozenManifest.schema).toEqual(frozen);
- expect(schema.$id).toBe('urn:umf:visual:1.5.0');expect(manifest.version).toBe('1.5.0');expect(manifest.schema).toEqual(schema);
- expect(LATEST_VISUAL_VERSION).toBe('1.5.0');expect(latestVisualPackage.version).toBe('1.5.0');
+ expect(schema.$id).toBe('urn:umf:visual:1.6.0');expect(manifest.version).toBe('1.6.0');expect(manifest.schema).toEqual(schema);
+ expect(LATEST_VISUAL_VERSION).toBe('1.6.0');expect(latestVisualPackage.version).toBe('1.6.0');
  expect(frozen.properties.form.enum).not.toContain('architecture');expect(schema.properties.form.enum).toContain('architecture');
  expect(frozen.$defs.node.properties.provider).toBeUndefined();
  expect(schema.$defs.node.properties.provider.$ref).toBe('#/$defs/id');

@@ -3,7 +3,7 @@
   "id": "visual:aiq-studio-internals",
   "vocabularies": {
     "umf.visual": {
-      "version": "1.5.0"
+      "version": "1.6.0"
     }
   },
   "extensions": {
@@ -91,6 +91,7 @@
           "role": "platform",
           "provider": "external",
           "statusLabel": "WebSocket broker",
+          "maturity": "public-preview",
           "group": "surface",
           "summary": "Synchronizes room state between browser tabs and the App Expert agent worker over WebSockets backed by Redis/Valkey."
         },
@@ -101,7 +102,11 @@
           "role": "own",
           "provider": "custom",
           "statusLabel": "apps/studio/server/main.mjs",
+          "maturity": "ga",
           "group": "workers",
+          "links": [
+            { "label": "Studio API evidence", "href": "https://example.com/studio/api", "kind": "evidence" }
+          ],
           "summary": "Handles OIDC/Databricks auth, SCIM groups, app lifecycle, release migrations, brand capture (Chromium), schedules, notifications, and live data calls."
         },
         {
@@ -161,7 +166,11 @@
           "role": "external",
           "provider": "external",
           "statusLabel": "Remote endpoints",
+          "maturity": "beta",
           "group": "backing",
+          "links": [
+            { "label": "Connect docs", "href": "https://example.com/umf/connect", "kind": "doc" }
+          ],
           "summary": "Databricks Model Serving (or Anthropic/OpenAI locally) for the App Expert, plus HTTPS third-party services declared via umf.connect with scoped secrets."
         }
       ],

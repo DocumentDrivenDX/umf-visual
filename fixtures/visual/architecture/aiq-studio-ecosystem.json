@@ -3,7 +3,7 @@
   "id": "visual:aiq-studio-ecosystem",
   "vocabularies": {
     "umf.visual": {
-      "version": "1.5.0"
+      "version": "1.6.0"
     }
   },
   "extensions": {
@@ -14,7 +14,7 @@
       "title": "Platform Ecosystem",
       "question": "How do users, UX Builder Studio, published Apps, Batten, Arras, TableSpec, Weft, Truss, and Ashlar connect?",
       "takeaway": "Users interface with UX Builder Studio, Published Apps, Arras, and TableSpec; Studio publishes Apps to Batten, while engines and query compilation lower onto PostgreSQL 18, Databricks, and Weft over UMF.",
-      "audience": "developer",
+      "audience": "security",
       "invariants": [
         {
           "id": "inv-user-entry",
@@ -140,12 +140,14 @@
             {
               "id": "studio-uxb",
               "label": "ux-builder",
-              "detail": "Tokens, themes & widgets"
+              "detail": "Tokens, themes & widgets",
+              "maturity": "ga"
             },
             {
               "id": "studio-oui",
               "label": "OUI (@ouispec/*)",
-              "detail": "Realtime rooms & worker"
+              "detail": "Realtime rooms & worker",
+              "maturity": "beta"
             }
           ],
           "attributes": [
@@ -178,7 +180,12 @@
           "provider": "custom",
           "status": "built",
           "statusLabel": "Beta (0.x)",
+          "maturity": "beta",
           "group": "ont_surf",
+          "links": [
+            { "label": "Arras guide", "href": "https://example.com/arras", "kind": "doc" },
+            { "label": "Arras backend ADR", "href": "https://example.com/adr/arras-backend", "kind": "adr" }
+          ],
           "summary": "Embeddable Python ontology interface over UMF types & actions. Exposes GraphQL, operator console, Graph Browser, and MCP with freshness-stating Weft reads.",
           "attributes": [
             { "label": "Interfaces", "value": "Python library, GraphQL, React console, Graph Browser, MCP" },
@@ -194,7 +201,11 @@
           "provider": "custom",
           "status": "built",
           "statusLabel": "Peer library",
+          "maturity": "open",
           "group": "ts_z",
+          "links": [
+            { "label": "TableSpec evidence", "href": "https://example.com/tablespec/evidence", "kind": "evidence" }
+          ],
           "summary": "Python toolkit for table-level UMF schemas: PySpark profiling & bootstrap, Great Expectations baselines, SQL/JSON DDL, Excel sync, and sample data.",
           "attributes": [
             { "label": "Runtime", "value": "PySpark / Databricks Spark Connect & local Delta" },
@@ -209,6 +220,7 @@
           "provider": "custom",
           "status": "built",
           "statusLabel": "Alpha (0.1.0a3)",
+          "maturity": "private-preview",
           "group": "host",
           "summary": "Python application SDK & host runtime on UMF/Weft/PG18. Receives published UMF apps from UX Builder Studio, hosts live Apps, and owns batten.application, batten.host, batten.environment vocabularies.",
           "attributes": [
@@ -225,6 +237,7 @@
           "provider": "postgres",
           "status": "built",
           "statusLabel": "Experimental (umf-truss)",
+          "maturity": "planned",
           "group": "engines",
           "summary": "Embeddable property-oriented graph store on PostgreSQL 18.6. Stores UMF types as catalog rows (no per-type DDL), keeps per-property history, and emits an ACK change feed.",
           "attributes": [
@@ -268,6 +281,7 @@
           "provider": "rust",
           "status": "built",
           "statusLabel": "0.1/0.2 compiler",
+          "maturity": "public-preview",
           "group": "query",
           "summary": "Compiles Weft SQL + pinned UMF modules into typed logical plans, lowering through pluggable Truss/PostgreSQL and Ashlar/Databricks backends.",
           "attributes": [
@@ -294,7 +308,11 @@
           "provider": "umf",
           "status": "built",
           "statusLabel": "Metamodel core",
+          "maturity": "ga",
           "group": "metamodel",
+          "links": [
+            { "label": "UMF repository", "href": "https://github.com/DocumentDrivenDX/umf", "kind": "repo" }
+          ],
           "summary": "Single source of metamodel semantics (Rust + Python/Node/WASM). Consumed by Apps, Studio, Batten, Arras, TableSpec, Weft, Truss, and Ashlar."
         }
       ],
@@ -306,7 +324,7 @@
         { "id": "studio--apps", "from": "studio", "to": "apps", "label": "publish UMF app", "kind": "action" },
         { "id": "studio--batten", "from": "studio", "to": "batten", "label": "publish to host", "kind": "control" },
         { "id": "apps--batten", "from": "apps", "to": "batten", "label": "runs on Batten", "kind": "control" },
-        { "id": "batten--arras", "from": "batten", "to": "arras", "label": "ontology (roadmap)", "status": "decided" },
+        { "id": "batten--arras", "from": "batten", "to": "arras", "label": "ontology (roadmap)", "status": "decided", "maturity": "planned", "links": [{ "label": "Ontology roadmap", "href": "https://example.com/batten/ontology", "kind": "doc" }] },
         { "id": "batten--weft", "from": "batten", "to": "weft", "label": "table SQL", "kind": "data" },
         { "id": "batten--truss", "from": "batten", "to": "truss", "label": "graph (roadmap)", "status": "decided" },
         { "id": "batten--postgres", "from": "batten", "to": "postgres", "label": "PG18 host", "kind": "data" },

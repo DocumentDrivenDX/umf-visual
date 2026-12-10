@@ -8,7 +8,8 @@
 import type {Document} from '@umf/core';
 import {getVisual,inspectVisual,type Visual} from '../extensions/visual';
 import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './index';
-import {layoutArchitecture,type ArchLayout,type ArchOptions,type ArchRoute} from './architecture-layout';
+import {layoutArchitecture,textWidth,type ArchLayout,type ArchOptions,type ArchRoute} from './architecture-layout';
+import {MATURITY_INDICATOR,resolveArchitectureMaturity,type ArchitectureMaturity} from './architecture-maturity';
 
 export interface ArchitectureSvgOptions extends ArchOptions {
  /** Draw the title above the first band. Default false: a figure caption normally carries it. */
@@ -92,6 +93,12 @@ function badge(kind:string|undefined,cx:number,cy:number,color:string,compact:bo
  const dy=compact?Math.round(entry[2]*0.78*10)/10:entry[2];
  return base+`<text x="${num(cx)}" y="${num(cy+dy)}" text-anchor="middle" style="fill:#FFFFFF;font-size:${size}px;font-weight:700">${entry[0]}</text>`;
 }
+function maturityChip(stage:ArchitectureMaturity,right:number,top:number,compact:boolean,fill:string):string {
+ const label=MATURITY_INDICATOR[stage];
+ const size=compact?9:10,padX=compact?4:5,h=compact?12:14;
+ const w=Math.ceil(textWidth(label,size,true)+padX*2),x=right-w;
+ return `<g class="uxb-maturity" data-maturity="${esc(stage)}"><rect x="${num(x)}" y="${num(top)}" width="${num(w)}" height="${num(h)}" rx="3" style="fill:${fill}"/><text x="${num(x+w/2)}" y="${num(top+(compact?9:10.5))}" text-anchor="middle" style="fill:#FFFFFF;font-size:${size}px;font-weight:700">${esc(label)}</text></g>`;
+}
 const arrow=(p:[number,number],q:[number,number],color:string,compact:boolean)=>{
  const len=compact?8:10,half=compact?3.6:4.5;
  const dx=q[0]-p[0],dy=q[1]-p[1],n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n,bx=q[0]-len*ux,by=q[1]-len*uy;
@@ -161,7 +168,8 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   const first=r.points[0]!,second=r.points[1]!,last=r.points.at(-1)!,prev=r.points.at(-2)!;
   const startArrow=r.bidirectional?arrow(second,first,color,compact):'';
   const endArrow=r.directed||r.bidirectional?arrow(prev,last,color,compact):'';
-  out.push(`<g class="uxb-edge" id="${nid}" data-id="${esc(r.id)}" data-from="${esc(r.from)}" data-to="${esc(r.to)}" data-kind="${esc(r.edgeKind??'action')}" data-status="${esc(r.status??'built')}" data-primary="${r.primary}" data-planned="${r.planned}" data-forbidden="${r.forbidden}" data-bidirectional="${r.bidirectional}">`
+  const edgeMaturity=resolveArchitectureMaturity({maturity:r.edge.maturity,status:r.status,statusLabel:r.edge.statusLabel,role:'edge'});
+  out.push(`<g class="uxb-edge" id="${nid}" data-id="${esc(r.id)}" data-from="${esc(r.from)}" data-to="${esc(r.to)}" data-kind="${esc(r.edgeKind??'action')}" data-status="${esc(r.status??'built')}" data-primary="${r.primary}" data-planned="${r.planned}" data-forbidden="${r.forbidden}" data-bidirectional="${r.bidirectional}"${edgeMaturity?` data-maturity="${esc(edgeMaturity)}"`:''}>`
    +`<path d="${pathOf(r)}" style="fill:none;stroke:${color};stroke-width:${sw}px${r.dashed?';stroke-dasharray:6 4':''}"/>${startArrow}${endArrow}</g>`);
   elementMap.push({logicalId:r.id,sourcePath:BASE+'/edges/'+edgeIndex.get(r.id),nativeId:nid,kind:'edge'});
  }
@@ -174,16 +182,19 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   const stroke=pal?pal[0]:paint.edge;
   const fill=pal?pal[1]:(b.provider==='user'||(layout.colorMode==='role'&&b.node.role==='actor'))?paint.userBg:paint.tone('neutral')[1];
   const dash=b.dashed?';stroke-dasharray:6 4':'';
-  const s=[`<g class="uxb-node" id="${nid}" data-provider="${esc(b.provider??'none')}" data-id="${esc(b.id)}" data-role="${esc(b.node.role??'own')}" data-status="${esc(b.node.status??'built')}" data-zone="${esc(b.zone)}"><rect class="uxb-node-frame" x="${num(b.x)}" y="${num(b.y)}" width="${num(b.w)}" height="${num(b.h)}" rx="8" style="fill:${fill};stroke:${stroke};stroke-width:${pal?2:1.5}px${dash}"/>`];
+  const nodeMaturity=resolveArchitectureMaturity({maturity:b.node.maturity,status:b.node.status,statusLabel:b.node.statusLabel,role:'node'});
+  const s=[`<g class="uxb-node" id="${nid}" data-provider="${esc(b.provider??'none')}" data-id="${esc(b.id)}" data-role="${esc(b.node.role??'own')}" data-status="${esc(b.node.status??'built')}" data-zone="${esc(b.zone)}"${nodeMaturity?` data-maturity="${esc(nodeMaturity)}"`:''}><rect class="uxb-node-frame" x="${num(b.x)}" y="${num(b.y)}" width="${num(b.w)}" height="${num(b.h)}" rx="8" style="fill:${fill};stroke:${stroke};stroke-width:${pal?2:1.5}px${dash}"/>`];
   const cx=b.x+b.w/2;
   if(b.parts.length){
-   const headerTop=b.y+(compact?10:16);
+   const headerTop=b.y+(compact?10:16)+b.inset;
    b.nameLines.forEach((line,i)=>s.push(`<text x="${num(cx)}" y="${num(headerTop+M.nameSize+M.lineName*i)}" text-anchor="middle" style="fill:${paint.ink};font-size:${M.nameSize}px;font-weight:600">${esc(line)}</text>`));
-   b.detailLines.forEach((line,i)=>s.push(`<text x="${num(cx)}" y="${num(headerTop+M.lineName*b.nameLines.length+M.detailSize+M.lineDetail*i)}" text-anchor="middle" style="fill:${paint.subInk};font-size:${M.detailSize}px">${esc(line)}</text>`));
-   for(const part of b.parts){
+   b.detailLines.forEach((line,i)=>s.push(`<text class="uxb-node-detail" x="${num(cx)}" y="${num(headerTop+M.lineName*b.nameLines.length+M.detailSize+M.lineDetail*i)}" text-anchor="middle" style="fill:${paint.subInk};font-size:${M.detailSize}px">${esc(line)}</text>`));
+   b.parts.forEach((part,pi)=>{
+    const source=b.node.parts?.[pi];
+    const partMaturity=resolveArchitectureMaturity({maturity:source?.maturity,status:source?.status??part.status,role:'part'});
     const pDash=part.status==='decided'||part.status==='unknown'||part.status==='placeholder'?';stroke-dasharray:4 3':'';
     const pStroke=part.emphasis==='focus'?stroke:paint.partStroke;
-    s.push(`<g class="uxb-part"${part.id?` id="${id}--${slug(part.id)}" data-id="${esc(part.id)}"`:''}><rect x="${num(part.x)}" y="${num(part.y)}" width="${num(part.w)}" height="${num(part.h)}" rx="6" style="fill:${paint.partBg};stroke:${pStroke};stroke-width:${part.emphasis==='focus'?1.4:1}px${pDash}"/>`);
+    s.push(`<g class="uxb-part"${part.id?` id="${id}--${slug(part.id)}" data-id="${esc(part.id)}"`:''}${partMaturity?` data-maturity="${esc(partMaturity)}"`:''}><rect x="${num(part.x)}" y="${num(part.y)}" width="${num(part.w)}" height="${num(part.h)}" rx="6" style="fill:${paint.partBg};stroke:${pStroke};stroke-width:${part.emphasis==='focus'?1.4:1}px${pDash}"/>`);
     let py=part.y+M.partPad;
     const px=part.x+M.partPad;
     part.labelLines.forEach((line,i)=>s.push(`<text x="${num(px)}" y="${num(py+M.partTitleSize+M.partLineTitle*i)}" style="fill:${paint.ink};font-size:${M.partTitleSize}px;font-weight:600">${esc(line)}</text>`));
@@ -203,14 +214,15 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
      }
     }
     s.push('</g>');
-   }
+   });
   }else{
    const block=M.lineName*b.nameLines.length+M.lineDetail*b.detailLines.length;
    const top=b.y+(b.h-block)/2;
    b.nameLines.forEach((line,i)=>s.push(`<text x="${num(cx)}" y="${num(top+M.nameSize+M.lineName*i)}" text-anchor="middle" style="fill:${paint.ink};font-size:${M.nameSize}px;font-weight:600">${esc(line)}</text>`));
-   b.detailLines.forEach((line,i)=>s.push(`<text x="${num(cx)}" y="${num(top+M.lineName*b.nameLines.length+M.detailSize+M.lineDetail*i)}" text-anchor="middle" style="fill:${paint.subInk};font-size:${M.detailSize}px">${esc(line)}</text>`));
+   b.detailLines.forEach((line,i)=>s.push(`<text class="uxb-node-detail" x="${num(cx)}" y="${num(top+M.lineName*b.nameLines.length+M.detailSize+M.lineDetail*i)}" text-anchor="middle" style="fill:${paint.subInk};font-size:${M.detailSize}px">${esc(line)}</text>`));
   }
   s.push(badge(b.provider,b.x+(compact?11:14),b.y+2,stroke,compact,paint.bg));
+  if(nodeMaturity)s.push(maturityChip(nodeMaturity,b.x+b.w-(compact?6:8),b.y+(compact?3:5),compact,paint.header));
   if(b.provider==='user'||(layout.colorMode==='role'&&b.node.role==='actor')){
    const sc=compact?0.75:1;
    s.push(`<circle cx="${num(b.x+18*sc)}" cy="${num(b.y+16*sc)}" r="${num(4*sc)}" style="fill:none;stroke:${paint.edge};stroke-width:1.5px"/><path d="M${num(b.x+10*sc)} ${num(b.y+30*sc)} C${num(b.x+10*sc)} ${num(b.y+21*sc)} ${num(b.x+26*sc)} ${num(b.y+21*sc)} ${num(b.x+26*sc)} ${num(b.y+30*sc)}" style="fill:none;stroke:${paint.edge};stroke-width:1.5px"/>`);
@@ -223,7 +235,8 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   const pillFill=r.forbidden?paint.forbiddenFill:paint.pillBg;
   const pillStroke=r.forbidden?paint.forbidden:r.planned?paint.planned:paint.pillStroke;
   const pillText=r.forbidden?paint.forbidden:paint.header;
-  out.push(`<g class="uxb-label" id="${id}--label--${slug(r.id)}" data-edge="${esc(r.id)}" data-from="${esc(r.from)}" data-to="${esc(r.to)}" data-planned="${r.planned}" data-forbidden="${r.forbidden}"${edgeLabels==='on-focus'?' data-reveal="on-focus"':''}><rect x="${num(l.x-l.w/2)}" y="${num(l.y-l.h/2)}" width="${num(l.w)}" height="${num(l.h)}" rx="4" style="fill:${pillFill};stroke:${pillStroke};stroke-width:1px${r.forbidden?';stroke-dasharray:3 2':''}"/><text x="${num(l.x)}" y="${num(l.y+(compact?4:5.5))}" text-anchor="middle" style="fill:${pillText};font-size:${M.labelSize}px${r.forbidden?';font-weight:600':''}">${esc(l.text)}</text></g>`);
+  const labelMaturity=resolveArchitectureMaturity({maturity:r.edge.maturity,status:r.status,statusLabel:r.edge.statusLabel,role:'edge'});
+  out.push(`<g class="uxb-label" id="${id}--label--${slug(r.id)}" data-edge="${esc(r.id)}" data-from="${esc(r.from)}" data-to="${esc(r.to)}" data-planned="${r.planned}" data-forbidden="${r.forbidden}"${labelMaturity?` data-maturity="${esc(labelMaturity)}"`:''}${edgeLabels==='on-focus'?' data-reveal="on-focus"':''}><rect x="${num(l.x-l.w/2)}" y="${num(l.y-l.h/2)}" width="${num(l.w)}" height="${num(l.h)}" rx="4" style="fill:${pillFill};stroke:${pillStroke};stroke-width:1px${r.forbidden?';stroke-dasharray:3 2':''}"/><text x="${num(l.x)}" y="${num(l.y+(compact?4:5.5))}" text-anchor="middle" style="fill:${pillText};font-size:${M.labelSize}px${r.forbidden?';font-weight:600':''}">${esc(l.text)}</text></g>`);
  }
  // legend: only what the drawing uses, laid out (and wrapped) by the layout
  if(showLegend&&layout.legend.items.length){
@@ -265,5 +278,9 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
  if(visual.annotations?.length)omissions.push({sourcePath:BASE+'/annotations',reason:'Free-text annotations are not drawn by the architecture SVG.'});
  for(const imp of layout.implicitEdges)omissions.push({sourcePath:BASE+'/edges/'+imp.index,reason:'Implicit edge is omitted from static wires and surfaced in interactive focus and text equivalents.'});
  for(const n of visual.nodes??[])if(n.shape&&n.shape!=='rectangle'&&n.shape!=='rounded-rectangle')omissions.push({sourcePath:BASE+'/nodes/'+nodeIndex.get(n.id)+'/shape',reason:'Architecture boxes are rounded rectangles; the declared shape is not drawn.'});
+ for(const n of visual.nodes??[])if(n.links?.length)omissions.push({sourcePath:BASE+'/nodes/'+nodeIndex.get(n.id)+'/links',reason:'Source links are omitted from the static architecture drawing and shown as chips in the interactive viewer.'});
+ for(const e of visual.edges??[])if(e.links?.length)omissions.push({sourcePath:BASE+'/edges/'+edgeIndex.get(e.id)+'/links',reason:'Source links are omitted from the static architecture drawing and shown as chips in the interactive viewer.'});
+ (visual.nodes??[]).forEach((n,i)=>(n.parts??[]).forEach((part,j)=>{if(part.maturity)omissions.push({sourcePath:BASE+'/nodes/'+i+'/parts/'+j+'/maturity',reason:'Part maturity is not drawn by the static architecture SVG.'});}));
+ (visual.edges??[]).forEach((e,i)=>{if(e.maturity)omissions.push({sourcePath:BASE+'/edges/'+i+'/maturity',reason:'Connection maturity is not drawn by the static architecture SVG.'});});
  return {ok:true,profileId:'umf.visual.presentation/1',svg:out.join('\n')+'\n',width:W,height:H,layout,elementMap,omissions,approximations};
 }
