@@ -283,6 +283,9 @@ describe('architecture SVG',()=>{
   expect(standalone.html).toContain('class="arch-standalone"');
   expect(standalone.html).toContain('id="arch-inspector"');
   expect(standalone.html).toContain('id="arch-flows"');
+  expect(standalone.html).toContain('id="arch-breadcrumbs"');
+  expect(standalone.html).toContain('id="arch-toggle-internals"');
+  expect(standalone.html).toContain('id="arch-title"');
   expect(standalone.html).toContain('PostgreSQL Only');
   expect(standalone.html).toContain('1. Event Ingestion');
   expect(standalone.html).not.toContain('<script src=');
@@ -418,6 +421,30 @@ describe('architecture SVG',()=>{
    expect(new URLSearchParams(state.location.search).get('planned')).toBe('0');
   });
   expect(byDoc.body.className.split(/\s+/)).toContain('theme-dark');
+ });
+ it('re-checks canvas width after final ordering so side-connected boxes with parts never clip the right edge',()=>{
+  const doc=createVisualDocument({
+   id:'side-parts-width',kind:'flow',form:'architecture',
+   title:'Side-connected boxes with parts',question:'Do side-connected boxes fit after ordering?',
+   groups:[{id:'z',label:'Workspace',role:'zone',tier:1}],
+   nodes:[
+    {id:'a',label:'Service Alpha',detail:'First component in band',group:'z',provider:'databricks',parts:[{label:'Sub A1',detail:'Primary handler'},{label:'Sub A2',detail:'Fallback handler'}]},
+    {id:'b',label:'Service Beta',detail:'Second component in band',group:'z',provider:'azure',parts:[{label:'Sub B1',detail:'Read replica'},{label:'Sub B2',detail:'Write primary'}]},
+    {id:'c',label:'Service Gamma',detail:'Third component in band',group:'z',provider:'custom',parts:[{label:'Sub C1',detail:'API server'},{label:'Sub C2',detail:'UI bundle'}]},
+    {id:'d',label:'Service Delta',detail:'Fourth component in band',group:'z',provider:'postgres',parts:[{label:'Sub D1',detail:'Ingestion worker'},{label:'Sub D2',detail:'Export worker'}]}
+   ],
+   edges:[
+    {id:'a--c',from:'a',to:'c',label:'long side edge label one'},
+    {id:'c--b',from:'c',to:'b',label:'long side edge label two'},
+    {id:'b--d',from:'b',to:'d',label:'long side edge label three'}
+   ]
+  },'test:side-parts-width','1.5.0');
+  const res=draw(doc,1200);
+  wellFormed(res.svg);
+  expectClean(res.layout,false);
+  for(const box of res.layout.boxes){
+   expect(box.x+box.w,'box '+box.id+' clipped right').toBeLessThanOrEqual(res.layout.width);
+  }
  });
 });
 

@@ -392,6 +392,9 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  }
  for(const[m,w]of bestWeights)m.weight=w;
  restore(best);
+ // Re-check canvas width after final ordering: moving side-connected boxes adjacent can widen their inter-box pill gaps.
+ for(let attempt=0;attempt<6;attempt++){const need=Math.max(0,...bandZones.map(bandNeed));if(need>W)W=Math.ceil(need/10)*10;if(placeBands())break;W+=40;}
+ placeBands();
 
  // ---- heights & internal parts ----------------------------------------------------------------------------------
  const layoutParts=(box:ArchBox,parts:VisualPart[],headerBlockH:number):{parts:ArchPartLayout[];totalH:number}=>{

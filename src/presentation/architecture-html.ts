@@ -232,6 +232,13 @@ body.arch-inline .arch-shell{max-width:none;padding:4px 0;gap:8px}
 .arch-main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 @media (min-width:960px){.arch-main.has-inspector{grid-template-columns:minmax(0,2fr) minmax(270px,1fr)}}
 .arch-canvas-card{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:10px;overflow-x:auto}
+.arch-canvas-card.is-overview .uxb-part{display:none}
+.arch-breadcrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--arch-muted);padding:4px 2px}
+.arch-breadcrumbs[hidden]{display:none}
+.arch-crumb{appearance:none;background:none;border:0;padding:2px 6px;border-radius:6px;color:var(--arch-primary);font-size:12px;font-weight:500;cursor:pointer}
+.arch-crumb:hover{background:var(--arch-surface);text-decoration:underline}
+.arch-crumb-current{color:var(--arch-fg);font-weight:600}
+.arch-crumb-sep{color:var(--arch-muted)}
 body.arch-inline .arch-canvas-card{background:transparent;border:0;border-radius:0;padding:0}
 .arch-view{display:none}
 .arch-view.is-active{display:block}
@@ -247,6 +254,7 @@ body.arch-inline .arch-view svg{min-width:620px}
 .uxb-edge.is-hidden-planned,.uxb-label.is-hidden-planned{display:none}
 .uxb-part.is-hidden-internals{display:none}
 .uxb-node.is-selected .uxb-node-frame{stroke:var(--arch-primary)!important;stroke-width:2.6px!important}
+.uxb-node.has-drilldown:hover .uxb-node-frame{stroke:var(--arch-primary)!important}
 .uxb-edge.is-hit path{stroke-width:2.4px!important}
 .arch-inspector{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:12.5px}
 .arch-insp-head{padding-bottom:8px;border-bottom:1px solid var(--arch-card-border)}
@@ -296,8 +304,13 @@ const RUNTIME_SCRIPT=`(function(){
   const VIEWS=window.__UMF_ARCH_VIEWS__||[];
   const MODE=window.__UMF_ARCH_MODE__||'standalone';
   let activeViewIndex=0,selectedId=null,hoveredId=null,showPlanned=true,showInternals=true,activeFlowId=null,activeStepId=null,activeInvariantId=null,themeMode='system';
+  let navStack=[];
   const viewEls=[...document.querySelectorAll('.arch-view')];
   const viewTabEls=[...document.querySelectorAll('[data-view-tab]')];
+  const canvasCard=document.querySelector?document.querySelector('.arch-canvas-card'):null;
+  const titleEl=document.getElementById('arch-title');
+  const subtitleEl=document.getElementById('arch-subtitle');
+  const breadcrumbsEl=document.getElementById('arch-breadcrumbs');
   const plannedToggle=document.getElementById('arch-toggle-planned');
   const internalsToggle=document.getElementById('arch-toggle-internals');
   const clearBtn=document.getElementById('arch-clear');
@@ -309,6 +322,24 @@ const RUNTIME_SCRIPT=`(function(){
   function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function currentView(){return VIEWS[activeViewIndex];}
   function currentSvg(){return viewEls[activeViewIndex]?.querySelector('svg');}
+  function findDrillIndex(target){return target?VIEWS.findIndex(v=>v.id===target||v.docId===target):-1;}
+
+  function renderBreadcrumbs(){
+    if(!breadcrumbsEl)return;
+    if(!navStack.length){breadcrumbsEl.hidden=true;breadcrumbsEl.innerHTML='';return;}
+    breadcrumbsEl.hidden=false;
+    const parts=navStack.map((vi,pos)=>'<button type="button" class="arch-crumb" data-crumb-pos="'+pos+'">'+(pos===0?'← ':'')+esc(VIEWS[vi].title)+'</button>');
+    parts.push('<span class="arch-crumb-current">'+esc(currentView().title)+'</span>');
+    breadcrumbsEl.innerHTML=parts.join('<span class="arch-crumb-sep">›</span>');
+    breadcrumbsEl.querySelectorAll('[data-crumb-pos]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const pos=Number(btn.getAttribute('data-crumb-pos'));
+        const target=navStack[pos];
+        navStack=navStack.slice(0,pos);
+        setView(target,{pushTrail:false});
+      });
+    });
+  }
 
   function applyTheme(mode){
     themeMode=mode==='light'||mode==='dark'?mode:'system';
@@ -533,7 +564,7 @@ const RUNTIME_SCRIPT=`(function(){
       }
     }
     document.querySelectorAll('[data-jump-view]').forEach(btn=>{
-      btn.addEventListener('click',()=>setView(Number(btn.getAttribute('data-jump-view'))));
+      btn.addEventListener('click',()=>setView(Number(btn.getAttribute('data-jump-view')),{pushTrail:true}));
     });
   }
 
@@ -600,9 +631,17 @@ const RUNTIME_SCRIPT=`(function(){
     });
   }
 
-  function bindSvg(svg){
+  function bindSvg(svg,viewIndex){
+    const view=VIEWS[viewIndex];
     svg.querySelectorAll('.uxb-node').forEach(node=>{
       const id=node.dataset.id;
+      const meta=view?.nodes?.[id];
+      const drillIndex=findDrillIndex(meta?.drilldown);
+      if(drillIndex>=0){
+        node.classList.add('has-drilldown');
+        node.dataset.drilldown=String(drillIndex);
+        node.addEventListener('dblclick',ev=>{ev.preventDefault();setView(drillIndex,{pushTrail:true});});
+      }
       node.setAttribute('tabindex','0');
       node.setAttribute('role','button');
       node.addEventListener('mouseenter',()=>{hoveredId=id;applyHighlight();});
@@ -612,17 +651,24 @@ const RUNTIME_SCRIPT=`(function(){
     });
   }
 
-  function setView(idx,preserve){
+  function setView(idx,opts){
+    const preserve=typeof opts==='boolean'?opts:Boolean(opts&&opts.preserve);
+    const pushTrail=typeof opts==='object'&&opts?opts.pushTrail:undefined;
+    if(pushTrail&&idx!==activeViewIndex)navStack=[...navStack,activeViewIndex];
+    else if(pushTrail===undefined&&!preserve)navStack=[];
     activeViewIndex=idx;
     if(!preserve){selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;}
     viewEls.forEach((el,i)=>el.classList.toggle('is-active',i===idx));
     viewTabEls.forEach((el,i)=>{el.classList.toggle('is-active',i===idx);el.setAttribute('aria-selected',String(i===idx));});
     const view=currentView();
+    if(titleEl)titleEl.textContent=view.title;
+    if(subtitleEl)subtitleEl.textContent=view.takeaway||view.question;
     if(plannedToggle){
       const wrap=plannedToggle.closest('label');
       if(wrap)wrap.hidden=!view.hasPlanned;
     }
-    renderInvariants();renderFlows();applyHighlight();syncQuery();
+    if(canvasCard)canvasCard.classList.toggle('is-overview',!showInternals);
+    renderBreadcrumbs();renderInvariants();renderFlows();applyHighlight();syncQuery();
   }
 
   const params=new URLSearchParams(location.search);
@@ -650,10 +696,10 @@ const RUNTIME_SCRIPT=`(function(){
     if(flow&&stepParam&&flow.steps.some(function(s){return s.id===stepParam;}))activeStepId=stepParam;
   }
 
-  viewEls.forEach(v=>{const s=v.querySelector('svg');if(s)bindSvg(s);});
+  viewEls.forEach((v,i)=>{const s=v.querySelector('svg');if(s)bindSvg(s,i);});
   viewTabEls.forEach(btn=>btn.addEventListener('click',()=>setView(Number(btn.getAttribute('data-view-tab')))));
   if(plannedToggle)plannedToggle.addEventListener('change',e=>{showPlanned=e.target.checked;applyHighlight();syncQuery();});
-  if(internalsToggle)internalsToggle.addEventListener('change',e=>{showInternals=e.target.checked;applyHighlight();syncQuery();});
+  if(internalsToggle)internalsToggle.addEventListener('change',e=>{showInternals=e.target.checked;if(canvasCard)canvasCard.classList.toggle('is-overview',!showInternals);applyHighlight();syncQuery();});
   document.querySelectorAll('[data-theme]').forEach(btn=>btn.addEventListener('click',()=>{applyTheme(btn.getAttribute('data-theme'));syncQuery();}));
   const downloadSvgBtn=document.getElementById('arch-download-svg');
   const downloadPngBtn=document.getElementById('arch-download-png');
@@ -695,14 +741,15 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  const primary=rendered[0]!;
  const pageTitle=options.title??primary.summary.title;
  const anyPlanned=rendered.some(r=>r.runtime.hasPlanned);
+ const anyParts=rendered.some(r=>r.svg.includes('class="uxb-part"'));
  const viewTabs=rendered.length>1
   ?`<div class="arch-tabs" role="tablist">${rendered.map((r,i)=>`<button type="button" role="tab" aria-selected="${i===0}" class="arch-tab${i===0?' is-active':''}" data-view-tab="${i}">${esc(r.summary.title)}</button>`).join('')}</div>`
   :`<div style="font-weight:600;color:var(--arch-muted)">${esc(mode==='inline'?primary.summary.title:'Click any component to inspect · Hover to trace connections')}</div>`;
 
  const header=mode==='standalone'
-  ?`<header class="arch-header"><div><h1>${esc(pageTitle)}</h1><p>${esc(primary.visual.takeaway??primary.visual.question)}</p></div><div id="arch-invariants" class="arch-invariants"></div></header>`
+  ?`<header class="arch-header"><div><h1 id="arch-title">${esc(pageTitle)}</h1><p id="arch-subtitle">${esc(primary.visual.takeaway??primary.visual.question)}</p></div><div id="arch-invariants" class="arch-invariants"></div></header>`
   :'';
- const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${anyPlanned?'<label class="arch-check"><input id="arch-toggle-planned" type="checkbox" checked /> Planned / experimental</label>':''}<label class="arch-check"><input id="arch-toggle-internals" type="checkbox" checked /> Internals</label><div class="arch-theme" role="group" aria-label="Theme"><button type="button" class="arch-btn" data-theme="light" aria-pressed="false">Light</button><button type="button" class="arch-btn" data-theme="dark" aria-pressed="false">Dark</button><button type="button" class="arch-btn is-active" data-theme="system" aria-pressed="true">System</button></div><details class="arch-download" id="arch-download"><summary class="arch-btn">Download</summary><div class="arch-download-menu" role="menu"><button type="button" class="arch-btn" id="arch-download-svg" role="menuitem">Download SVG</button><button type="button" class="arch-btn" id="arch-download-png" role="menuitem">Download PNG</button><button type="button" class="arch-btn" id="arch-download-pptx" role="menuitem">Download PPTX</button></div></details><button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div>`;
+ const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${anyPlanned?'<label class="arch-check"><input id="arch-toggle-planned" type="checkbox" checked /> Planned / experimental</label>':''}<label class="arch-check"><input id="arch-toggle-internals" type="checkbox" checked /> Internals</label><div class="arch-theme" role="group" aria-label="Theme"><button type="button" class="arch-btn" data-theme="light" aria-pressed="false">Light</button><button type="button" class="arch-btn" data-theme="dark" aria-pressed="false">Dark</button><button type="button" class="arch-btn is-active" data-theme="system" aria-pressed="true">System</button></div><details class="arch-download" id="arch-download"><summary class="arch-btn">Download</summary><div class="arch-download-menu" role="menu"><button type="button" class="arch-btn" id="arch-download-svg" role="menuitem">Download SVG</button><button type="button" class="arch-btn" id="arch-download-png" role="menuitem">Download PNG</button><button type="button" class="arch-btn" id="arch-download-pptx" role="menuitem">Download PPTX</button></div></details><button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div><nav id="arch-breadcrumbs" class="arch-breadcrumbs" aria-label="Drilldown path" hidden></nav>`;
  const canvas=`<div class="arch-canvas-card">${rendered.map((r,i)=>`<div class="arch-view${i===0?' is-active':''}" data-view-index="${i}">${r.svg.trim()}</div>`).join('')}</div>`;
  const main=mode==='standalone'
   ?`<div class="arch-main has-inspector">${canvas}<aside id="arch-inspector" class="arch-inspector" aria-live="polite"></aside></div><section id="arch-flows" class="arch-flows" hidden></section>`
