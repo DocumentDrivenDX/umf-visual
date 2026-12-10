@@ -6,7 +6,8 @@ const siteRoot=resolve('dist-site');
 const baseUrl='https://umf.local/evidence.html';
 const catalog=await Bun.file(join(siteRoot,'catalog.json')).json() as {schemaVersion:number;items:Array<any>;language:any};
 if(catalog.schemaVersion!==1||!Array.isArray(catalog.items)||catalog.items.length!==53)throw new Error('Profile UI acceptance requires the current 53-example catalog. Build the catalog first.');
-const forms=catalog.language?.forms?.kinds?.flatMap((entry:any)=>entry.forms.map((form:string)=>`${entry.kind}/${form}`))||[];
+// flow/architecture has no qualified native interchange, so it has no catalog example or profile evidence.
+const forms=(catalog.language?.forms?.kinds?.flatMap((entry:any)=>entry.forms.map((form:string)=>`${entry.kind}/${form}`))||[]).filter((form:string)=>form!=='flow/architecture');
 if(forms.length!==22)throw new Error(`Expected the 22 canonical kind/form combinations, found ${forms.length}.`);
 const hasNativeRender=(render:any)=>Boolean(render?.ok&&render.svgPath&&/^[a-f0-9]{64}$/.test(render.svgSha256||''));
 const fullNativeClean=(render:any)=>hasNativeRender(render)&&!(render.nativeDiagnostics?.length);

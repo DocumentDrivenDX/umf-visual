@@ -889,7 +889,9 @@ wraps one or more `flow/architecture` SVGs in a self-contained, dependency-free,
 light/dark-themeable HTML page (`mode: 'standalone'`, with header invariant pills,
 side component inspector, and named flow switcher) or compact widget
 (`mode: 'inline'`, with view tabs, on-focus label pills,
-and bottom dependency detail strip). The page reads and writes `view`, `flow`,
+and bottom dependency detail strip). Both modes show the active view's title and
+takeaway, and a node whose `drilldown` opens another bundled view carries a corner
+mark (↗). The page reads and writes `view`, `flow`,
 `step`, `internals` (`0` or `1`), `planned` (`0` or `1`, the `planned` maturity
 stage), `hide` (comma-separated other maturity stages), `details` (`0` for compact canvas), and `theme` (`light` or
 `dark`) on the query string with `history.replaceState`, so a link opens that view,
@@ -908,7 +910,7 @@ red and dashed. The slide title and subtitle are the view title and takeaway. Sp
 notes list `view.omissions` and each node summary.
 Both modes offer a maturity filter (one checkbox per stage present
 in the active view, with a live count; turning a stage off hides matching nodes,
-parts, and edges and collapses a zone whose nodes are all hidden), a compact-canvas
+parts, edges, and edges that end on a hidden part, and collapses a zone whose nodes are all hidden), a compact-canvas
 toggle that hides node detail text on the drawing while the inspector keeps it,
 and clickable source-link chips (`target="_blank"` `rel="noopener noreferrer"`)
 for the selected node and its visible incident edges. An address that is not an
