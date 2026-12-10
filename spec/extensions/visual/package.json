@@ -74,7 +74,9 @@
           "operator",
           "user",
           "data",
-          "executive"
+          "executive",
+          "architect",
+          "security"
         ]
       },
       "source": {
@@ -175,6 +177,44 @@
           "decided",
           "unknown"
         ]
+      },
+      "maturity": {
+        "enum": [
+          "ga",
+          "public-preview",
+          "beta",
+          "private-preview",
+          "open",
+          "planned"
+        ],
+        "description": "Feature maturity stage. Distinct from status, which records decision certainty. An interactive architecture viewer normalizes a statusLabel that names a stage, and normalizes an edge whose status is decided, placeholder, or unknown to planned when no stage is named."
+      },
+      "link": {
+        "type": "object",
+        "required": [
+          "label",
+          "href"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "href": {
+            "type": "string",
+            "minLength": 1,
+            "description": "http(s) or mailto URL, or a same-site path. Interactive viewers open it in a new tab."
+          },
+          "kind": {
+            "enum": [
+              "doc",
+              "adr",
+              "evidence",
+              "repo"
+            ]
+          }
+        },
+        "description": "A source that grounds a component or relationship: documentation, an architecture decision, evidence, or a repository."
       },
       "emphasis": {
         "enum": [
@@ -407,6 +447,9 @@
             "type": "string",
             "minLength": 1
           },
+          "maturity": {
+            "$ref": "#/$defs/maturity"
+          },
           "summary": {
             "type": "string",
             "minLength": 1
@@ -430,6 +473,14 @@
             "type": "string",
             "minLength": 1,
             "description": "Identifier of another visual that expands this node at a finer zoom level."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/link"
+            },
+            "minItems": 1,
+            "description": "Sources that ground this component."
           }
         }
       },
@@ -572,6 +623,9 @@
             "type": "string",
             "minLength": 1
           },
+          "maturity": {
+            "$ref": "#/$defs/maturity"
+          },
           "summary": {
             "type": "string",
             "minLength": 1
@@ -590,6 +644,14 @@
               "minLength": 1
             },
             "minItems": 1
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/link"
+            },
+            "minItems": 1,
+            "description": "Sources that ground this relationship."
           }
         }
       },
@@ -682,6 +744,9 @@
           },
           "status": {
             "$ref": "#/$defs/status"
+          },
+          "maturity": {
+            "$ref": "#/$defs/maturity"
           },
           "emphasis": {
             "$ref": "#/$defs/emphasis"

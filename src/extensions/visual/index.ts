@@ -37,6 +37,8 @@ export const visualForms={
  metric:['stat','bar','line','meter']
 } as const satisfies Record<VisualKind,readonly VisualForm[]>;
 export type VisualStatus=VisualDefs['status'];
+export type VisualMaturity=VisualDefs['maturity'];
+export type VisualLink=VisualDefs['link'];
 export type VisualEmphasis=VisualDefs['emphasis'];
 export type VisualRole=NonNullable<VisualDefs['node']['role']>;
 export type VisualEvidence=VisualDefs['evidence'][number];

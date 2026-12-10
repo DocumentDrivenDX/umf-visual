@@ -2,6 +2,8 @@
 import {describe,expect,it} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import {SaxesParser} from 'saxes';
+import {chromium} from 'playwright';
+import {resolveArchitectureMaturity} from '../../src/presentation/architecture-maturity';
 import type {Document} from '@umf/core';
 import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
 import {buildArchitecturePptx,renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitecturePptxModel,type ArchitectureSvgResult} from '../../src/presentation';
@@ -274,8 +276,23 @@ describe('architecture SVG',()=>{
   expect(inline.html).toContain('class="arch-inline"');
   expect(inline.html).toContain('data-view-tab="0"');
   expect(inline.html).toContain('data-view-tab="1"');
-  expect(inline.html).toContain('arch-toggle-planned');
+  expect(inline.html).toContain('id="arch-maturity"');
+  expect(inline.html).toContain('id="arch-toggle-compact-canvas"');
+  expect(inline.html).toContain('Compact canvas');
+  expect(inline.html).toContain('target="_blank"');
+  expect(inline.html).toContain('rel="noopener noreferrer"');
+  expect(inline.html).toContain('https://example.com/arras');
+  expect(inline.html).toContain('class="uxb-node-detail"');
+  expect(inline.html).toContain('class="uxb-maturity"');
+  expect(inline.html).not.toContain('arch-toggle-planned');
   expect(inline.html).not.toContain('<script src=');
+  // The first view's menu lists only stages that view contains, with a live count of nodes, parts, and edges.
+  expect(stageCount(inline.html,'ga')).toBe('2');
+  expect(stageCount(inline.html,'public-preview')).toBe('1');
+  expect(stageCount(inline.html,'beta')).toBe('2');
+  expect(stageCount(inline.html,'private-preview')).toBe('1');
+  expect(stageCount(inline.html,'open')).toBe('1');
+  expect(stageCount(inline.html,'planned')).toBe('4');
 
   const standalone=renderArchitectureHtml(telemetry(),{mode:'standalone'});
   expect(standalone.ok).toBe(true);if(!standalone.ok)throw new Error();
@@ -288,7 +305,14 @@ describe('architecture SVG',()=>{
   expect(standalone.html).toContain('id="arch-title"');
   expect(standalone.html).toContain('PostgreSQL Only');
   expect(standalone.html).toContain('1. Event Ingestion');
+  expect(standalone.html).toContain('https://example.com/telemetry/producers');
   expect(standalone.html).not.toContain('<script src=');
+  expect(stageCount(standalone.html,'ga')).toBe('2');
+  expect(stageCount(standalone.html,'public-preview')).toBe('1');
+  expect(stageCount(standalone.html,'beta')).toBe('1');
+  expect(stageCount(standalone.html,'private-preview')).toBe('1');
+  expect(stageCount(standalone.html,'open')).toBe('2');
+  expect(stageCount(standalone.html,'planned')).toBe('1');
  });
  it('exposes theme, internals, and download controls and keeps theme classes to color variables',()=>{
   for(const mode of ['inline','standalone'] as const){
@@ -358,7 +382,7 @@ describe('architecture SVG',()=>{
   expect(html).toContain("params.get('theme')");
   expect(html).toContain('getComputedStyle(document.body)');
   expect(html).toContain("querySelectorAll('.uxb-part')");
-  expect(html).toContain("querySelectorAll('.is-hidden-planned')");
+  expect(html).toContain("querySelectorAll('.is-hidden-maturity,.uxb-group.is-collapsed')");
   expect(html).toContain('new XMLSerializer()');
   expect(html).toContain("createElement('canvas')");
   expect(html).toContain('const scale=2');
@@ -373,7 +397,7 @@ describe('architecture SVG',()=>{
   expect(opened.tabs[1]!.getAttribute('aria-selected')).toBe('true');
   expect(opened.views[1]!.className).toContain('is-active');
   expect(opened.internals.checked).toBe(false);
-  expect(opened.planned.checked).toBe(false);
+  expect(opened.replaced).toEqual([]);
   expect(opened.themes.find(b=>b.getAttribute('data-theme')==='dark')!.getAttribute('aria-pressed')).toBe('true');
   expect(opened.themes.find(b=>b.getAttribute('data-theme')==='system')!.className).not.toContain('is-active');
   expect(opened.flows.innerHTML).toContain('data-flow-pick="flow-agent-edit"');
@@ -386,7 +410,6 @@ describe('architecture SVG',()=>{
   const fresh=bootArchitecture(html,'');
   expect(fresh.body.className).toBe('arch-standalone');
   expect(fresh.internals.checked).toBe(true);
-  expect(fresh.planned.checked).toBe(true);
   expect(fresh.views[0]!.className).toContain('is-active');
   expect(fresh.flows.innerHTML).not.toContain('arch-step is-active');
   const freshUrl=new URL(fresh.replaced.at(-1)!,'https://example.test');
@@ -401,7 +424,6 @@ describe('architecture SVG',()=>{
   expect(ignored.views[0]!.className).toContain('is-active');
   expect(ignored.body.className).toBe('arch-standalone');
   expect(ignored.internals.checked).toBe(true);
-  expect(ignored.planned.checked).toBe(true);
   expect(ignored.clear.hidden).toBe(true);
   const ignoredUrl=new URL(ignored.replaced.at(-1)!,'https://example.test');
   expect(ignoredUrl.searchParams.get('view')).toBe('aiq-studio-ecosystem');
@@ -417,8 +439,6 @@ describe('architecture SVG',()=>{
    expect(state.location.search).toContain('view=aiq-studio-internals');
    state.internals.listeners.change!.forEach(fn=>fn({target:{checked:false}}));
    expect(new URLSearchParams(state.location.search).get('internals')).toBe('0');
-   state.planned.listeners.change!.forEach(fn=>fn({target:{checked:false}}));
-   expect(new URLSearchParams(state.location.search).get('planned')).toBe('0');
   });
   expect(byDoc.body.className.split(/\s+/)).toContain('theme-dark');
  });
@@ -446,6 +466,125 @@ describe('architecture SVG',()=>{
    expect(box.x+box.w,'box '+box.id+' clipped right').toBeLessThanOrEqual(res.layout.width);
   }
  });
+ it('normalizes statusLabel and edge status into maturity and keeps an explicit stage',()=>{
+  const v:Visual={
+   id:'norm',kind:'flow',form:'architecture',question:'q',audience:'architect',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[
+    {id:'a',label:'Arras',detail:'Ontology API',group:'z',provider:'custom',statusLabel:'Beta (0.x)',parts:[{id:'p',label:'Read',detail:'Weft',maturity:'public-preview'}]},
+    {id:'b',label:'Truss',detail:'Graph store',group:'z',statusLabel:'Experimental (umf-truss)',maturity:'ga',links:[{label:'Repo',href:'https://example.com/repo',kind:'repo'}]}
+   ],
+   edges:[
+    {id:'a--b',from:'a',to:'b',label:'roadmap',status:'decided'},
+    {id:'b--a',from:'b',to:'a',label:'stable',status:'built',maturity:'open'}
+   ]
+  };
+  const r=draw(createVisualDocument(v,'test:norm','1.5.0'));
+  wellFormed(r.svg);
+  expect(r.svg).toMatch(/data-id="a"[^>]*data-maturity="beta"/);
+  expect(r.svg).toMatch(/data-id="b"[^>]*data-maturity="ga"/);
+  expect(r.svg).toContain('data-maturity="public-preview"');
+  expect(r.svg).toMatch(/data-id="a--b"[^>]*data-maturity="planned"/);
+  expect(r.svg).toMatch(/data-id="b--a"[^>]*data-maturity="open"/);
+  expect(r.svg).toContain('class="uxb-node-detail"');
+  expect(r.svg).toContain('>GA<');
+  expect(r.omissions.some(o=>o.sourcePath.endsWith('/nodes/1/links'))).toBe(true);
+ });
+ it('does not read a negated or pending label as GA',()=>{
+  for(const statusLabel of ['Pre-GA','Not yet GA','not generally available','Non-GA'])expect(resolveArchitectureMaturity({statusLabel})).toBeUndefined();
+  for(const statusLabel of ['GA','Generally available'])expect(resolveArchitectureMaturity({statusLabel})).toBe('ga');
+ });
+ it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
+  const ready=createVisualDocument({
+   id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',
+   groups:[{id:'live',label:'Live',role:'zone',tier:1},{id:'next',label:'Next',role:'zone',tier:2}],
+   nodes:[
+    {id:'api',label:'Public API',detail:'Request router and auth',group:'live',provider:'rust',maturity:'ga',parts:[{id:'auth',label:'Auth',detail:'OIDC',maturity:'beta'}],links:[{label:'API contract',href:'https://example.com/api',kind:'doc'},{label:'Bad',href:'javascript:alert(1)',kind:'doc'}]},
+    {id:'draft',label:'Draft gateway',detail:'Not shipped',group:'next',provider:'custom',maturity:'planned',links:[{label:'Gateway ADR',href:'https://example.com/adr/gateway',kind:'adr'}]}
+   ],
+   edges:[{id:'api--draft',from:'api',to:'draft',label:'future hop',maturity:'planned',links:[{label:'Evidence log',href:'https://example.com/evidence/hop',kind:'evidence'}]}]
+  },'test:maturity','1.5.0');
+  const openOnly=createVisualDocument({
+   id:'open-only',kind:'flow',form:'architecture',title:'Open only',question:'What is open?',audience:'architect',
+   groups:[{id:'z',label:'Shared',role:'zone',tier:1}],
+   nodes:[{id:'lib',label:'Open library',detail:'Published sources',group:'z',provider:'rust',maturity:'open'}]
+  },'test:open','1.5.0');
+  const pageHtml=renderArchitectureHtml([ready,openOnly],{mode:'standalone'});
+  expect(pageHtml.ok).toBe(true);if(!pageHtml.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const page=await browser.newPage({viewport:{width:1400,height:900}});
+   await page.setContent(pageHtml.html,{waitUntil:'load'});
+   await page.locator('#arch-maturity > summary').click();
+   const panel=page.locator('#arch-maturity-panel');
+   const panelText=async()=>await panel.innerText();
+   expect(await panelText()).toContain('GA');
+   expect(await panelText()).toContain('Beta');
+   expect(await panelText()).toContain('Planned');
+   expect(await panelText()).not.toContain('Public preview');
+   expect(stageCount(await panel.innerHTML(),'ga')).toBe('1');
+   expect(stageCount(await panel.innerHTML(),'beta')).toBe('1');
+   expect(stageCount(await panel.innerHTML(),'planned')).toBe('2');
+   await page.locator('.uxb-node[data-id="api"]').click();
+   const contract=page.locator('#arch-inspector a.arch-link',{hasText:'API contract'});
+   expect(await contract.getAttribute('href')).toBe('https://example.com/api');
+   expect(await contract.getAttribute('target')).toBe('_blank');
+   expect(await contract.getAttribute('rel')).toBe('noopener noreferrer');
+   const evidence=page.locator('#arch-inspector a.arch-link',{hasText:'Evidence log'});
+   expect(await evidence.getAttribute('target')).toBe('_blank');
+   expect(await evidence.getAttribute('rel')).toBe('noopener noreferrer');
+   expect(await page.locator('#arch-inspector a',{hasText:'Bad'}).count()).toBe(0);
+   expect(await page.locator('#arch-inspector .arch-chip',{hasText:'Bad'}).count()).toBe(1);
+   await page.locator('#arch-toggle-compact-canvas').check();
+   expect(await page.locator('.uxb-node[data-id="api"] .uxb-node-detail').first().isHidden()).toBe(true);
+   expect(await page.locator('.uxb-node[data-id="api"] .uxb-maturity').isVisible()).toBe(true);
+   expect(await page.locator('.uxb-node[data-id="api"]').textContent()).toContain('Public API');
+   expect(await page.locator('.uxb-part[data-id="auth"]').textContent()).toContain('OIDC');
+   expect(await page.locator('#arch-inspector').innerText()).toContain('Request router and auth');
+   await page.locator('[data-maturity-stage="planned"]').uncheck();
+   expect(await page.locator('.uxb-node[data-id="draft"]').isHidden()).toBe(true);
+   expect(await page.locator('.uxb-edge[data-id="api--draft"]').isHidden()).toBe(true);
+   expect(await page.locator('.uxb-group[data-id="next"]').isHidden()).toBe(true);
+   expect(await page.locator('.uxb-node[data-id="api"]').isVisible()).toBe(true);
+   expect(await page.locator('#arch-inspector a',{hasText:'Evidence log'}).count()).toBe(0);
+   expect(await contract.isVisible()).toBe(true);
+   await page.locator('[data-maturity-stage="beta"]').uncheck();
+   expect(await page.locator('.uxb-part[data-id="auth"]').isHidden()).toBe(true);
+   expect(await page.locator('.uxb-node[data-id="api"]').isVisible()).toBe(true);
+   await page.locator('[data-view-tab="1"]').click();
+   expect(await panel.innerText()).toContain('Open');
+   expect(await panel.innerText()).not.toContain('GA');
+   expect(stageCount(await panel.innerHTML(),'open')).toBe('1');
+   const inline=renderArchitectureHtml(ready,{mode:'inline'});
+   expect(inline.ok).toBe(true);if(!inline.ok)throw new Error();
+   await page.setContent(inline.html,{waitUntil:'load'});
+   await page.locator('.uxb-node[data-id="api"]').click();
+   const stripLink=page.locator('#arch-detail-text a.arch-link',{hasText:'API contract'});
+   expect(await stripLink.getAttribute('href')).toBe('https://example.com/api');
+   expect(await stripLink.getAttribute('target')).toBe('_blank');
+   expect(await stripLink.getAttribute('rel')).toBe('noopener noreferrer');
+   // Filter state travels on a share link and applies to the SVG download.
+   await page.route('https://arch.test/**',route=>route.fulfill({contentType:'text/html',body:pageHtml.html}));
+   await page.goto('https://arch.test/page.html?planned=0&hide=beta&details=0');
+   expect(await page.locator('.uxb-node[data-id="draft"]').isHidden()).toBe(true);
+   expect(await page.locator('.uxb-part[data-id="auth"]').isHidden()).toBe(true);
+   expect(await page.locator('#arch-toggle-compact-canvas').isChecked()).toBe(true);
+   await page.locator('#arch-download > summary').click();
+   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#arch-download-svg').click()]);
+   const exported=readFileSync(await download.path(),'utf8');
+   expect(exported).toContain('Public API');
+   for(const gone of ['Draft gateway','OIDC','Request router'])expect(exported).not.toContain(gone);
+   await page.locator('#arch-download > summary').click();
+   const [deck]=await Promise.all([page.waitForEvent('download'),page.locator('#arch-download-pptx').click()]);
+   const slides=readFileSync(await deck.path()).toString('latin1');
+   expect(slides).toContain('name="node:api"');
+   expect(slides).not.toContain('name="node:draft"');
+   expect(slides).not.toContain('name="zone:next"');
+   expect(slides).not.toContain('name="part:auth"');
+  }finally{
+   await browser.close();
+  }
+ },45_000);
 });
 
 describe('architecture PPTX download',()=>{
@@ -534,7 +673,7 @@ interface ArchBootEl{
 }
 interface ArchBoot{
  body:ArchBootEl;views:ArchBootEl[];tabs:ArchBootEl[];themes:ArchBootEl[];
- planned:ArchBootEl;internals:ArchBootEl;clear:ArchBootEl;flows:ArchBootEl;
+ internals:ArchBootEl;clear:ArchBootEl;flows:ArchBootEl;
  replaced:string[];location:{search:string;pathname:string;hash:string};
 }
 /** Run the generated page scripts against a small DOM and return the settled share state. */
@@ -572,8 +711,6 @@ function bootArchitecture(html:string,search:string,interact?:(state:ArchBoot)=>
  const views=Array.from({length:viewCount},(_,i)=>makeEl({className:i===0?'arch-view is-active':'arch-view',query:sel=>sel==='svg'?{querySelectorAll:()=>[]}:null}));
  const tabs=Array.from({length:(html.match(/data-view-tab="/g)||[]).length},(_,i)=>makeEl({className:'arch-tab'+(i===0?' is-active':''),attributes:{'data-view-tab':String(i),'aria-selected':i===0?'true':'false'}}));
  const themes=['light','dark','system'].map(mode=>makeEl({className:'arch-btn'+(mode==='system'?' is-active':''),attributes:{'data-theme':mode,'aria-pressed':mode==='system'?'true':'false'}}));
- const plannedLabel=makeEl({className:'arch-check'});
- const planned=makeEl({id:'arch-toggle-planned',checked:true,parentElement:plannedLabel});
  const internals=makeEl({id:'arch-toggle-internals',checked:true});
  const clear=makeEl({id:'arch-clear'});
  const inspector=makeEl({id:'arch-inspector'});
@@ -581,7 +718,7 @@ function bootArchitecture(html:string,search:string,interact?:(state:ArchBoot)=>
  const invariants=makeEl({id:'arch-invariants'});
  const body=makeEl({className:html.includes('class="arch-inline"')?'arch-inline':'arch-standalone'});
  const byId:Record<string,ReturnType<typeof makeEl>>={
-  'arch-toggle-planned':planned,'arch-toggle-internals':internals,'arch-clear':clear,'arch-inspector':inspector,'arch-flows':flows,'arch-invariants':invariants
+  'arch-toggle-internals':internals,'arch-clear':clear,'arch-inspector':inspector,'arch-flows':flows,'arch-invariants':invariants
  };
  const previous={document:globalThis.document,location:globalThis.location,history:globalThis.history,window:globalThis.window};
  const replaced:string[]=[];
@@ -610,7 +747,7 @@ function bootArchitecture(html:string,search:string,interact?:(state:ArchBoot)=>
    location.hash=hash;
   }} as unknown as History;
   for(const source of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(source[1]!)();
-  const state:ArchBoot={body,views,tabs,themes,planned,internals,clear,flows,replaced,location};
+  const state:ArchBoot={body,views,tabs,themes,internals,clear,flows,replaced,location};
   interact?.(state);
   return state;
  }finally{
@@ -620,3 +757,6 @@ function bootArchitecture(html:string,search:string,interact?:(state:ArchBoot)=>
   globalThis.window=previous.window;
  }
 }
+
+
+const stageCount=(html:string,stage:string)=>new RegExp(`data-maturity-stage="${stage}"[^>]*>[\\s\\S]*?<span class="arch-count">(\\d+)</span>`).exec(html)?.[1];

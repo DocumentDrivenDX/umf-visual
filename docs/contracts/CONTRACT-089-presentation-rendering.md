@@ -874,30 +874,39 @@ Layout rules (normative for this renderer):
    `s3`, `kafka`, `rust`, `umf`, `external`, `user`, falling back to `node.role`
    when no providers are declared). `staticColors: false` emits CSS custom
    properties with hex fallbacks; semantic `data-*` attributes (`data-id`,
-   `data-role`, `data-status`, `data-from`, `data-to`, `data-edge`, `data-reveal`)
-   allow interactive shells to attach without scraping geometry. The legend lists
-   only what the drawing uses.
+   `data-role`, `data-status`, `data-maturity`, `data-from`, `data-to`, `data-edge`,
+   `data-reveal`) allow interactive shells to attach without scraping geometry. A
+   resolved `maturity` also draws a short white indicator on the node. Source
+   `links` are omitted from the static drawing. The legend lists only what the
+   drawing uses.
 
 `renderArchitectureHtml(document | documents[], {mode?, width?, compact?, edgeLabels?, showTitle?, title?})`
 wraps one or more `flow/architecture` SVGs in a self-contained, dependency-free,
 light/dark-themeable HTML page (`mode: 'standalone'`, with header invariant pills,
 side component inspector, and named flow switcher) or compact widget
-(`mode: 'inline'`, with view tabs, planned-edge filter toggle, on-focus label pills,
+(`mode: 'inline'`, with view tabs, on-focus label pills,
 and bottom dependency detail strip). The page reads and writes `view`, `flow`,
-`step`, `internals` (`0` or `1`), `planned` (`0` or `1`), and `theme` (`light` or
+`step`, `internals` (`0` or `1`), `planned` (`0` or `1`, the `planned` maturity
+stage), `hide` (comma-separated other maturity stages), `details` (`0` for compact canvas), and `theme` (`light` or
 `dark`) on the query string with `history.replaceState`, so a link opens that view,
 walkthrough step, and detail level. Light, Dark, and System set or clear
 `theme-light` / `theme-dark` on `body`; those classes override `--arch-*` and
 `--umf-arch-*` and do not change layout. A Download menu in `.arch-controls` saves
 the active view as SVG, with theme colors inlined from the active `body` and hidden
-`.uxb-part` and `.is-hidden-planned` elements removed, or as a PNG drawn from that
+parts, maturity-filtered elements, and compacted detail text removed, or as a PNG drawn from that
 SVG on an offscreen canvas at twice the diagram resolution, or as an editable `.pptx`. The PPTX action
 writes the active view's rendered layout to a `.pptx` in the browser with a stored-ZIP
 writer and no network or runtime library. Zones, boxes, composite parts, orthogonal
-edge segments, arrowheads, edge pills, and the legend become editable DrawingML shapes.
+edge segments, arrowheads, edge pills, and the legend become editable DrawingML shapes, following the maturity filter and compact canvas.
 Colors follow the page theme (the Light or Dark choice, else the system preference), including each provider palette entry.
 Planned, decided, and unknown items keep dashed borders, and `forbidden` edges stay
 red and dashed. The slide title and subtitle are the view title and takeaway. Speaker
 notes list `view.omissions` and each node summary.
+Both modes offer a maturity filter (one checkbox per stage present
+in the active view, with a live count; turning a stage off hides matching nodes,
+parts, and edges and collapses a zone whose nodes are all hidden), a compact-canvas
+toggle that hides node detail text on the drawing while the inspector keeps it,
+and clickable source-link chips (`target="_blank"` `rel="noopener noreferrer"`)
+for the selected node and its visible incident edges.
 
 The same document always produces the same bytes.
