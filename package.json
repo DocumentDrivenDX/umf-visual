@@ -96,7 +96,7 @@
     "build:reviews": "bun scripts/reviews/build.ts"
   },
   "dependencies": {
-    "@umf/core": "https://github.com/DocumentDrivenDX/umf/releases/download/umf-v0.5.7/umf-sdk.tgz",
+    "@umf/core": "npm:@documentdrivendx/umf-core@0.10.18",
     "fflate": "0.8.2",
     "saxes": "6.0.0"
   },

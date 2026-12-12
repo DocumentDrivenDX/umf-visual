@@ -21,15 +21,18 @@ payload, native source and rendered output for each target.
 | PowerPoint, Google Slides, Miro editable adapters | Experimental: planning and import code is unit-tested; no CI job drives a live host |
 
 Native interchange is bounded: unsupported content produces located diagnostics instead of silent loss, and
-retained native source is kept alongside the document. Core comes from the UMF SDK (`@umf/core`, pinned to the
-`umf-v0.5.7` release tarball in this version) through its public API only.
+retained native source is kept alongside the document. Core comes from the UMF SDK (`@umf/core`, which is
+`@documentdrivendx/umf-core` 0.10.18 from the `umf-v0.10.18` release) through its public API only. Node and Bun
+use the native addon. Browsers use the WASM build in that package.
 
 ## Install
 
 ```sh
-npm install ./documentdrivendx-umf-visual-0.11.0.tgz \
-  https://github.com/DocumentDrivenDX/umf/releases/download/umf-v0.5.7/umf-sdk.tgz
+npm install ./documentdrivendx-umf-visual-0.11.0.tgz
 ```
+
+That install also fetches `@umf/core` from `@documentdrivendx/umf-core` 0.10.18. The package includes native
+addons for Linux x64, Linux arm64 and macOS arm64, and a browser WASM build.
 
 Download the tarball and `SHA256SUMS` from the release page. Each release is built, smoke-installed in a fresh
 project and attested by `release.yml`.

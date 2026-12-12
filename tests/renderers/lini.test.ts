@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import pin from '../../spec/interchange/lini-runtime.json';
+import {umfBrowserWasmResponse} from '../../scripts/umf-browser-wasm';
 
 const runtimeDirectory=process.env.LINI_RUNTIME_DIR??'.cache/lini';
 const mime:Record<string,string>={'.js':'text/javascript;charset=utf-8','.wasm':'application/wasm','.html':'text/html;charset=utf-8'};
@@ -24,6 +25,7 @@ test('the public Lini renderer uses pinned browser assets, preserves rich cases,
  const server=Bun.serve({hostname:'localhost',port:0,async fetch(request){
   const path=new URL(request.url).pathname;
   if(path==='/app.js')return new Response(app,{headers:{'content-type':'text/javascript;charset=utf-8'}});
+  const coreWasm=umfBrowserWasmResponse(path);if(coreWasm)return coreWasm;
   if(path==='/')return new Response('<!doctype html><meta charset="utf-8"><title>Lini renderer consumer</title><script type="module" src="/app.js"></script>',{headers:{'content-type':'text/html;charset=utf-8'}});
   const match=/^\/(?:(alternate|tampered|tampered-js)\/)?lini-runtime\/([^/]+)$/u.exec(path);
   if(match){
@@ -177,6 +179,7 @@ test('the public renderer runs in a same-origin module worker behind a strict pa
   if(path==='/')return new Response('<!doctype html><meta charset="utf-8"><title>Worker renderer</title><script type="module" src="/page.js"></script>',{headers:{'content-type':'text/html;charset=utf-8','content-security-policy':pageCsp}});
   if(path==='/page.js')return new Response(pageJs,{headers:{'content-type':'text/javascript;charset=utf-8'}});
   if(path==='/worker.js')return new Response(workerJs,{headers:{'content-type':'text/javascript;charset=utf-8','content-security-policy':workerCsp}});
+  const coreWasm=umfBrowserWasmResponse(path);if(coreWasm)return coreWasm;
   const match=/^\/lini-runtime\/([^/]+)$/u.exec(path);
   if(match){const bytes=assets.get(match[1]!);if(!bytes)return new Response('Not found',{status:404});return new Response(bytes,{headers:{'content-type':match[1]!.endsWith('.wasm')?'application/wasm':'text/javascript;charset=utf-8'}});}
   return new Response('Not found',{status:404});

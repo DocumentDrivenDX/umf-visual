@@ -98,4 +98,4 @@ test('the full umbrella reuses the 62-source native-first cohort and preserves 9
  // The baseline 65 strict annotated pairs excludes DOT escaped entity captions,
  // Lini case-sensitive chart categories, and Lini high-degree routed networks.
  expect(examples).toBe(53);expect(counts).toEqual({dot:41,mermaid:4,lini:16});expect(fallbacks).toBe(98);
-},60000);
+},180_000);

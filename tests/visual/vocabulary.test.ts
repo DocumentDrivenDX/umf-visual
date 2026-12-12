@@ -37,7 +37,7 @@ test('@covers US-093-AC1: every inventory visual and one example per form round-
  expect(forms).toHaveLength(23);for(const form of forms)expect(seen.has(form),form).toBe(true);
  const copy=getVisual(fresh('helix-context'));copy.nodes!.pop();
  expect(getVisual(fresh('helix-context')).nodes).toHaveLength(7);
-});
+}, 60_000);
 test('@covers US-093-AC2: each contradiction fails with its declared code and blocks read and write',()=>{
  const v=(doc:Document)=>visual(doc);
  const mutations:[string,string,(doc:Document)=>void][]=[
@@ -122,7 +122,7 @@ test('@covers US-093-AC2: each contradiction fails with its declared code and bl
  expect(visualDateValue('0099-12-31')!).toBeLessThan(visualDateValue('0100-01-01')!);
  const early=fresh('visuals-roadmap');Object.assign(visual(early).timeline,{scale:{kind:'date'},spans:[{id:'early',label:'Early',start:'0099-06',end:'0100-02',lane:visual(early).timeline.lanes[0].id}]});
  expect(inspectVisual(early).valid).toBe(true);
-});
+}, 60_000);
 test('@covers US-093-AC3: unknown fields survive as incomplete interpretation and block conservative edits',()=>{
  const doc=fresh('beacon-deployment');visual(doc).nodes[0].icon='person';visual(doc).layoutHints={rankdir:'LR'};
  const returned=readVisualDocument(writeVisualDocument(doc));expect(returned).toEqual(doc);

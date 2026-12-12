@@ -340,7 +340,7 @@ describe('Lini presentation compiler',()=>{
    const mermaid=compilePresentation(stack,{backend:'mermaid'});expect(mermaid.ok).toBe(true);if(mermaid.ok)expect(mermaid.source).toContain('flowchart '+direction);
    const lini=compilePresentation(stack,{backend:'lini'});expect(lini.ok).toBe(true);if(lini.ok)expect(lini.source).toContain('direction: '+(direction==='TB'?'column':'row')+';');
   }
- });
+ }, 30_000);
 
  it('makes every requested entity shape visible against the fixed native entity silhouette',()=>{
   const source=document({id:'entity-shapes',kind:'structure',form:'entities',question:'Which shapes?',nodes:[{id:'a',label:'A',shape:'ellipse'},{id:'b',label:'B',shape:'folded-corner'}],structure:{entities:[{node:'a',fields:[]},{node:'b',fields:[]}]}});

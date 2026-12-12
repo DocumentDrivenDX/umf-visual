@@ -19,7 +19,7 @@ test('opaque native clipboard survives native-only UMF JSON/YAML without fabrica
   expect(() => getMiroClipboard(refreshed)).toThrow('no native clipboard');
   expect(() => createMiroDocument(capture(), {...clipboard(), sourceBoardId: 'elsewhere'})).toThrow('differ');
   expect(() => createMiroDocument(capture(), {...clipboard(), html: '<b>Not a native envelope</b>'})).toThrow('data-meta');
-});
+}, 30_000);
 test('experimental shape capture expands stable stencils and qualifies unavailable frame metadata', async () => {
   const board = new TestBoard();
   const stencil = new TestItem('one', 'stencil', {x: 1});

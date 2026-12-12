@@ -3,6 +3,7 @@
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
+import {umfBrowserWasmResponse} from './umf-browser-wasm';
 
 const root = resolve(import.meta.dir, '..');
 const port = 4184;
@@ -25,6 +26,7 @@ const server = Bun.serve({hostname: '127.0.0.1', port, fetch(request) {
   if (path === '/app.js') return new Response(appJs, {headers: {'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store'}});
   if (path === '/cases.json') return Response.json(cases, {headers: {'cache-control': 'no-store'}});
   if (path === '/' || path === '/index.html') return new Response(html, {headers: {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}});
+  const coreWasm = umfBrowserWasmResponse(path); if (coreWasm) return coreWasm;
   return new Response('Not found', {status: 404});
 }});
 console.log(`Miro five-case cohort app: http://localhost:${server.port}/ (Miro Web SDK v2; no board writes until an explicit action)`);

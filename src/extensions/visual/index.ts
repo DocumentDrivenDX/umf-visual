@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {inspectVisual as inspectLegacy} from './legacy-1-0.js';
+import {inspectVisual as inspectLegacy, visualRegistry as visualRegistry10} from './legacy-1-0.js';
 import {visualRegistry as visualRegistry11, inspectVisual as inspectVisual11} from './legacy-1-1.js';
 import {visualRegistry as visualRegistry12, inspectVisual as inspectVisual12} from './legacy-1-2.js';
 import {visualRegistry as visualRegistry13, inspectVisual as inspectVisual13} from './legacy-1-3.js';
@@ -8,6 +8,7 @@ import {visualRegistry as visualRegistry15, inspectVisual as inspectVisual15} fr
 import legacyManifest from '../../../spec/extensions/visual/1.0.0/package.json';
 import manifest from '../../../spec/extensions/visual/package.json';
 import {Registry,validateDocument,copyJson,readDocument,writeDocument,UmfError,pointer,type Document,type Json,type Diagnostic,type ExtensionPackage,type Validation} from '@umf/core';
+import {checkDocument} from './document-check.js';
 import type {VisualDefs,VisualShape} from './generated';
 export const VISUAL_EXTENSION='umf.visual';
 // Preserve released authoring defaults; 1.1.0 is an explicit opt-in.
@@ -409,10 +410,37 @@ export function visualRegistry():Registry{return visualRegistry15().register(lat
 // Registration compiles the payload schema; the API reuses one registry, which nothing mutates after registration.
 let shared:Registry|undefined;
 const registry=()=>shared??=visualRegistry();
+// Each frozen package is compiled again on every check. A 1.0 document only needs the 1.0 registry;
+// compiling 1.1 through 1.6 beside it made catalogue validation several times slower and changed no diagnostic.
+const versionRegistries=new Map<string,Registry>();
+function registryFor(version:string|undefined):Registry{
+ if(version==='1.6.0'||version===undefined)return registry();
+ const cached=versionRegistries.get(version);
+ if(cached)return cached;
+ const created=version==='1.0.0'?visualRegistry10():version==='1.1.0'?visualRegistry11():version==='1.2.0'?visualRegistry12():version==='1.3.0'?visualRegistry13():version==='1.4.0'?visualRegistry14():version==='1.5.0'?visualRegistry15():undefined;
+ if(!created)return registry();
+ versionRegistries.set(version,created);
+ return created;
+}
 export function inspectVisual(document:Document):VisualInspection {
  const version=document.vocabularies[VISUAL_EXTENSION]?.version;
- const advice=version==='1.0.0'?inspectLegacy(document).advice:version==='1.1.0'?inspectVisual11(document).advice:version==='1.2.0'?inspectVisual12(document).advice:version==='1.3.0'?inspectVisual13(document).advice:version==='1.4.0'?inspectVisual14(document).advice:version==='1.5.0'?inspectVisual15(document).advice:advise(document.extensions?.[VISUAL_EXTENSION]);
- return {...validateDocument(document,registry()),advice};
+ // Each frozen package already validates with its own registry. Checking it again compiled that schema twice.
+ // Those packages stay byte-for-byte frozen, so a core numeric-profile throw is caught here.
+ try {
+  if(version==='1.0.0')return inspectLegacy(document);
+  if(version==='1.1.0')return inspectVisual11(document);
+  if(version==='1.2.0')return inspectVisual12(document);
+  if(version==='1.3.0')return inspectVisual13(document);
+  if(version==='1.4.0')return inspectVisual14(document);
+  if(version==='1.5.0')return inspectVisual15(document);
+  const advice=advise(document.extensions?.[VISUAL_EXTENSION]);
+  return {...checkDocument(document,registry()),advice};
+ } catch(error) {
+  if(!(error instanceof UmfError)||error.code!=='NUMBER')throw error;
+  const raw=error.path||'/';
+  const path=raw.startsWith('/document/')?raw.slice('/document'.length):raw==='/document'?'/':raw;
+  return {valid:false,complete:false,diagnostics:[{code:error.code,path,message:error.message,severity:'error'}],advice:[]};
+ }
 }
 function requireProfile(doc:Document):void {
  const payload=doc.extensions?.[VISUAL_EXTENSION];
@@ -428,11 +456,11 @@ export function createVisualDocument(visual:Visual,id='visual:'+visual.id,versio
 export function getVisual(doc:Document):Visual{requireProfile(doc);return copyJson(doc.extensions![VISUAL_EXTENSION]!) as unknown as Visual;}
 export function editVisual(doc:Document,update:(visual:Visual)=>Visual):Document{
  requireProfile(doc);
- const initial=validateDocument(doc,registry());
+ const initial=validateDocument(doc,registryFor(doc.vocabularies[VISUAL_EXTENSION]?.version));
  if(!initial.valid||!initial.complete)throw new UmfError('UNSAFE_EDIT','All present semantics must be validated before editing');
  const result=copyJson(doc) as unknown as Document;
  result.extensions![VISUAL_EXTENSION]=copyJson(update(getVisual(doc)) as unknown as Json);
- const checked=validateDocument(result,registry());
+ const checked=validateDocument(result,registryFor(result.vocabularies[VISUAL_EXTENSION]?.version));
  if(!checked.valid||!checked.complete)throw new UmfError('INVALID_EDIT',JSON.stringify(checked.diagnostics));
  return result;
 }

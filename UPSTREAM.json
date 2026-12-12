@@ -4,7 +4,7 @@
   "commit": "351c4802caf34eb7f4174e7b730f86f4befcf909",
   "vocabulary": "umf.visual",
   "vocabularyVersion": "1.0.0",
-  "sdk": "umf-v0.5.7",
+  "sdk": "umf-v0.10.18",
   "changes": [
     "Core imports use the released public @umf/core SDK.",
     "Tests import shared core helpers from @umf/core.",

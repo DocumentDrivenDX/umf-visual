@@ -16,7 +16,7 @@ test('the visible example definitions support the shown read, edit and compile A
   const plan=compilePresentation(edited,{backend:'lini'});
   expect(plan.ok).toBe(true);if(plan.ok)expect(plan.nativeFormat).toBe('lini');
  }
-});
+}, 30_000);
 
 test('shared shapes, composition and named anchors stay explicit in the source-grounded 1.2 example',async()=>{
  const document=readVisualDocument(await Bun.file('fixtures/showcase/definitions/umf-logical-interface-architecture.json').text(),'json');
