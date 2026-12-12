@@ -6,7 +6,7 @@
  * Needs no native runtime and no browser; the same document always yields the same bytes.
  */
 import type {Document} from '@umf/core';
-import {getVisual,inspectVisual,type Visual} from '../extensions/visual';
+import {readPresentationVisual} from './read';
 import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './index';
 import {layoutArchitecture,textWidth,type ArchLayout,type ArchOptions,type ArchRoute} from './architecture-layout';
 import {MATURITY_INDICATOR,resolveArchitectureMaturity,type ArchitectureMaturity} from './architecture-maturity';
@@ -120,15 +120,14 @@ function pathOf(r:ArchRoute):string {
  return d;
 }
 
-/** Draw a `flow`/`architecture` document as one self-contained SVG. Anything else is refused with located diagnostics. */
+/** Draw a checked `flow`/`architecture` document as one self-contained SVG. Another form is refused. */
 export function renderArchitectureSvg(document:Document,options:ArchitectureSvgOptions={}):ArchitectureSvgResult {
  const fail=(code:string,path:string,message:string):ArchitectureSvgResult=>({ok:false,diagnostics:[{code,path,message,severity:'error'}]});
  const width=options.width;
  if(width!==undefined&&(!Number.isFinite(width)||width<640||width>4000))return fail('PRESENTATION_ARCHITECTURE_WIDTH','/','Architecture width must be a number from 640 to 4000.');
- let validation;
- try{validation=inspectVisual(document);}catch{return fail('PRESENTATION_DOCUMENT','/','The input is not a safely readable UMF document.');}
- if(!validation.valid||!validation.complete)return {ok:false,diagnostics:validation.diagnostics.map(d=>({code:d.code,path:d.path,message:d.message,severity:'error' as const}))};
- const visual:Visual=getVisual(document);
+ const read=readPresentationVisual(document);
+ if(!read.ok)return read;
+ const visual=read.visual;
  if(visual.kind!=='flow'||visual.form!=='architecture')return fail('PRESENTATION_ARCHITECTURE_SCOPE',BASE+'/form','The architecture SVG draws flow/architecture only.');
  const compact=options.compact===true;
  const staticColors=options.staticColors!==false;

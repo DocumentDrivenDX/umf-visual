@@ -3,6 +3,16 @@
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
 ## Unreleased
+- `./presentation` draws a checked document and does not import `@umf/core`, so loading it does not fetch the engine WASM. Callers that used to pass a document straight to `compilePresentation` (or the architecture and timeline SVG/HTML drawers) now check first. `checkVisual` from `./check` loads the engine, calls the same `inspectVisual`, and returns `{ok:true, document}` or the diagnostics those drawers used to return. Pass `checked.document` into the drawer. The main entry is unchanged. `renderLiniPresentation` still checks, then draws. Drawing escapes text: an unchecked document can draw the wrong picture, and it cannot inject markup or script.
+
+```js
+import {checkVisual} from '@documentdrivendx/umf-visual/check';
+import {compilePresentation} from '@documentdrivendx/umf-visual/presentation';
+const checked = checkVisual(doc);
+if (!checked.ok) throw new Error(JSON.stringify(checked.diagnostics));
+const plan = compilePresentation(checked.document, {backend: 'mermaid'});
+```
+
 - `@umf/core` now resolves to `@documentdrivendx/umf-core` 0.10.18 (UMF release `umf-v0.10.18`) instead of the `umf-v0.5.7` SDK tarball. Node and Bun load that package's native addon, which is built for Linux x64, Linux arm64, and Apple silicon. Every other Node or Bun platform fails at import, including Windows and Intel Macs. The 0.5.7 SDK was one JavaScript file with no operating-system list, so those computers could import it. Browser bundles use the WASM build, which must be served beside the bundle as `umf_core_wasm_bg.wasm`. That browser build initializes with a top-level await, so a module worker has to register its message listener before importing it. Vocabulary versions are unchanged. A document is checked with the registry for its own vocabulary version, so a frozen 1.0 document does not compile the later visual schemas. Full-profile readback of the complex integration sources still takes longer than it did on 0.5.7, and that test allows the extra time. A frozen 1.3 document that contains a 1.4 circular layout is still rejected and still keeps those bytes; the schema diagnostic is on the layout object (`must match exactly one schema in oneOf`). The 0.5.7 SDK already rejected an integer outside the safe range, including `Number.MAX_VALUE`. The 0.10.18 core throws that refusal while admitting the document, and `inspectVisual` normalizes the exception into the existing `NUMBER` diagnostic on the visual document pointer. YAML written by the new core can differ in formatting; the tested documents keep the same content.
 
 ## 0.11.0 - 2026-12-10

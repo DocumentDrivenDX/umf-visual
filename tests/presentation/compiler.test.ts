@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {describe,expect,it} from 'bun:test';
 import {createVisualDocument,type Visual} from '../../src/extensions/visual';
+import {checkVisual} from '../../src/check';
 import {compilePresentation,type PresentationOptions} from '../../src/presentation';
 
 const document=(v:Visual)=>createVisualDocument(v,'test:'+v.id,'1.1.0');
@@ -110,18 +111,25 @@ describe('presentation compiler',()=>{
   const plan=compilePresentation(er,{backend:'mermaid'});expect(plan.ok).toBe(true);if(plan.ok){expect(plan.source).toContain('display#32;name:#32;String');expect(plan.elementMap.find(item=>item.kind==='field')?.nativeId).toBe('n1');}
  });
 
- it('fails closed for malformed, cyclic, and incomplete documents',()=>{
+ it('leaves vocabulary failures to checkVisual and still refuses a document it cannot read',()=>{
   expect(compilePresentation(null as unknown as Parameters<typeof compilePresentation>[0],{backend:'graphviz'})).toMatchObject({ok:false,diagnostics:[{code:'PRESENTATION_DOCUMENT'}]});
   expect(compilePresentation({} as Parameters<typeof compilePresentation>[0],{backend:'graphviz'})).toMatchObject({ok:false,diagnostics:[{code:'PRESENTATION_DOCUMENT'}]});
+  expect(checkVisual(null)).toMatchObject({ok:false,diagnostics:[{code:'PRESENTATION_DOCUMENT',message:'Expected a UMF document.'}]});
+  expect(checkVisual({})).toMatchObject({ok:false,diagnostics:[{code:'PRESENTATION_DOCUMENT',message:'The input is not a safely readable UMF document.'}]});
   const cyclic=document({id:'cyclic',kind:'flow',form:'network',question:'Cycle',nodes:[{id:'n',label:'Node'}]});
   (cyclic.extensions!['umf.visual'] as any).unexpected=(cyclic.extensions!['umf.visual'] as any);
-  expect(compilePresentation(cyclic,{backend:'graphviz'})).toMatchObject({ok:false,diagnostics:[{code:'CYCLE',path:'/extensions/umf.visual/unexpected',message:'Cyclic value'}]});
+  expect(checkVisual(cyclic)).toMatchObject({ok:false,diagnostics:[{code:'CYCLE',path:'/extensions/umf.visual/unexpected',message:'Cyclic value'}]});
+  expect(compilePresentation(cyclic,{backend:'graphviz'})).toMatchObject({ok:false,diagnostics:[{code:'PRESENTATION_VISUAL',message:'The visual payload cannot be safely serialized.'}]});
   const missing=document({id:'missing',kind:'flow',form:'network',question:'Missing',nodes:[{id:'n',label:'Node'}]});
   (missing.extensions!['umf.visual'] as any).extra=undefined;
-  expect(compilePresentation(missing,{backend:'graphviz'})).toMatchObject({ok:false,diagnostics:[{code:'NON_JSON',path:'/extensions/umf.visual/extra',message:'Value is not JSON-compatible'}]});
+  expect(checkVisual(missing)).toMatchObject({ok:false,diagnostics:[{code:'NON_JSON',path:'/extensions/umf.visual/extra',message:'Value is not JSON-compatible'}]});
+  const drawn=compilePresentation(missing,{backend:'graphviz'});
+  expect(drawn.ok).toBe(true);if(drawn.ok)expect(drawn.source).toContain('Node');
   const incomplete=document({id:'incomplete',kind:'flow',form:'network',question:'Incomplete',nodes:[{id:'n',label:'Node'}]});
   (incomplete.extensions!['umf.visual'] as any).notInVocabulary={payload:true};
-  expect(compilePresentation(incomplete,{backend:'graphviz'})).toMatchObject({ok:false});
+  expect(checkVisual(incomplete).ok).toBe(false);
+  const unchecked=compilePresentation(incomplete,{backend:'graphviz'});
+  expect(unchecked.ok).toBe(true);if(unchecked.ok)expect(unchecked.source).toContain('Node');
  });
 
  it('uses renderer-only order constraints and readable wrapping for stack cards',()=>{

@@ -7,7 +7,8 @@
  * query string, and can download the active view as SVG or PNG.
  */
 import type {Document} from '@umf/core';
-import {getVisual,type Visual,type VisualEdge,type VisualNode} from '../extensions/visual';
+import type {Visual,VisualEdge,VisualNode} from '../extensions/visual';
+import {readPresentationVisual} from './read';
 import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './index';
 import {renderArchitectureSvg,type ArchitectureSvgOptions} from './architecture-svg';
 import type {ArchLayout} from './architecture-layout';
@@ -887,14 +888,15 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  };
  const rendered:{doc:Document;visual:Visual;svg:string;summary:ArchitectureHtmlViewSummary;runtime:RuntimeView}[]=[];
  // ids a drilldown can open; an unreadable document is left for the renderer to report
- const peek=(doc:Document)=>{try{return getVisual(doc);}catch{return undefined;}};
+ const peek=(doc:Document)=>{const read=readPresentationVisual(doc);return read.ok?read.visual:undefined;};
  const bundleIds=new Set(docs.flatMap(doc=>{const v=peek(doc);return v?[v.id,doc.id]:[];}));
  for(const doc of docs){
   const own=peek(doc);
   const drilldownNodes=(own?.nodes??[]).filter(n=>n.drilldown&&n.drilldown!==own!.id&&n.drilldown!==doc.id&&bundleIds.has(n.drilldown)).map(n=>n.id);
   const res=renderArchitectureSvg(doc,{...svgOptions,drilldownNodes});
   if(!res.ok)return res;
-  const visual=getVisual(doc);
+  const visual=own;
+  if(!visual)return {ok:false,diagnostics:[{code:'PRESENTATION_VISUAL',path:'/extensions/umf.visual',message:'The document has no valid umf.visual payload.',severity:'error'}]};
   rendered.push({
    doc,visual,svg:res.svg,
    summary:{id:visual.id,title:visual.title??visual.question,width:res.width,height:res.height,elementMap:res.elementMap,omissions:htmlOmissions(visual,res.omissions),approximations:res.approximations},

@@ -3,6 +3,7 @@ import {expect,test} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import type {Document} from '@umf/core';
 import {getVisual,inspectVisual,type Visual} from '../../src/extensions/visual';
+import {checkVisual} from '../../src/check';
 import {compilePresentation} from '../../src/presentation';
 import {requiredPresentationChecks} from '../../scripts/presentation/verify';
 
@@ -99,7 +100,9 @@ test('repeated dates remain separate stable source-indexed observations without 
 
 test('public singleton line remains a located core form refusal',()=>{
  const candidate=structuredClone(visual);candidate.metric!.series=[{...candidate.metric!.series[0]!,points:[candidate.metric!.series[0]!.points[0]!]}];
- const result=compile(withVisual(candidate));expect(result.ok).toBe(false);if(!result.ok)expect(result.diagnostics).toContainEqual(expect.objectContaining({code:'VISUAL_FORM_RULE',path:'/extensions/umf.visual/metric/series/0/points'}));
+ const document=withVisual(candidate);
+ expect(checkVisual(document)).toMatchObject({ok:false,diagnostics:[expect.objectContaining({code:'VISUAL_FORM_RULE',path:'/extensions/umf.visual/metric/series/0/points'})]});
+ const result=compile(document);expect(result.ok).toBe(false);if(!result.ok)expect(result.diagnostics).toContainEqual(expect.objectContaining({code:'PRESENTATION_LINI_TREND_SCOPE',path:'/extensions/umf.visual/metric/series/0/points'}));
 });
 
 test('public line profile accepts one series with multiple authored dates',()=>{

@@ -3,6 +3,7 @@ import {expect,test} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import type {Document} from '@umf/core';
 import {getVisual,inspectVisual,readVisualDocument,type Visual} from '../../src/extensions/visual';
+import {checkVisual} from '../../src/check';
 import {compilePresentation} from '../../src/presentation';
 import {utcCalendarDate,utcCalendarDay} from '../../src/presentation/calendar';
 
@@ -81,9 +82,13 @@ test('duplicate observations and tied latest dates retain each source index with
 
 test('stat projection locates invalid or absent dates and refuses other backends',()=>{
  const invalid=structuredClone(visual);invalid.metric!.series[0]!.points[0]!.at='2026-02-30';
- const invalidResult=compile(withVisual(invalid));expect(invalidResult.ok).toBe(false);if(!invalidResult.ok)expect(invalidResult.diagnostics).toContainEqual(expect.objectContaining({code:'VISUAL_DATE',path:pointPath(0,'at')}));
+ const invalidDocument=withVisual(invalid);
+ expect(checkVisual(invalidDocument)).toMatchObject({ok:false,diagnostics:[expect.objectContaining({code:'VISUAL_DATE',path:pointPath(0,'at')})]});
+ const invalidResult=compile(invalidDocument);expect(invalidResult.ok).toBe(false);if(!invalidResult.ok)expect(invalidResult.diagnostics).toContainEqual(expect.objectContaining({code:'PRESENTATION_LINI_STAT_DATE',path:pointPath(0,'at')}));
  const missing=structuredClone(visual);delete missing.metric!.series[0]!.points[0]!.at;
- const missingResult=compile(withVisual(missing));expect(missingResult.ok).toBe(false);if(!missingResult.ok)expect(missingResult.diagnostics).toContainEqual(expect.objectContaining({code:'VISUAL_VALUE',path:pointPath(0)}));
+ const missingDocument=withVisual(missing);
+ expect(checkVisual(missingDocument)).toMatchObject({ok:false,diagnostics:[expect.objectContaining({code:'VISUAL_VALUE',path:pointPath(0)})]});
+ const missingResult=compile(missingDocument);expect(missingResult.ok).toBe(false);if(!missingResult.ok)expect(missingResult.diagnostics).toContainEqual(expect.objectContaining({code:'PRESENTATION_LINI_STAT_DATE',path:pointPath(0,'at')}));
  for(const backend of ['graphviz','mermaid'] as const){
   const result=compile(source,backend);expect(result.ok).toBe(false);if(result.ok)continue;
   expect(result.diagnostics).toContainEqual(expect.objectContaining({code:'PRESENTATION_BACKEND_SUBSET',path:'/extensions/umf.visual/form'}));

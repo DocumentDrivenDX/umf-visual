@@ -20,6 +20,10 @@
       "types": "./dist/presentation/index.d.ts",
       "import": "./dist/presentation.js"
     },
+    "./check": {
+      "types": "./dist/check.d.ts",
+      "import": "./dist/check.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"

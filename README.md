@@ -46,15 +46,20 @@ project and attested by `release.yml`.
 <!-- quickstart -->
 ```js
 import {createVisualDocument} from '@documentdrivendx/umf-visual';
+import {checkVisual} from '@documentdrivendx/umf-visual/check';
 import {compilePresentation} from '@documentdrivendx/umf-visual/presentation';
 const doc = createVisualDocument({id: 'hello', kind: 'flow', form: 'network', question: 'What calls what?',
   nodes: [{id: 'client', label: 'Client'}, {id: 'api', label: 'API'}],
   edges: [{id: 'call', from: 'client', to: 'api'}]});
-const plan = compilePresentation(doc, {backend: 'mermaid'});
+const checked = checkVisual(doc);
+if (!checked.ok) throw new Error(JSON.stringify(checked.diagnostics));
+const plan = compilePresentation(checked.document, {backend: 'mermaid'});
 if (!plan.ok) throw new Error(JSON.stringify(plan.diagnostics));
 console.log(plan.source);
 ```
 <!-- /quickstart -->
+
+`./presentation` draws and does not load `@umf/core`. Check first with `checkVisual` from `./check`, which loads the engine and returns the same document or the same diagnostics as before. A page that only draws JSON a build already checked can import `./presentation` alone. The main entry still checks inside `createVisualDocument`, `inspectVisual` and the interchange functions. `renderLiniPresentation` still checks, then draws.
 
 `backend` is `'graphviz'`, `'mermaid'` or `'lini'`; the plan also carries `elementMap` (logical id to native id),
 `omissions` and `approximations`. Execute the source with the named engine, or render Lini in a browser:

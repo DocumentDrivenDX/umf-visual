@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /** Portable, display-only projections of the public umf.visual vocabulary. */
 import type {Document} from '@umf/core';
-import {getVisual,inspectVisual,type Visual,type VisualNode,type VisualGroup,type VisualField,type VisualMultiplicity,type VisualDefs} from '../extensions/visual';
+import type {Visual,VisualNode,VisualGroup,VisualField,VisualMultiplicity,VisualDefs} from '../extensions/visual';
+import {readPresentationVisual} from './read';
 import {compileLiniPresentation} from './lini';
 import {circularPlacement} from './circular';
 import {compileStatePresentation} from './state';
@@ -88,14 +89,11 @@ const mermaidHeader=(visual:Visual)=>['---','title: '+JSON.stringify(displayTitl
 const diag=(code:string,path:string,message:string):PresentationDiagnostic=>({code,path,message,severity:'error'});
 const path=(part:string)=>BASE+(part.startsWith('/')?part:'/'+part);
 
-/** Compile an unchanged UMF document to native diagram source. This is not an interchange route. */
+/** Compile an unchanged checked UMF document to native diagram source. This is not an interchange route and does not validate. */
 export function compilePresentation(document:Document,options:PresentationOptions):PresentationResult {
- if(!document||typeof document!=='object')return {ok:false,diagnostics:[diag('PRESENTATION_DOCUMENT','/','Expected a UMF document.')]};
- let validation;
- try{validation=inspectVisual(document);}catch{return {ok:false,diagnostics:[diag('PRESENTATION_DOCUMENT','/','The input is not a safely readable UMF document.')]};}
- if(!validation.valid||!validation.complete)return {ok:false,diagnostics:validation.diagnostics.map(d=>diag(d.code,d.path,d.message))};
- let visual:Visual;
- try{visual=getVisual(document);}catch{return {ok:false,diagnostics:[diag('PRESENTATION_VISUAL',BASE,'The document has no valid umf.visual payload.')]};}
+ const read=readPresentationVisual(document);
+ if(!read.ok)return read;
+ const visual=read.visual;
  let serialized:string;try{serialized=JSON.stringify(visual);}catch{return {ok:false,diagnostics:[diag('PRESENTATION_VISUAL',BASE,'The visual payload cannot be safely serialized.')]};}
  if(serialized.length>250_000)return {ok:false,diagnostics:[diag('PRESENTATION_SIZE',BASE,'The visual payload exceeds the 250,000 UTF-16 code-unit presentation limit.')]};
  let optionValues:{backend?:unknown;direction?:unknown;theme?:unknown;compact?:unknown};

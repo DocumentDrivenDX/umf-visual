@@ -6,6 +6,7 @@ import {chromium} from 'playwright';
 import {architectureLinkTarget,resolveArchitectureMaturity} from '../../src/presentation/architecture-maturity';
 import type {Document} from '@umf/core';
 import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
+import {checkVisual} from '../../src/check';
 import {buildArchitecturePptx,compilePresentation,renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitecturePptxModel,type ArchitectureSvgResult} from '../../src/presentation';
 import {inspectZip,partText} from '../../src/adapters/powerpoint/zip.js';
 
@@ -282,7 +283,7 @@ describe('architecture SVG',()=>{
   const flow=createVisualDocument({id:'f',kind:'flow',form:'network',question:'q',nodes:[{id:'n',label:'N'}]},'test:f','1.5.0');
   const r=renderArchitectureSvg(flow);expect(r.ok).toBe(false);if(!r.ok)expect(r.diagnostics[0]).toMatchObject({code:'PRESENTATION_ARCHITECTURE_SCOPE',path:'/extensions/umf.visual/form'});
   const w=renderArchitectureSvg(portal(),{width:10});expect(w.ok).toBe(false);
-  const invalid=portal();(invalid.extensions!['umf.visual'] as Visual).nodes![0]!.group='nowhere';expect(renderArchitectureSvg(invalid).ok).toBe(false);
+  const invalid=portal();(invalid.extensions!['umf.visual'] as Visual).nodes![0]!.group='nowhere';expect(checkVisual(invalid).ok).toBe(false);
  });
  it('renders telemetry lakehouse cleanly with composite parts, bidirectional edges, forbidden links, and invariants/flows omissions',()=>{
   const r=draw(telemetry());
