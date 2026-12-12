@@ -115,7 +115,10 @@ describe('presentation compiler',()=>{
   expect(compilePresentation({} as Parameters<typeof compilePresentation>[0],{backend:'graphviz'})).toMatchObject({ok:false,diagnostics:[{code:'PRESENTATION_DOCUMENT'}]});
   const cyclic=document({id:'cyclic',kind:'flow',form:'network',question:'Cycle',nodes:[{id:'n',label:'Node'}]});
   (cyclic.extensions!['umf.visual'] as any).unexpected=(cyclic.extensions!['umf.visual'] as any);
-  expect(compilePresentation(cyclic,{backend:'graphviz'})).toMatchObject({ok:false});
+  expect(compilePresentation(cyclic,{backend:'graphviz'})).toMatchObject({ok:false,diagnostics:[{code:'CYCLE',path:'/extensions/umf.visual/unexpected',message:'Cyclic value'}]});
+  const missing=document({id:'missing',kind:'flow',form:'network',question:'Missing',nodes:[{id:'n',label:'Node'}]});
+  (missing.extensions!['umf.visual'] as any).extra=undefined;
+  expect(compilePresentation(missing,{backend:'graphviz'})).toMatchObject({ok:false,diagnostics:[{code:'NON_JSON',path:'/extensions/umf.visual/extra',message:'Value is not JSON-compatible'}]});
   const incomplete=document({id:'incomplete',kind:'flow',form:'network',question:'Incomplete',nodes:[{id:'n',label:'Node'}]});
   (incomplete.extensions!['umf.visual'] as any).notInVocabulary={payload:true};
   expect(compilePresentation(incomplete,{backend:'graphviz'})).toMatchObject({ok:false});

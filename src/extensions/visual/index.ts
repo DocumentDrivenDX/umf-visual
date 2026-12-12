@@ -8,7 +8,7 @@ import {visualRegistry as visualRegistry15, inspectVisual as inspectVisual15} fr
 import legacyManifest from '../../../spec/extensions/visual/1.0.0/package.json';
 import manifest from '../../../spec/extensions/visual/package.json';
 import {Registry,validateDocument,copyJson,readDocument,writeDocument,UmfError,pointer,type Document,type Json,type Diagnostic,type ExtensionPackage,type Validation} from '@umf/core';
-import {checkDocument} from './document-check.js';
+import {admitDocument, admissionDiagnostic, checkDocument} from './document-check.js';
 import type {VisualDefs,VisualShape} from './generated';
 export const VISUAL_EXTENSION='umf.visual';
 // Preserve released authoring defaults; 1.1.0 is an explicit opt-in.
@@ -422,24 +422,25 @@ function registryFor(version:string|undefined):Registry{
  versionRegistries.set(version,created);
  return created;
 }
+function frozenInspection(document:Document,inspect:(document:Document)=>VisualInspection):VisualInspection {
+ const rejected=admitDocument(document);if(rejected)return {...rejected,advice:[]};return inspect(document);
+}
 export function inspectVisual(document:Document):VisualInspection {
  const version=document.vocabularies[VISUAL_EXTENSION]?.version;
  // Each frozen package already validates with its own registry. Checking it again compiled that schema twice.
- // Those packages stay byte-for-byte frozen, so a core numeric-profile throw is caught here.
+ // Those packages stay byte-for-byte frozen, so inadmissible JavaScript is refused through the shared copy before they run.
  try {
-  if(version==='1.0.0')return inspectLegacy(document);
-  if(version==='1.1.0')return inspectVisual11(document);
-  if(version==='1.2.0')return inspectVisual12(document);
-  if(version==='1.3.0')return inspectVisual13(document);
-  if(version==='1.4.0')return inspectVisual14(document);
-  if(version==='1.5.0')return inspectVisual15(document);
+  if(version==='1.0.0')return frozenInspection(document,inspectLegacy);
+  if(version==='1.1.0')return frozenInspection(document,inspectVisual11);
+  if(version==='1.2.0')return frozenInspection(document,inspectVisual12);
+  if(version==='1.3.0')return frozenInspection(document,inspectVisual13);
+  if(version==='1.4.0')return frozenInspection(document,inspectVisual14);
+  if(version==='1.5.0')return frozenInspection(document,inspectVisual15);
   const advice=advise(document.extensions?.[VISUAL_EXTENSION]);
   return {...checkDocument(document,registry()),advice};
  } catch(error) {
-  if(!(error instanceof UmfError)||error.code!=='NUMBER')throw error;
-  const raw=error.path||'/';
-  const path=raw.startsWith('/document/')?raw.slice('/document'.length):raw==='/document'?'/':raw;
-  return {valid:false,complete:false,diagnostics:[{code:error.code,path,message:error.message,severity:'error'}],advice:[]};
+  const rejected=admissionDiagnostic(error);if(!rejected)throw error;
+  return {...rejected,advice:[]};
  }
 }
 function requireProfile(doc:Document):void {
