@@ -3,7 +3,6 @@ import {expect,test} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import type {Document} from '@umf/core';
 import {getVisual,inspectVisual,readVisualDocument,type Visual} from '../../src/extensions/visual';
-import {checkVisual} from '../../src/check';
 import {compilePresentation} from '../../src/presentation';
 
 const sourcePath='fixtures/visual/inventory/beacon-ci-ci.json';
@@ -43,7 +42,7 @@ test('pipeline caller direction controls automatic ranks while unsupported autho
  if(callerLr.ok)expect(callerLr.source).toMatch(/direction:\s*row;/u);
  expect((getVisual(document) as Visual).layout).toBeUndefined();
  const authoredUnknown=structuredClone(document);(authoredUnknown.extensions!['umf.visual'] as Visual).layout={kind:'flow',direction:'TB'};
- const refused=checkVisual(authoredUnknown);
+ const refused=compilePresentation(authoredUnknown,{backend:'lini',direction:'LR'});
  expect(refused.ok).toBe(false);if(!refused.ok)expect(refused.diagnostics).toContainEqual(expect.objectContaining({code:'VISUAL_UNKNOWN',path:`${base}/layout`}));
 });
 

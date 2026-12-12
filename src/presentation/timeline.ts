@@ -2,7 +2,7 @@
 /** Bounded date-history projections for Graphviz and Mermaid. */
 import type {Visual} from '../extensions/visual';
 import {planDateHistoryEvents,type DateHistoryEventPlacement} from './timeline-layout';
-import type {PresentationBackend,PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './index';
+import type {PresentationBackend,PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './compile';
 
 const BASE='/extensions/umf.visual';
 const path=(suffix:string)=>BASE+(suffix.startsWith('/')?suffix:'/'+suffix);

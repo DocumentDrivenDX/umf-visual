@@ -2,15 +2,15 @@
 /**
  * Self-contained interactive HTML renderer for one or more `flow`/`architecture` documents (`umf.visual` 1.5.0 and 1.6.0).
  * Pure browser-compatible TypeScript with zero external dependencies, CDN links, or native runtimes:
- * builds directly on `renderArchitectureSvg` and its semantic `data-*` DOM contract.
+ * builds directly on `drawUncheckedArchitectureSvg` and its semantic `data-*` DOM contract.
  * The page deep-links the open view, walkthrough step, internals, planned edges, and theme through the
  * query string, and can download the active view as SVG or PNG.
  */
 import type {Document} from '@umf/core';
 import type {Visual,VisualEdge,VisualNode} from '../extensions/visual';
-import {readPresentationVisual} from './read';
-import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './index';
-import {renderArchitectureSvg,type ArchitectureSvgOptions} from './architecture-svg';
+import {admitDrawingVisual} from './admit';
+import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './compile';
+import {drawUncheckedArchitectureSvg,type ArchitectureSvgOptions} from './architecture-svg';
 import type {ArchLayout} from './architecture-layout';
 import {architecturePptxPayload,buildArchitecturePptx,type ArchitecturePptxPayload} from './architecture-pptx';
 import {ARCHITECTURE_MATURITY,MATURITY_MENU_LABEL,resolveArchitectureMaturity,architectureLinkTarget,type ArchitectureMaturity} from './architecture-maturity';
@@ -870,8 +870,8 @@ const RUNTIME_SCRIPT=`(function(){
   setView(initialIndex,true);
 })();`;
 
-/** Render one or more `flow`/`architecture` documents into a self-contained, theme-aware interactive HTML page or inline widget. */
-export function renderArchitectureHtml(input:Document|Document[],options:ArchitectureHtmlOptions={}):ArchitectureHtmlResult {
+/** Draw architecture HTML from owned snapshots. This does not run the full vocabulary check. */
+export function drawUncheckedArchitectureHtml(input:Document|Document[],options:ArchitectureHtmlOptions={}):ArchitectureHtmlResult {
  const docs=Array.isArray(input)?input:[input];
  if(!docs.length)return {ok:false,diagnostics:[{code:'PRESENTATION_DOCUMENT',path:'/',message:'Expected at least one UMF document.',severity:'error'}]};
  const mode=options.mode??'standalone';
@@ -888,12 +888,12 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  };
  const rendered:{doc:Document;visual:Visual;svg:string;summary:ArchitectureHtmlViewSummary;runtime:RuntimeView}[]=[];
  // ids a drilldown can open; an unreadable document is left for the renderer to report
- const peek=(doc:Document)=>{const read=readPresentationVisual(doc);return read.ok?read.visual:undefined;};
+ const peek=(doc:Document)=>{const read=admitDrawingVisual(doc);return read.ok?read.visual:undefined;};
  const bundleIds=new Set(docs.flatMap(doc=>{const v=peek(doc);return v?[v.id,doc.id]:[];}));
  for(const doc of docs){
   const own=peek(doc);
   const drilldownNodes=(own?.nodes??[]).filter(n=>n.drilldown&&n.drilldown!==own!.id&&n.drilldown!==doc.id&&bundleIds.has(n.drilldown)).map(n=>n.id);
-  const res=renderArchitectureSvg(doc,{...svgOptions,drilldownNodes});
+  const res=drawUncheckedArchitectureSvg(doc,{...svgOptions,drilldownNodes});
   if(!res.ok)return res;
   const visual=own;
   if(!visual)return {ok:false,diagnostics:[{code:'PRESENTATION_VISUAL',path:'/extensions/umf.visual',message:'The document has no valid umf.visual payload.',severity:'error'}]};

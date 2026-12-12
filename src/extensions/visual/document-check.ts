@@ -36,29 +36,47 @@ function located(code: string, path: string, message: string): Validation {
   return {valid: false, complete: false, diagnostics: [diagnostic]};
 }
 
-/** The first pointer at which a value contains itself. Absent when nothing repeats. */
+/** Stop the cycle walk before a deep or shared value can multiply the work. */
+const CYCLE_WORK_LIMIT = 10_000;
+
+/**
+ * The first pointer at which a value contains itself. Absent when nothing repeats
+ * or the walk reaches its work limit. Reads own data properties only, so a getter
+ * is never called.
+ */
 function cyclePointer(input: unknown): string | undefined {
   const active = new Set<object>();
-  const visit = (value: unknown, path: string, depth: number): string | undefined => {
+  const done = new Set<object>();
+  let work = 0;
+  const visit = (value: unknown, path: string): string | undefined => {
     if (value === null || typeof value !== 'object') return undefined;
     if (active.has(value)) return path;
-    if (depth > 256) return undefined;
+    if (done.has(value)) return undefined;
+    if (++work > CYCLE_WORK_LIMIT) return undefined;
     active.add(value);
     if (Array.isArray(value)) {
-      for (let index = 0; index < value.length; index++) {
-        const found = visit(value[index], path + '/' + index, depth + 1);
-        if (found) return found;
+      const length = value.length;
+      if (Number.isInteger(length) && length >= 0 && length <= CYCLE_WORK_LIMIT) {
+        for (let index = 0; index < length; index++) {
+          const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+          if (!descriptor || !('value' in descriptor)) continue;
+          const found = visit(descriptor.value, path + '/' + index);
+          if (found) return found;
+        }
       }
     } else {
       for (const key of Object.keys(value)) {
-        const found = visit((value as Record<string, unknown>)[key], path + '/' + pointer(key), depth + 1);
+        const descriptor = Object.getOwnPropertyDescriptor(value, key);
+        if (!descriptor || !('value' in descriptor)) continue;
+        const found = visit(descriptor.value, path + '/' + pointer(key));
         if (found) return found;
       }
     }
     active.delete(value);
+    done.add(value);
     return undefined;
   };
-  return visit(input, '', 0);
+  return visit(input, '');
 }
 
 export function admissionDiagnostic(error: unknown): Validation | undefined {

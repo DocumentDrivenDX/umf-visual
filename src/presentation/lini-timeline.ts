@@ -3,7 +3,7 @@
 import type {Visual} from '../extensions/visual';
 import {quoteLiniProfile} from '../interchange/lini/profile-syntax';
 import {planDateHistoryEvents} from './timeline-layout';
-import type {PresentationApproximation,PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './index';
+import type {PresentationApproximation,PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './compile';
 
 const BASE='/extensions/umf.visual';
 const path=(suffix:string)=>BASE+(suffix.startsWith('/')?suffix:'/'+suffix);

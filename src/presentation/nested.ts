@@ -2,7 +2,7 @@
 /** Native containment projections for the bounded structure/nested profile. */
 import type {Visual,VisualNode} from '../extensions/visual';
 import {planContainmentForest} from './containment';
-import type {PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './index';
+import type {PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './compile';
 
 const BASE='/extensions/umf.visual';
 const path=(suffix:string)=>BASE+(suffix.startsWith('/')?suffix:'/'+suffix);

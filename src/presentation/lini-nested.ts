@@ -3,7 +3,7 @@
 import type {Visual,VisualNode} from '../extensions/visual';
 import {quoteLiniProfile} from '../interchange/lini/profile-syntax';
 import {planContainmentForest} from './containment';
-import type {PresentationApproximation,PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './index';
+import type {PresentationApproximation,PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './compile';
 
 const BASE='/extensions/umf.visual';
 const pointer=(value:string)=>value.replace(/~/g,'~0').replace(/\//g,'~1');

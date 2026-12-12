@@ -3,7 +3,6 @@ import {describe,expect,it} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import type {Document} from '@umf/core';
 import {createVisualDocument,type Visual} from '../../src/extensions/visual';
-import {checkVisual} from '../../src/check';
 import {compilePresentation} from '../../src/presentation';
 import {compileLiniPresentation} from '../../src/presentation/lini';
 
@@ -64,12 +63,12 @@ describe('rich Lini presentation compilation',()=>{
   expect(root).toMatchObject({ok:false,diagnostics:[{code:'PRESENTATION_LINI_SEQUENCE_LAYOUT',path:'/extensions/umf.visual/layout'}]});
   const group=compileLiniPresentation({...base,groups:[{...base.groups![0]!,layout:{kind:'flow',direction:'TB'}}]});
   expect(group).toMatchObject({ok:false,diagnostics:[{code:'PRESENTATION_LINI_SEQUENCE_LAYOUT',path:'/extensions/umf.visual/groups/0/layout'}]});
-  // The public schema rejects these sequence layouts. The check entry reports that;
-  // the drawer does not repeat it.
+  // The public schema rejects these sequence layouts before renderer dispatch;
+  // verify that boundary independently rather than constructing invalid data.
   const publicRoot=structuredClone(doc(base));(publicRoot.extensions!['umf.visual'] as Record<string,unknown>).layout={kind:'flow',direction:'LR'};
-  expect(checkVisual(publicRoot)).toMatchObject({ok:false,diagnostics:[{code:'VISUAL_LAYOUT',path:'/extensions/umf.visual/layout'}]});
+  expect(compilePresentation(publicRoot,{backend:'lini'})).toMatchObject({ok:false,diagnostics:[{code:'VISUAL_LAYOUT',path:'/extensions/umf.visual/layout'}]});
   const publicGroup=structuredClone(doc(base));((publicGroup.extensions!['umf.visual'] as {groups:Record<string,unknown>[]}).groups[0]!).layout={kind:'flow',direction:'TB'};
-  expect(checkVisual(publicGroup)).toMatchObject({ok:false,diagnostics:[{code:'VISUAL_LAYOUT',path:'/extensions/umf.visual/groups/0/layout'}]});
+  expect(compilePresentation(publicGroup,{backend:'lini'})).toMatchObject({ok:false,diagnostics:[{code:'VISUAL_LAYOUT',path:'/extensions/umf.visual/groups/0/layout'}]});
  });
 
  it('keeps multiple notes at one anchor in source order through the legacy native sequence profile',()=>{

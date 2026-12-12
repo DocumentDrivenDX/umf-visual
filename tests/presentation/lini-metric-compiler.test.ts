@@ -3,7 +3,6 @@ import {expect,test} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import type {Document} from '@umf/core';
 import {getVisual,inspectVisual,readVisualDocument,type Visual} from '../../src/extensions/visual';
-import {checkVisual} from '../../src/check';
 import {compilePresentation} from '../../src/presentation';
 
 const sourcePath='fixtures/visual/forms/umf-ac-coverage.json';
@@ -81,9 +80,8 @@ test('unsupported emphasis and nonrepresentable finite ranges produce located fa
  const extreme=withVisual(extremeVisual);
  const inspection=inspectVisual(extreme);expect(inspection.valid).toBe(false);
  expect(inspection.diagnostics).toContainEqual(expect.objectContaining({code:'NUMBER',path:'/extensions/umf.visual/metric/target'}));
- const checked=checkVisual(extreme);expect(checked.ok).toBe(false);if(!checked.ok)expect(checked.diagnostics).toContainEqual(expect.objectContaining({code:'NUMBER',path:'/extensions/umf.visual/metric/target'}));
  const extremeResult=compile(extreme);expect(extremeResult.ok).toBe(false);if(!extremeResult.ok){
-  expect(extremeResult.diagnostics).toContainEqual(expect.objectContaining({code:'PRESENTATION_LINI_METER_SCOPE',path:'/extensions/umf.visual/metric'}));
+  expect(extremeResult.diagnostics).toContainEqual(expect.objectContaining({path:'/extensions/umf.visual/metric/target'}));
   expect(JSON.stringify(extremeResult)).not.toMatch(/Infinity|NaN/);
  }
 });

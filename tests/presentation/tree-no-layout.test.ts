@@ -4,7 +4,6 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import type {Document} from '@umf/core';
 import {createVisualDocument,getVisual,inspectVisual,type Visual} from '../../src/extensions/visual';
-import {checkVisual} from '../../src/check';
 import {compilePresentation} from '../../src/presentation';
 
 const fixture='fixtures/visual/forms/umf-extensions.json';
@@ -53,5 +52,5 @@ test('incompatible tree layout hints fail at the authored layout pointer',()=>{
  expect(compilePresentation(incompatible,{backend:'lini'})).toMatchObject({ok:false,diagnostics:[{code:'VISUAL_LAYOUT',path:'/extensions/umf.visual/layout'}]});
  const invalidOrder=createVisualDocument({id:'tree-invalid-order',kind:'structure',form:'tree',question:'Question?',layout:{kind:'tree'},nodes:[{id:'root',label:'Root'},{id:'child',label:'Child',parent:'root'}]},'test:tree-invalid-order','1.4.0');
  ((invalidOrder.extensions?.['umf.visual']) as Visual).layout!.order=['child'];
- expect(checkVisual(invalidOrder)).toMatchObject({ok:false,diagnostics:[{code:'VISUAL_LAYOUT',path:'/extensions/umf.visual/layout/order'}]});
+ expect(compilePresentation(invalidOrder,{backend:'lini'})).toMatchObject({ok:false,diagnostics:[{code:'VISUAL_LAYOUT',path:'/extensions/umf.visual/layout/order'}]});
 });

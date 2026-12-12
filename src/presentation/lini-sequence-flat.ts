@@ -2,7 +2,7 @@
 /** Native positioned composition for flat Lini sequences with labels taller than one line. */
 import type {Visual,VisualGroup,VisualParticipant} from '../extensions/visual';
 import {quoteLiniProfile} from '../interchange/lini/profile-syntax';
-import type {PresentationApproximation,PresentationElement,PresentationOmission,PresentationPlan} from './index';
+import type {PresentationApproximation,PresentationElement,PresentationOmission,PresentationPlan} from './compile';
 import {liniShapeDefinition} from './lini-shapes';
 import {liniNativeIcon} from './lini-native-icons';
 import {liniSequenceParticipantFieldText,wrapLiniSequenceText} from './lini-sequence-text';

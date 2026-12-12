@@ -5,8 +5,8 @@
  * categorical (equal rows), never elapsed time; the result says so.
  */
 import type {Document} from '@umf/core';
-import {compilePresentation,type PresentationApproximation,type PresentationDiagnostic,type PresentationElement,type PresentationOmission} from './index';
-import {readPresentationVisual} from './read';
+import {drawUncheckedPresentation,type PresentationApproximation,type PresentationDiagnostic,type PresentationElement,type PresentationOmission} from './compile';
+import {admitDrawingVisual} from './admit';
 import {planDateHistoryEvents} from './timeline-layout';
 
 export interface TimelineSvgOptions {
@@ -37,13 +37,13 @@ function wrap(text:string,limit:number):string[] {
  return lines;
 }
 
-/** Draw a `timeline`/`history` (or `milestones`) document as one self-contained SVG. Unsupported documents are refused with the presentation compiler's located diagnostics. */
-export function renderTimelineSvg(document:Document,options:TimelineSvgOptions={}):TimelineSvgResult {
+/** Draw a `timeline`/`history` (or `milestones`) document from an owned snapshot. This does not run the full vocabulary check. */
+export function drawUncheckedTimelineSvg(document:Document,options:TimelineSvgOptions={}):TimelineSvgResult {
  const width=options.width===undefined?560:options.width;
  if(!Number.isFinite(width)||width<320||width>1600)return{ok:false,diagnostics:[{code:'PRESENTATION_TIMELINE_WIDTH',path:'/',message:'Timeline width must be a number from 320 to 1600.',severity:'error'}]};
- const plan=compilePresentation(document,{backend:'graphviz'});
+ const plan=drawUncheckedPresentation(document,{backend:'graphviz'});
  if(!plan.ok)return plan;
- const read=readPresentationVisual(document);
+ const read=admitDrawingVisual(document);
  if(!read.ok)return read;
  const visual=read.visual;
  if(visual.kind!=='timeline'||!visual.timeline)return{ok:false,diagnostics:[{code:'PRESENTATION_TIMELINE_SCOPE',path:BASE+'/kind',message:'The timeline SVG draws timeline/history or timeline/milestones only.',severity:'error'}]};

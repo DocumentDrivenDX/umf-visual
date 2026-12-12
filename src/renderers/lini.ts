@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /** Browser-only, integrity-pinned native Lini rendering for compiled UMF visuals. */
 import {compilePresentation,type PresentationDiagnostic,type PresentationOptions,type PresentationPlan} from '../presentation/index.js';
-import {checkVisual} from '../check.js';
 import type {Document} from '@umf/core';
 import {SaxesParser,type SaxesAttributeNS,type SaxesTag} from 'saxes';
 import pin from '../../spec/interchange/lini-runtime.json';
@@ -149,9 +148,7 @@ function safeSvg(svg:string):boolean {
 export async function renderLiniPresentation(document:Document,options?:LiniRendererOptions):Promise<LiniPresentationResult> {
   const values=optionValues(options);
   if(!values)return fail('LINI_OPTIONS','Options must be a plain data object containing only direction, theme, compact, staticColors, and runtimeBaseUrl.');
-  const checked=checkVisual(document);
-  if(!checked.ok)return checked;
-  const plan=compilePresentation(checked.document,{backend:'lini',...(values.direction?{direction:values.direction}:{}),...(values.theme?{theme:values.theme}:{}),...(values.compact!==undefined?{compact:values.compact}:{})});
+  const plan=compilePresentation(document,{backend:'lini',...(values.direction?{direction:values.direction}:{}),...(values.theme?{theme:values.theme}:{}),...(values.compact!==undefined?{compact:values.compact}:{})});
   if(!plan.ok)return plan;
   let base:URL;
   try{base=runtimeBaseUrl(values.runtimeBaseUrl);}catch(error){return fail('LINI_RUNTIME_URL',errorMessage(error));}

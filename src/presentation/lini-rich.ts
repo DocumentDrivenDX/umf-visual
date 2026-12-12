@@ -3,7 +3,7 @@
 import type {Visual,VisualNode} from '../extensions/visual';
 import {quoteLiniProfile} from '../interchange/lini/profile-syntax';
 import {liniShapeDefinition} from './lini-shapes';
-import type {PresentationApproximation,PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './index';
+import type {PresentationApproximation,PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './compile';
 import {compileLiniFlatSequence} from './lini-sequence-flat';
 import {liniNativeIcon} from './lini-native-icons';
 import {wrapLiniSequenceText,liniSequenceParticipantFieldText} from './lini-sequence-text';

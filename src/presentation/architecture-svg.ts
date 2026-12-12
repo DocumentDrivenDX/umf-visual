@@ -6,8 +6,8 @@
  * Needs no native runtime and no browser; the same document always yields the same bytes.
  */
 import type {Document} from '@umf/core';
-import {readPresentationVisual} from './read';
-import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './index';
+import {admitDrawingVisual} from './admit';
+import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './compile';
 import {layoutArchitecture,textWidth,type ArchLayout,type ArchOptions,type ArchRoute} from './architecture-layout';
 import {MATURITY_INDICATOR,resolveArchitectureMaturity,type ArchitectureMaturity} from './architecture-maturity';
 
@@ -120,12 +120,12 @@ function pathOf(r:ArchRoute):string {
  return d;
 }
 
-/** Draw a checked `flow`/`architecture` document as one self-contained SVG. Another form is refused. */
-export function renderArchitectureSvg(document:Document,options:ArchitectureSvgOptions={}):ArchitectureSvgResult {
+/** Draw a `flow`/`architecture` document from an owned snapshot. This does not run the full vocabulary check. */
+export function drawUncheckedArchitectureSvg(document:Document,options:ArchitectureSvgOptions={}):ArchitectureSvgResult {
  const fail=(code:string,path:string,message:string):ArchitectureSvgResult=>({ok:false,diagnostics:[{code,path,message,severity:'error'}]});
  const width=options.width;
  if(width!==undefined&&(!Number.isFinite(width)||width<640||width>4000))return fail('PRESENTATION_ARCHITECTURE_WIDTH','/','Architecture width must be a number from 640 to 4000.');
- const read=readPresentationVisual(document);
+ const read=admitDrawingVisual(document);
  if(!read.ok)return read;
  const visual=read.visual;
  if(visual.kind!=='flow'||visual.form!=='architecture')return fail('PRESENTATION_ARCHITECTURE_SCOPE',BASE+'/form','The architecture SVG draws flow/architecture only.');
@@ -160,7 +160,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   const isDashedZone=isFoundation||z.role==='boundary';
   const headerColor=z.tint==='neutral'?paint.header:stroke;
   const opacity=nested?0.85:isFoundation?0.6:0.45;
-  out.push(`<g class="uxb-group" id="${nid}" data-id="${esc(z.id)}" data-role="${esc(z.role)}" data-tier="${z.tier}"${nested?` data-parent="${esc(z.parent!)}"`:''}>`
+  out.push(`<g class="uxb-group" id="${nid}" data-id="${esc(z.id)}" data-role="${esc(z.role)}" data-tier="${esc(String(z.tier))}"${nested?` data-parent="${esc(z.parent!)}"`:''}>`
    +`<rect x="${num(z.x)}" y="${num(z.y)}" width="${num(z.w)}" height="${num(z.h)}" rx="6" style="fill:${fill};stroke:${stroke};stroke-width:${isFoundation?1.4:1}px;stroke-opacity:${opacity}${isDashedZone?';stroke-dasharray:5 4':''}"/>`
    +`<text style="fill:${headerColor};font-size:${M.headerSize}px;font-weight:700;letter-spacing:0.05em${z.header.haloed?`;paint-order:stroke;stroke:${paint.bg};stroke-width:4px`:''}">${z.header.lines.map((line,i)=>`<tspan x="${num(z.header.x)}" y="${num(z.header.lines.length===1?z.header.y:z.y+(compact?14:18)+(compact?13:17)*i)}">${esc(line)}</tspan>`).join('')}</text></g>`);
   elementMap.push({logicalId:z.id,sourcePath:BASE+'/groups/'+groupIndex.get(z.id),nativeId:nid,kind:'group'});

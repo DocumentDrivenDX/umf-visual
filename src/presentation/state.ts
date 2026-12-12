@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /** Bounded native projections for flat state machines. */
 import type {Visual,VisualNode,VisualTransition} from '../extensions/visual';
-import type {PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './index';
+import type {PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './compile';
 
 const BASE='/extensions/umf.visual';
 const path=(suffix:string)=>BASE+(suffix.startsWith('/')?suffix:'/'+suffix);

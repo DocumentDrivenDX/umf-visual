@@ -6,7 +6,7 @@ import {liniShapeDefinition} from './lini-shapes';
 import {circularPlacement} from './circular';
 import {directedDagRanks} from './dag-layout';
 import {orderTiered} from './tier-layout';
-import type {PresentationApproximation,PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './index';
+import type {PresentationApproximation,PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './compile';
 import {compileLiniSequence,compileLiniTree} from './lini-rich';
 import {compileLiniNestedPresentation} from './lini-nested';
 import {compileLiniTimelinePresentation} from './lini-timeline';

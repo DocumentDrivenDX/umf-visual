@@ -13,6 +13,8 @@ const presentation=await Bun.build({entrypoints:['src/presentation/index.ts'],ou
 if(!presentation.success)throw Error(presentation.logs.join('\n'));
 const check=await Bun.build({entrypoints:['src/check.ts'],outdir:'dist',naming:'check.js',target:'browser',format:'esm',external:['@umf/core']});
 if(!check.success)throw Error(check.logs.join('\n'));
+const draw=await Bun.build({entrypoints:['src/draw.ts'],outdir:'dist',naming:'draw.js',target:'browser',format:'esm',external:['@umf/core']});
+if(!draw.success)throw Error(draw.logs.join('\n'));
 const lini=await Bun.build({entrypoints:['src/renderers/lini.ts'],outdir:'dist',naming:'lini.js',target:'browser',format:'esm',external:['@umf/core']});
 if(!lini.success)throw Error(lini.logs.join('\n'));
 await verifyLiniRuntime();

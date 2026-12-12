@@ -28,7 +28,7 @@ load that package's native addon. Windows and Intel Macs fail at that import. Br
 ## Install
 
 ```sh
-npm install ./documentdrivendx-umf-visual-<version>.tgz
+npm install "./documentdrivendx-umf-visual-<version>.tgz"
 ```
 
 The published 0.11.0 tarball predates the `@umf/core` alias. The filename above is the next release.
@@ -46,20 +46,25 @@ project and attested by `release.yml`.
 <!-- quickstart -->
 ```js
 import {createVisualDocument} from '@documentdrivendx/umf-visual';
-import {checkVisual} from '@documentdrivendx/umf-visual/check';
 import {compilePresentation} from '@documentdrivendx/umf-visual/presentation';
 const doc = createVisualDocument({id: 'hello', kind: 'flow', form: 'network', question: 'What calls what?',
   nodes: [{id: 'client', label: 'Client'}, {id: 'api', label: 'API'}],
   edges: [{id: 'call', from: 'client', to: 'api'}]});
-const checked = checkVisual(doc);
-if (!checked.ok) throw new Error(JSON.stringify(checked.diagnostics));
-const plan = compilePresentation(checked.document, {backend: 'mermaid'});
+const plan = compilePresentation(doc, {backend: 'mermaid'});
 if (!plan.ok) throw new Error(JSON.stringify(plan.diagnostics));
 console.log(plan.source);
 ```
 <!-- /quickstart -->
 
-`./presentation` draws and does not load `@umf/core`. Check first with `checkVisual` from `./check`, which loads the engine and returns the same document or the same diagnostics as before. A page that only draws JSON a build already checked can import `./presentation` alone. The main entry still checks inside `createVisualDocument`, `inspectVisual` and the interchange functions. `renderLiniPresentation` still checks, then draws.
+`compilePresentation` checks the document, then draws. Callers of `./presentation` keep the same functions, arguments and diagnostics. `renderArchitectureSvg`, `renderArchitectureHtml` and `renderTimelineSvg` do the same. `renderLiniPresentation` checks once through that compiler, then draws. `checkVisual` from `./check` remains the explicit engine check.
+
+A page that already holds JSON a build checked, and that must not load `@umf/core`, imports `./draw`. Those functions do not run the full vocabulary check. They copy an owned snapshot without calling getters or `toJSON`, refuse a drawing hazard with a located diagnostic, and still escape text.
+
+```js
+import {drawUncheckedPresentation} from '@documentdrivendx/umf-visual/draw';
+const unchecked = drawUncheckedPresentation(doc, {backend: 'mermaid'});
+if (!unchecked.ok) throw new Error(JSON.stringify(unchecked.diagnostics));
+```
 
 `backend` is `'graphviz'`, `'mermaid'` or `'lini'`; the plan also carries `elementMap` (logical id to native id),
 `omissions` and `approximations`. Execute the source with the named engine, or render Lini in a browser:

@@ -24,6 +24,10 @@
       "types": "./dist/check.d.ts",
       "import": "./dist/check.js"
     },
+    "./draw": {
+      "types": "./dist/draw.d.ts",
+      "import": "./dist/draw.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"

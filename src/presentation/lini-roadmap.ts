@@ -2,7 +2,7 @@
 /** Lini projection for period-scaled lane roadmaps. */
 import type {Visual} from '../extensions/visual';
 import {quoteLiniProfile} from '../interchange/lini/profile-syntax';
-import type {PresentationElement,PresentationFailure,PresentationPlan} from './index';
+import type {PresentationElement,PresentationFailure,PresentationPlan} from './compile';
 
 const BASE='/extensions/umf.visual';
 const at=(path:string)=>path.startsWith(BASE)?path:BASE+(path.startsWith('/')?path:'/'+path);
