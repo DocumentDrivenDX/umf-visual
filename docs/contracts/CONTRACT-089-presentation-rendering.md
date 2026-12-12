@@ -30,7 +30,8 @@ authored views; the renderer MUST NOT invent arrows in a structure stack.
 
 `compilePresentation(document, options)` is exported through the `/presentation`
 package entry. It runs the one `inspectVisual`, then draws. Calls, accepted and
-refused documents, and drawings match 0.11.0. The wording and detail of some
+refused documents, and drawings match 0.11.0, except pipes in Mermaid labels
+and provider ids such as `constructor`. The wording and detail of some
 diagnostics differ. A check takes about 180 ms, against 0 to 3 ms in 0.11.0.
 Options select `backend: graphviz | mermaid | lini`,
 optional `direction: LR | TB` and `theme: presentation/1`. LR is the fallback
@@ -153,7 +154,8 @@ Node/Bun APIs.
 
 `compilePresentation` refuses an invalid document with the
 diagnostics from `inspectVisual`. Calls, accepted and refused documents, and
-drawings match 0.11.0. The wording and detail of some diagnostics differ.
+drawings match 0.11.0, except pipes in Mermaid labels and provider ids such as
+`constructor`. The wording and detail of some diagnostics differ.
 Unsupported forms and
 unrepresentable native constructs MUST still fail before the drawing entry
 returns source.

@@ -2,14 +2,13 @@
 import {copyJson, pointer, UmfError, validateDocument, type Diagnostic, type Registry, type Validation} from '@umf/core';
 
 /**
- * Public `copyJson` runs before native validation. umf-v0.10.18 reports the old
- * JSON refusals under new error classes. A check of document content returns a
- * located diagnostic for them and does not throw. A non-JSON value becomes
- * `NON_JSON`. A cycle is `RESOURCE_LIMIT` after the pointer has been unrolled
- * and becomes `CYCLE`. A `RESOURCE_LIMIT` with no repeated value becomes `LIMIT`
- * at the engine path. `SPARSE_OR_ACCESSOR_ARRAY` becomes `NON_JSON` at the engine
- * path. An engine failure outside these refusals still throws. The engine names
- * the input root `document`; `copyJson` does not.
+ * Public `copyJson` admits a value before native validation. umf-v0.10.18 names
+ * each refusal of that value. `NON_JSON`, `CYCLE` and `NUMBER` keep the engine
+ * message. `RESOURCE_LIMIT` becomes `LIMIT` at the engine path, or `CYCLE` when
+ * the value repeats. Every other admission code becomes `NON_JSON` with the
+ * 0.11.0 wording. An engine failure that is not about the value, such as the
+ * engine failing to load, still throws. The engine names the input root
+ * `document`; `copyJson` does not.
  */
 const PREVIOUS_NON_JSON: Record<string, string> = {
   UNSUPPORTED_VALUE: 'Value is not JSON-compatible',
@@ -17,6 +16,7 @@ const PREVIOUS_NON_JSON: Record<string, string> = {
   UNSUPPORTED_KEY: 'Symbol keys are not JSON-compatible',
   ACCESSOR_PROPERTY: 'Hidden fields and accessors cannot be serialized faithfully',
   NON_ENUMERABLE_PROPERTY: 'Hidden fields and accessors cannot be serialized faithfully',
+  UNSUPPORTED_ARRAY_PROTOTYPE: 'Custom object prototype',
   SPARSE_OR_EXTENDED_ARRAY: 'Sparse arrays are not JSON values',
   SPARSE_OR_ACCESSOR_ARRAY: 'Sparse arrays and indexed accessors are not admitted',
 };

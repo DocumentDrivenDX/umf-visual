@@ -56,7 +56,7 @@ console.log(plan.source);
 ```
 <!-- /quickstart -->
 
-`compilePresentation` checks the document, then draws. `renderArchitectureSvg`, `renderArchitectureHtml` and `renderTimelineSvg` do the same. `renderLiniPresentation` checks once through that compiler, then draws. Calls, accepted and refused documents, and drawings match 0.11.0. The wording and detail of some diagnostics differ. A check takes about 180 ms, against 0 to 3 ms in 0.11.0.
+`compilePresentation` checks the document, then draws. `renderArchitectureSvg`, `renderArchitectureHtml` and `renderTimelineSvg` do the same. `renderLiniPresentation` checks once through that compiler, then draws. Calls, accepted and refused documents, and drawings match 0.11.0, except pipes in Mermaid labels and provider ids such as `constructor`. The wording and detail of some diagnostics differ. A check takes about 180 ms, against 0 to 3 ms in 0.11.0.
 
 Since this version the drawing entry loads the umf engine in a browser (47 MB, about 6 MB compressed with brotli) plus a 7.1 MB browser glue file. This is a known step back from 0.11.0. A small document-only engine from umf is the planned way back. This is not solved.
 
