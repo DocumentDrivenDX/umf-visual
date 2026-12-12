@@ -103,6 +103,13 @@ describe('presentation compiler',()=>{
   expect(plan.elementMap.filter(item=>item.kind==='field').every(item=>item.nativeId==='n1'||item.nativeId==='n2')).toBe(true);
  });
 
+ it('encodes a pipe inside a neutral Mermaid entity reference label',()=>{
+  const d=document14({id:'er-pipe',kind:'structure',form:'entities',question:'What is stored?',nodes:[{id:'a',label:'A'},{id:'b',label:'B'}],structure:{entities:[{node:'a',fields:[]},{node:'b',fields:[]}],references:[{id:'link',from:{node:'a'},to:{node:'b'},label:'x|probe---|y'}]}});
+  const plan=compilePresentation(d,{backend:'mermaid'});expect(plan.ok).toBe(true);if(!plan.ok)return;
+  expect(plan.source).toContain('n1 r1@---|x#124;probe---#124;y| n2');
+  expect(plan.source).not.toContain('probe---|');
+ });
+
  it('admits state/machine and preserves un-tokenizable Mermaid field identifiers in cards',()=>{
   const unsupported=document({id:'machine',kind:'state',form:'machine',question:'How does it work?',nodes:[{id:'ready',label:'Ready'}],state:{initial:'ready',transitions:[{id:'t',from:'ready',to:'ready',event:'again'}]}});
   expect(compilePresentation(unsupported,{backend:'graphviz'})).toMatchObject({ok:true});

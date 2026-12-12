@@ -6,7 +6,7 @@
  * Needs no native runtime and no browser; the same document always yields the same bytes.
  */
 import type {Document} from '@umf/core';
-import {admitDrawingVisual} from './admit';
+import {getVisual,inspectVisual,type Visual} from '../extensions/visual';
 import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './compile';
 import {layoutArchitecture,textWidth,type ArchLayout,type ArchOptions,type ArchRoute} from './architecture-layout';
 import {MATURITY_INDICATOR,resolveArchitectureMaturity,type ArchitectureMaturity} from './architecture-maturity';
@@ -65,7 +65,7 @@ interface Paint {
 function createPaint(staticColors:boolean):Paint {
  const v=(name:string,fallback:string)=>staticColors?fallback:`var(--umf-arch-${name},${fallback})`;
  const tone=(key:string):readonly [string,string,string]=>{
-  const base=PALETTE[key]??PALETTE.neutral!;
+  const base=Object.hasOwn(PALETTE,key)?PALETTE[key]!:PALETTE.neutral!;
   if(staticColors)return base;
   const k=slug(key.replace(/^role:/,'role-'));
   return [`var(--umf-arch-${k}-stroke,${base[0]})`,`var(--umf-arch-${k}-fill,${base[1]})`,`var(--umf-arch-${k}-zone,${base[2]})`];
@@ -90,7 +90,7 @@ function badge(kind:string|undefined,cx:number,cy:number,color:string,compact:bo
   azure:['A',11,4],custom:['&lt;/&gt;',7.5,2.6],aws:['AWS',6.2,2.4],gcp:['G',10,3.6],
   postgres:['PG',7.8,2.8],s3:['S3',8,2.8],kafka:['K',10,3.6],rust:['RS',7.8,2.8],umf:['U',10,3.6]
  };
- const entry=map[kind]??[esc(kind.slice(0,2).toUpperCase()),8,2.8];
+ const entry:[string,number,number]=Object.hasOwn(map,kind)?map[kind]!:[esc(kind.slice(0,2).toUpperCase()),8,2.8];
  const size=compact?Math.round(entry[1]*0.78*10)/10:entry[1];
  const dy=compact?Math.round(entry[2]*0.78*10)/10:entry[2];
  return base+`<text x="${num(cx)}" y="${num(cy+dy)}" text-anchor="middle" style="fill:#FFFFFF;font-size:${size}px;font-weight:700">${entry[0]}</text>`;
@@ -120,14 +120,15 @@ function pathOf(r:ArchRoute):string {
  return d;
 }
 
-/** Draw a `flow`/`architecture` document from an owned snapshot. This does not run the full vocabulary check. */
-export function drawUncheckedArchitectureSvg(document:Document,options:ArchitectureSvgOptions={}):ArchitectureSvgResult {
+/** Draw a `flow`/`architecture` document as one self-contained SVG. Anything else is refused with located diagnostics. */
+export function renderArchitectureSvg(document:Document,options:ArchitectureSvgOptions={}):ArchitectureSvgResult {
  const fail=(code:string,path:string,message:string):ArchitectureSvgResult=>({ok:false,diagnostics:[{code,path,message,severity:'error'}]});
  const width=options.width;
  if(width!==undefined&&(!Number.isFinite(width)||width<640||width>4000))return fail('PRESENTATION_ARCHITECTURE_WIDTH','/','Architecture width must be a number from 640 to 4000.');
- const read=admitDrawingVisual(document);
- if(!read.ok)return read;
- const visual=read.visual;
+ let validation;
+ try{validation=inspectVisual(document);}catch{return fail('PRESENTATION_DOCUMENT','/','The input is not a safely readable UMF document.');}
+ if(!validation.valid||!validation.complete)return {ok:false,diagnostics:validation.diagnostics.map(item=>({code:item.code,path:item.path,message:item.message,severity:'error' as const}))};
+ const visual:Visual=getVisual(document);
  if(visual.kind!=='flow'||visual.form!=='architecture')return fail('PRESENTATION_ARCHITECTURE_SCOPE',BASE+'/form','The architecture SVG draws flow/architecture only.');
  const compact=options.compact===true;
  const staticColors=options.staticColors!==false;

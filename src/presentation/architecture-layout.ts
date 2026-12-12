@@ -84,7 +84,8 @@ const ROLE_LABELS:Record<string,string>={
  own:'Owned service',platform:'Platform',store:'Data store',external:'External',actor:'User / actor',document:'Document',process:'Process'
 };
 export function providerLabel(provider:string):string {
- return PROVIDER_LABELS[provider]??provider.split(/[_-]+/).filter(Boolean).map(w=>w[0]!.toUpperCase()+w.slice(1)).join(' ');
+ const known=Object.hasOwn(PROVIDER_LABELS,provider)?PROVIDER_LABELS[provider]:undefined;
+ return known??provider.split(/[_-]+/).filter(Boolean).map(w=>w[0]!.toUpperCase()+w.slice(1)).join(' ');
 }
 /** Estimated advance of `text` at `size` px in a Helvetica-like face; a budget with headroom, not a measurement. */
 export function textWidth(text:string,size:number,bold=false):number {

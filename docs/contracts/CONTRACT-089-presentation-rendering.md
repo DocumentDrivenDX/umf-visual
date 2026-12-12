@@ -11,12 +11,15 @@ artifacts. Qualify visible output separately from complete interchange readback.
 
 The portable presentation compiler draws the existing `umf.visual` payload in a
 public UMF document. `compilePresentation` checks that document with the one
-`inspectVisual`, then draws. Themes, direction and typography
+`inspectVisual`, then draws. There is no second checker and no `/draw` or
+`/check` entry. Themes, direction and typography
 are renderer options; they MUST NOT introduce application-specific vocabulary
 definitions. Native Graphviz, Mermaid and Lini execution remains host-side. The
 library MUST NOT import Bun, Node or a native renderer into its browser-compatible
-entry point. The `/draw` entry MUST NOT import `@umf/core`. The `/presentation`
-entry checks, so loading it loads the engine.
+entry point. Since this version the drawing entry loads the umf engine in a
+browser (47 MB, about 6 MB compressed with brotli). This is a known step back
+from 0.11.0. A small document-only engine from umf is the planned way back.
+This is not solved.
 
 Initial presentation views cover flow/network, including grouped dependency
 views, plus structure/stack and entities. Other forms MUST refuse until
@@ -25,16 +28,9 @@ authored views; the renderer MUST NOT invent arrows in a structure stack.
 
 ## Normative Surface
 
-`checkVisual(document)` is exported through the separate `/check` package entry.
-It loads the engine and calls the one `inspectVisual`. There is no second
-validator. It returns `{ok:true, document}` for that same object when inspection
-is valid and complete, or `{ok:false, diagnostics}` with the codes, paths and
-messages previously returned by the presentation compiler for an invalid
-document.
-
 `compilePresentation(document, options)` is exported through the `/presentation`
-package entry. It runs that same check, then draws. Callers keep the same
-function, arguments and diagnostics. Options select `backend: graphviz | mermaid | lini`,
+package entry. It runs the one `inspectVisual`, then draws. Callers keep the same
+function, arguments and diagnostics as 0.11.0. Options select `backend: graphviz | mermaid | lini`,
 optional `direction: LR | TB` and `theme: presentation/1`. LR is the fallback
 when no qualified backend/form policy selects an implicit direction. Such a policy
 MUST disclose its renderer-owned choice and MUST NOT override an explicit caller
@@ -42,21 +38,9 @@ direction or authored layout through implicit selection. Authored layout retains
 its defined precedence. Direction selection does not add portable layout meaning.
 Themes are versioned independently of the visual model and interchange.
 `renderArchitectureSvg`, `renderArchitectureHtml` and `renderTimelineSvg` check,
-then draw.
-
-`drawUncheckedPresentation`, `drawUncheckedArchitectureSvg`,
-`drawUncheckedArchitectureHtml` and `drawUncheckedTimelineSvg` are exported
-through the `/draw` package entry. They do not run the full vocabulary check
-and they do not load the engine. Each one first takes an owned plain-data
-snapshot of the visual payload without calling getters or `toJSON`, then
-refuses a drawing hazard with a located diagnostic: field types, closed token
-lists, whole-number limits, references, parent cycles and size limits. The
-compiler, SVG and HTML draw from that snapshot. Text placed in DOT, Mermaid,
-SVG or HTML is escaped, including the architecture tier attribute.
-
-Drawing still escapes every string it places in DOT, Mermaid, SVG or HTML.
-A document `/draw` accepts may draw the wrong picture. It MUST NOT inject markup
-or script.
+then draw. Drawing escapes every string it places in DOT, Mermaid, SVG or HTML,
+including the architecture tier attribute and a `|` in a Mermaid entity reference
+label.
 
 Success returns `ok:true`, `profileId:umf.visual.presentation/1`, backend, native
 `nativeFormat` (`dot`, `mermaid` or `lini`), exact native `source`, `elementMap`, `omissions` and
@@ -153,8 +137,10 @@ are relative to the unbundled ESM entry. Assets are available through the
 `/renderers/lini/assets/*` export and include the runtime manifest and license.
 The loader MUST verify the pinned JS/WASM hashes before executing those exact
 bytes and reject version mismatches or native diagnostics. Native imports are
-lazy. The `/draw` entry MUST NOT fetch or initialize WASM. `/presentation`
-checks with `inspectVisual`, so loading it loads the engine.
+lazy. Since this version `/presentation` loads the umf engine in a browser
+(47 MB, about 6 MB compressed with brotli). This is a known step back from
+0.11.0. A small document-only engine from umf is the planned way back. This
+is not solved.
 `renderLiniPresentation` calls `compilePresentation`, which checks once, then
 draws. This renderer boundary may use
 browser Fetch, Web Crypto, Blob modules and WebAssembly, and MUST NOT import
@@ -162,10 +148,9 @@ Node/Bun APIs.
 
 ## Error Semantics
 
-`checkVisual` and `compilePresentation` refuse an invalid document with the
-located diagnostics from `inspectVisual`. `/draw` refuses a drawing hazard
-with a located diagnostic and does not call the engine. Unsupported forms and
-unrepresentable native constructs MUST still fail before a drawing entry
+`compilePresentation` refuses an invalid document with the
+located diagnostics from `inspectVisual`. Unsupported forms and
+unrepresentable native constructs MUST still fail before the drawing entry
 returns source.
 Native execution failure, missing
 runtime or compiler diagnostic MUST prevent presentation qualification.
@@ -192,8 +177,6 @@ if (plan.ok) {
   // Execute plan.source with Graphviz outside the portable library.
   // Store the original definition and source-bound render receipt separately.
 }
-
-const unchecked = drawUncheckedPresentation(document, {backend: 'mermaid'});
 ```
 
 ## Schema Basis

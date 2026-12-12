@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /** Portable, display-only projections of the public umf.visual vocabulary. */
 import type {Document} from '@umf/core';
-import type {Visual,VisualNode,VisualGroup,VisualField,VisualMultiplicity,VisualDefs} from '../extensions/visual';
-import {admitDrawingVisual} from './admit';
+import {getVisual,inspectVisual,type Visual,type VisualNode,type VisualGroup,type VisualField,type VisualMultiplicity,type VisualDefs} from '../extensions/visual';
 import {compileLiniPresentation} from './lini';
 import {circularPlacement} from './circular';
 import {compileStatePresentation} from './state';
@@ -56,7 +55,7 @@ function graphvizMultipleDocumentLabel(node:VisualNode):string{
  return `<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD BORDER="1" SIDES="T" WIDTH="${width}" HEIGHT="8" COLOR="${palette.stroke}" BGCOLOR="${palette.fill}"></TD><TD BORDER="1" SIDES="TR" WIDTH="8" HEIGHT="8" COLOR="${palette.stroke}" BGCOLOR="${palette.fill}"></TD></TR><TR><TD>${front}</TD><TD BORDER="1" SIDES="R" WIDTH="8" HEIGHT="68" COLOR="${palette.stroke}" BGCOLOR="${palette.fill}"></TD></TR></TABLE>`;
 }
 const graphvizMultipleDocumentStatement=(node:VisualNode,nativeId:string,indent='  '):string=>indent+nativeId+' [label=<'+graphvizMultipleDocumentLabel(node)+'>'+nodeStyle(node)+shapeOverride(node)+'];';
-const mermaidChar=(char:string)=>({ ' ':'#32;','#':'#35;','&':'#38;','"':'#34;','<':'#60;','>':'#62;',';':'#59;','(':'#40;',')':'#41;','[':'#91;',']':'#93;','{':'#123;','}':'#125;','\\':'#92;' } as Record<string,string>)[char]??char;
+const mermaidChar=(char:string)=>({ ' ':'#32;','#':'#35;','&':'#38;','"':'#34;','<':'#60;','>':'#62;','|':'#124;',';':'#59;','(':'#40;',')':'#41;','[':'#91;',']':'#93;','{':'#123;','}':'#125;','\\':'#92;' } as Record<string,string>)[char]??char;
 const mermaidText=(s:string)=>s.replace(/\r/g,'').split('\n').map(line=>Array.from(line,mermaidChar).join('')).join('<br/>');
 const displayTitle=(visual:Visual)=>visual.title??visual.question;
 const mermaidNeutralFieldRow=(field:VisualField)=>{const keys=(field.keys??[]).map(key=>key.toUpperCase()).join(', '),nullable=field.nullable===undefined?'':field.nullable?'NULL':'NOT NULL',qualifiers=[keys,nullable].filter(Boolean).join(' · ');return(qualifiers?qualifiers+' · ':'')+field.name+(field.type?': '+field.type:'');};
@@ -84,11 +83,14 @@ const mermaidHeader=(visual:Visual)=>['---','title: '+JSON.stringify(displayTitl
 const diag=(code:string,path:string,message:string):PresentationDiagnostic=>({code,path,message,severity:'error'});
 const path=(part:string)=>BASE+(part.startsWith('/')?part:'/'+part);
 
-/** Draw an owned snapshot. This does not run the full vocabulary check. */
-export function drawUncheckedPresentation(document:Document,options:PresentationOptions):PresentationResult {
- const read=admitDrawingVisual(document);
- if(!read.ok)return read;
- const visual=read.visual;
+/** Compile an unchanged UMF document to native diagram source. This checks, then draws. */
+export function compilePresentation(document:Document,options:PresentationOptions):PresentationResult {
+ if(!document||typeof document!=='object')return {ok:false,diagnostics:[diag('PRESENTATION_DOCUMENT','/','Expected a UMF document.')]};
+ let validation;
+ try{validation=inspectVisual(document);}catch{return {ok:false,diagnostics:[diag('PRESENTATION_DOCUMENT','/','The input is not a safely readable UMF document.')]};}
+ if(!validation.valid||!validation.complete)return {ok:false,diagnostics:validation.diagnostics.map(item=>diag(item.code,item.path,item.message))};
+ let visual:Visual;
+ try{visual=getVisual(document);}catch{return {ok:false,diagnostics:[diag('PRESENTATION_VISUAL',BASE,'The document has no valid umf.visual payload.')]};}
  let serialized:string;try{serialized=JSON.stringify(visual);}catch{return {ok:false,diagnostics:[diag('PRESENTATION_VISUAL',BASE,'The visual payload cannot be safely serialized.')]};}
  if(serialized.length>250_000)return {ok:false,diagnostics:[diag('PRESENTATION_SIZE',BASE,'The visual payload exceeds the 250,000 UTF-16 code-unit presentation limit.')]};
  let optionValues:{backend?:unknown;direction?:unknown;theme?:unknown;compact?:unknown};

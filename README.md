@@ -56,15 +56,9 @@ console.log(plan.source);
 ```
 <!-- /quickstart -->
 
-`compilePresentation` checks the document, then draws. Callers of `./presentation` keep the same functions, arguments and diagnostics. `renderArchitectureSvg`, `renderArchitectureHtml` and `renderTimelineSvg` do the same. `renderLiniPresentation` checks once through that compiler, then draws. `checkVisual` from `./check` remains the explicit engine check.
+`compilePresentation` checks the document, then draws, with the same calls and diagnostics as 0.11.0. `renderArchitectureSvg`, `renderArchitectureHtml` and `renderTimelineSvg` do the same. `renderLiniPresentation` checks once through that compiler, then draws. `./presentation` is the only drawing entry.
 
-A page that already holds JSON a build checked, and that must not load `@umf/core`, imports `./draw`. Those functions do not run the full vocabulary check. They copy an owned snapshot without calling getters or `toJSON`, refuse a drawing hazard with a located diagnostic, and still escape text.
-
-```js
-import {drawUncheckedPresentation} from '@documentdrivendx/umf-visual/draw';
-const unchecked = drawUncheckedPresentation(doc, {backend: 'mermaid'});
-if (!unchecked.ok) throw new Error(JSON.stringify(unchecked.diagnostics));
-```
+Since this version the drawing entry loads the umf engine in a browser (47 MB, about 6 MB compressed with brotli). This is a known step back from 0.11.0. A small document-only engine from umf is the planned way back. This is not solved.
 
 `backend` is `'graphviz'`, `'mermaid'` or `'lini'`; the plan also carries `elementMap` (logical id to native id),
 `omissions` and `approximations`. Execute the source with the named engine, or render Lini in a browser:
