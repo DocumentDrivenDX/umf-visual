@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {validateDocument, type Document, type ExtensionPackage, type Json} from '@umf/core';
+import {validateDocument, type Document, type ExtensionPackage, type Json, type Registry} from '@umf/core';
 import {getVisual, visualRegistry} from '../../extensions/visual/index.js';
 import {validateCapture} from './bundle.js';
 import {jsonCopy, record, requireMiro} from './json.js';
@@ -24,7 +24,7 @@ export const miroNativePackage: ExtensionPackage = {
   capabilities: {validation: 'semantic', directions: ['import', 'export'], native: {system: 'Miro Web SDK', version: '2', subset: 'API-visible JSON and optional observed browser clipboard selection; no whole-board backup or pixel-fidelity claim'}, evidence: ['tests/miro/native-extension.test.ts']},
   scopes: ['document'],
 };
-export function miroRegistry() {
+export function miroRegistry(): Registry {
   return visualRegistry().register(miroNativePackage, (value, context) => {
     try {validateNative(value, context.document); return [];}
     catch (error) {return [{code: 'MIRO_NATIVE', severity: 'error' as const, path: context.path, message: String(error)}];}

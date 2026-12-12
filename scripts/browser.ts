@@ -2,6 +2,7 @@ import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
 import {join,resolve,sep} from 'node:path';
 import {liniDirectory,verifyLiniRuntime} from './interchange-runtime';
+import {umfBrowserWasmResponse} from './umf-browser-wasm';
 await verifyLiniRuntime();
 const build=await Bun.build({entrypoints:['tests/browser-entry.ts'],target:'browser',format:'esm'});
 if(!build.success)throw Error(build.logs.join('\n'));
@@ -21,6 +22,7 @@ const reviewFixtures:unknown[]=await Promise.all(reviewSourceManifest.examples.m
 const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){
  const path=new URL(req.url).pathname;
  if(path==='/app.js')return new Response(js,{headers:{'content-type':'text/javascript'}});
+ const coreWasm=umfBrowserWasmResponse(path);if(coreWasm)return coreWasm;
  if(path==='/fixtures')return Response.json(fixtures);
  if(path==='/reviews')return Response.json(reviewFixtures);
  if(path==='/lini_wasm.js')return new Response(Bun.file(join(liniDirectory,'lini_wasm.js')),{headers:{'content-type':'text/javascript'}});

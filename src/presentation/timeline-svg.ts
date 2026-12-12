@@ -5,8 +5,8 @@
  * categorical (equal rows), never elapsed time; the result says so.
  */
 import type {Document} from '@umf/core';
+import {compilePresentation,type PresentationApproximation,type PresentationDiagnostic,type PresentationElement,type PresentationOmission} from './compile';
 import {getVisual} from '../extensions/visual';
-import {compilePresentation,type PresentationApproximation,type PresentationDiagnostic,type PresentationElement,type PresentationOmission} from './index';
 import {planDateHistoryEvents} from './timeline-layout';
 
 export interface TimelineSvgOptions {

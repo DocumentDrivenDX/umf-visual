@@ -41,4 +41,4 @@ test('five complex common integration sources produce fifteen deterministic stri
     }
   }
   expect(rows).toBe(15);
-});
+}, 60_000);

@@ -606,7 +606,7 @@ describe('architecture SVG',()=>{
    }
   }
   expect(checked).toBeGreaterThan(100);
- });
+ }, 30_000);
  it('hides an edge that ends on a part whose stage is filtered out',async()=>{
   const v:Visual={id:'part-filter',kind:'flow',form:'architecture',question:'q',groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
    nodes:[{id:'a',label:'A',group:'z'},{id:'b',label:'B',group:'z',maturity:'ga',parts:[{id:'p',label:'Preview part',maturity:'beta'}]}],

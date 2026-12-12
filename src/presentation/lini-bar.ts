@@ -2,7 +2,7 @@
 /** Source-mapped native presentation for one categorical bar series. */
 import type {Visual,VisualDefs} from '../extensions/visual';
 import {quoteLiniProfile} from '../interchange/lini/profile-syntax';
-import type {PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './index';
+import type {PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './compile';
 
 const BASE='/extensions/umf.visual';
 const path=(part:string)=>BASE+(part.startsWith('/')?part:'/'+part);

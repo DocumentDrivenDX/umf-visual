@@ -1,5 +1,6 @@
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {umfBrowserWasmPath} from '../scripts/umf-browser-wasm';
 import {createHash,randomUUID} from 'node:crypto';
 
 const destination=resolve('dist-site');
@@ -27,6 +28,7 @@ if(!importer.success)throw Error(importer.logs.join('\n'));
 const importerBytes=new Uint8Array(await importer.outputs[0]!.arrayBuffer());
 const importerFile='excalidraw-import-'+digest(importerBytes)+'.js';
 await writeFile(resolve(destination,importerFile),importerBytes);
+await writeFile(resolve(destination,'umf_core_wasm_bg.wasm'),await readFile(new URL('../'+umfBrowserWasmPath,import.meta.url)));
 const versionedApp=Buffer.from(app.toString().replaceAll("'./integrations.js'", `'./integrations.js?v=${digest(integrationJs)}'`));
 const versionedShowcaseApp=Buffer.from(showcaseApp.toString().replaceAll("'./authored-context.js'", `'./authored-context.js?v=${digest(authoredContext)}'`));
 const versionedEvidenceHtml=stamp(evidenceHtml).replace('{{excalidrawModule}}','./'+importerFile)

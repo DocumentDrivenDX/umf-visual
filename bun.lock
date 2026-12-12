@@ -5,7 +5,7 @@
     "": {
       "name": "@documentdrivendx/umf-visual",
       "dependencies": {
-        "@umf/core": "https://github.com/DocumentDrivenDX/umf/releases/download/umf-v0.5.7/umf-sdk.tgz",
+        "@umf/core": "npm:@documentdrivendx/umf-core@0.10.18",
         "fflate": "0.8.2",
         "saxes": "6.0.0",
       },
@@ -372,7 +372,7 @@
 
     "@typespec/versioning": ["@typespec/versioning@0.86.0", "", { "peerDependencies": { "@typespec/compiler": "^1.16.0" } }, "sha512-/VUgQXSNcwbhNllTKptGAcoxYCh3+E/a9RUcmlBj7v04yIN4rkSFFmxHKRWKuKaz9LYQerXSPrVNM6Ja1msFlw=="],
 
-    "@umf/core": ["@umf/core@https://github.com/DocumentDrivenDX/umf/releases/download/umf-v0.5.7/umf-sdk.tgz", { "dependencies": { "@bufbuild/protobuf": "2.15.0", "@libpg-query/parser": "17.6.10", "@typespec/compiler": "1.16.0", "@typespec/emitter-framework": "0.21.0", "@typespec/events": "0.86.0", "@typespec/graphql": "0.3.0", "@typespec/http": "1.16.0", "@typespec/json-schema": "1.16.0", "@typespec/mutator-framework": "0.17.1", "@typespec/openapi": "1.16.0", "@typespec/openapi3": "1.16.0", "@typespec/protobuf": "0.86.0", "@typespec/rest": "0.86.0", "@typespec/sse": "0.86.0", "@typespec/streams": "0.86.0", "@typespec/versioning": "0.86.0", "ajv": "8.20.0", "ajv-draft-04": "1.0.0", "apache-arrow": "21.2.0", "avsc": "5.7.9", "buffer": "6.0.3", "flatbuffers": "25.9.23", "graphql": "17.0.2", "jsonld": "9.0.0", "n3": "2.7.12", "rdf-literal": "2.0.0", "rdf-validate-shacl": "0.6.5", "util": "0.12.5", "yaml": "2.9.1" } }, "sha512-MG+M2Qb3mueHV8jhLwLPZ3ZSM44j3/hMDcORFEt7XlXbG4vL3JSG7Oe7FmAyRDrgzHRdFeJdxsWpDgvQUsvE4w=="],
+    "@umf/core": ["@documentdrivendx/umf-core@0.10.18", "", { "dependencies": { "@bufbuild/protobuf": "2.15.0", "@libpg-query/parser": "17.6.10", "@typespec/compiler": "1.16.0", "@typespec/emitter-framework": "0.21.0", "@typespec/events": "0.86.0", "@typespec/graphql": "0.3.0", "@typespec/http": "1.16.0", "@typespec/json-schema": "1.16.0", "@typespec/mutator-framework": "0.17.1", "@typespec/openapi": "1.16.0", "@typespec/openapi3": "1.16.0", "@typespec/protobuf": "0.86.0", "@typespec/rest": "0.86.0", "@typespec/sse": "0.86.0", "@typespec/streams": "0.86.0", "@typespec/versioning": "0.86.0", "ajv": "8.20.0", "ajv-draft-04": "1.0.0", "apache-arrow": "21.2.0", "avsc": "5.7.9", "buffer": "6.0.3", "flatbuffers": "25.9.23", "graphql": "17.0.2", "jsonld": "9.0.0", "n3": "2.7.12", "rdf-literal": "2.0.0", "rdf-validate-shacl": "0.6.5", "util": "0.12.5", "yaml": "2.9.1" } }, "sha512-3eaNQGIuMjMQCLvOYpk4PzHVtlS2/4OptLM2GgWI3m4n/SUCQh84RVX/3YSR3BrIMTTlWbUXAY+RnjH03r288A=="],
 
     "@upsetjs/venn.js": ["@upsetjs/venn.js@2.0.0", "", { "optionalDependencies": { "d3-selection": "^3.0.0", "d3-transition": "^3.0.1" } }, "sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw=="],
 

@@ -8,7 +8,7 @@
  */
 import type {Document} from '@umf/core';
 import {getVisual,type Visual,type VisualEdge,type VisualNode} from '../extensions/visual';
-import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './index';
+import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './compile';
 import {renderArchitectureSvg,type ArchitectureSvgOptions} from './architecture-svg';
 import type {ArchLayout} from './architecture-layout';
 import {architecturePptxPayload,buildArchitecturePptx,type ArchitecturePptxPayload} from './architecture-pptx';

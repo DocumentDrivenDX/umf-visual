@@ -42,7 +42,8 @@ test('frozen 1.3 preserves but does not interpret the 1.4 circular layout kind',
  const payload=old.extensions!['umf.visual'] as unknown as Record<string,unknown>;
  payload.layout={kind:'circular',order:['a','b']};
  expect(inspectVisual(old)).toMatchObject({valid:false,complete:false});
- expect(inspectVisual(old).diagnostics).toContainEqual(expect.objectContaining({code:'EXTENSION_STRUCTURE',path:'/extensions/umf.visual/layout/kind'}));
+ // umf-v0.10.18 reports a failed oneOf on the layout value: "must match exactly one schema in oneOf".
+ expect(inspectVisual(old).diagnostics).toContainEqual(expect.objectContaining({code:'EXTENSION_STRUCTURE',path:'/extensions/umf.visual/layout',message:'must match exactly one schema in oneOf'}));
  expect((getVisual(old) as unknown as Record<string,unknown>).layout).toEqual({kind:'circular',order:['a','b']});
  expect(JSON.parse(JSON.stringify(old)).extensions['umf.visual'].layout).toEqual({kind:'circular',order:['a','b']});
  expect(()=>editVisual(old,value=>value)).toThrow(/validated before editing/);

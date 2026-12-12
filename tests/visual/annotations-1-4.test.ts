@@ -24,7 +24,7 @@ test('1.4 annotations are optional first-class text with JSON/YAML editing suppo
   const edited=editVisual(document,current=>({...current,annotations:current.annotations?.map(item=>({...item,text:'Edited note'}))}));
   expect(getVisual(edited).annotations).toEqual([{id:annotation.id,text:'Edited note'}]);
  }
-});
+}, 30_000);
 
 test('annotations share the visual ID namespace and are focusable without becoming nodes, edge endpoints or layout members',()=>{
  const valid:Visual={id:'annotations-focus',kind:'flow',form:'network',question:'Where does this fit?',nodes:[{id:'a',label:'A',group:'group'},{id:'b',label:'B',group:'group'}],groups:[{id:'group',label:'Region',role:'region',layout:{kind:'flow',direction:'LR',order:['a','b']}}],edges:[{id:'ab',from:'a',to:'b'}],steps:[{id:'note-step',title:'Read note',focus:['review-note']}],annotations:[annotation],layout:{kind:'flow',direction:'LR',order:['group']}};

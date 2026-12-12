@@ -2,7 +2,7 @@
 /** Native Lini table projection for an explicitly authored before/after comparison. */
 import type {Visual,VisualDefs} from '../extensions/visual';
 import {quoteLiniProfile} from '../interchange/lini/profile-syntax';
-import type {PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './index';
+import type {PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './compile';
 
 const BASE='/extensions/umf.visual';
 const path=(part:string)=>BASE+(part.startsWith('/')?part:'/'+part);

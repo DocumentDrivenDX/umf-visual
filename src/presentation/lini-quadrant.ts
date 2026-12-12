@@ -2,7 +2,7 @@
 /** A concise, source-mapped Lini rendering of a two-axis rating quadrant. */
 import type {Visual} from '../extensions/visual';
 import {quoteLiniProfile} from '../interchange/lini/profile-syntax';
-import type {PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './index';
+import type {PresentationElement,PresentationFailure,PresentationOmission,PresentationPlan} from './compile';
 
 const BASE='/extensions/umf.visual';
 const path=(value:string)=>BASE+(value.startsWith('/')?value:'/'+value);

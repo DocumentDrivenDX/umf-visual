@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {copyJson,type Document} from '@umf/core';
-import {getVisual,inspectVisual} from '../../extensions/visual';
+import {getVisual} from '../../extensions/visual';
 import {dotFullAdapter} from '../dot/full';
 import {mermaidFullAdapter} from '../mermaid/full';
 import {liniFullAdapter} from '../lini/full';
@@ -28,10 +28,9 @@ function documentFrom(scene:FullScene):Document {
  if(scene.version!=='1'||scene.profile!=='umf.visual.'+scene.format+'.full/1')throw new TypeError('Unqualified native full profile or version');
  const document=copyJson(recoverFullRecords(scene.records)) as unknown as Document;
  requireQualifiedInterchangeModel(document);
- if(!inspectVisual(document).valid)throw new TypeError('Native slots no longer describe a valid visual');
+ const expected=compileFullScene(document,scene.format);
  const visual=getVisual(document);
  if(scene.kind!==visual.kind||scene.form!==visual.form)throw new TypeError('Native scene family differs from visible source records');
- const expected=compileFullScene(document,scene.format);
  for(const collection of ['nodes','edges','groups'] as const){
   // Approximate presentation is allowed only when it still realizes the
   // authored primary structure. A metadata appendix alone never qualifies.

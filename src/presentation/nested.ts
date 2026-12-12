@@ -2,7 +2,8 @@
 /** Native containment projections for the bounded structure/nested profile. */
 import type {Visual,VisualNode} from '../extensions/visual';
 import {planContainmentForest} from './containment';
-import type {PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './index';
+import type {PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './compile';
+import {mermaidText} from './mermaid-text';
 
 const BASE='/extensions/umf.visual';
 const path=(suffix:string)=>BASE+(suffix.startsWith('/')?suffix:'/'+suffix);
@@ -10,8 +11,6 @@ const pointer=(value:string)=>value.replace(/~/g,'~0').replace(/\//g,'~1');
 const diag=(code:string,suffix:string,message:string):PresentationDiagnostic=>({code,path:path(suffix),message,severity:'error'});
 const dot=(value:string)=>'"'+value.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\r/g,'\\r').replace(/\n/g,'\\n').replace(/\t/g,'\\t')+'"';
 const safe=(prefix:string,index:number)=>prefix+(index+1);
-const mermaidChar=(char:string)=>({' ':'#32;','#':'#35;','&':'#38;','"':'#34;','<':'#60;','>':'#62;',';':'#59;','(':'#40;',')':'#41;','[':'#91;',']':'#93;','{':'#123;','}':'#125;','\\':'#92;'} as Record<string,string>)[char]??char;
-const mermaidText=(value:string)=>value.replace(/\r/g,'').split('\n').map(line=>Array.from(line,mermaidChar).join('')).join('<br/>');
 const caption=(node:VisualNode)=>[node.label,node.detail,node.role?'Role: '+node.role:undefined,node.status?'Status: '+node.status:undefined].filter(Boolean).join('\n');
 
 /** Compile a nested structure into real native containers, with no hierarchy edges. */

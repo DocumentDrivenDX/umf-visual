@@ -7,7 +7,7 @@
  */
 import type {Document} from '@umf/core';
 import {getVisual,inspectVisual,type Visual} from '../extensions/visual';
-import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './index';
+import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './compile';
 import {layoutArchitecture,textWidth,type ArchLayout,type ArchOptions,type ArchRoute} from './architecture-layout';
 import {MATURITY_INDICATOR,resolveArchitectureMaturity,type ArchitectureMaturity} from './architecture-maturity';
 
@@ -65,7 +65,7 @@ interface Paint {
 function createPaint(staticColors:boolean):Paint {
  const v=(name:string,fallback:string)=>staticColors?fallback:`var(--umf-arch-${name},${fallback})`;
  const tone=(key:string):readonly [string,string,string]=>{
-  const base=PALETTE[key]??PALETTE.neutral!;
+  const base=Object.hasOwn(PALETTE,key)?PALETTE[key]!:PALETTE.neutral!;
   if(staticColors)return base;
   const k=slug(key.replace(/^role:/,'role-'));
   return [`var(--umf-arch-${k}-stroke,${base[0]})`,`var(--umf-arch-${k}-fill,${base[1]})`,`var(--umf-arch-${k}-zone,${base[2]})`];
@@ -90,7 +90,7 @@ function badge(kind:string|undefined,cx:number,cy:number,color:string,compact:bo
   azure:['A',11,4],custom:['&lt;/&gt;',7.5,2.6],aws:['AWS',6.2,2.4],gcp:['G',10,3.6],
   postgres:['PG',7.8,2.8],s3:['S3',8,2.8],kafka:['K',10,3.6],rust:['RS',7.8,2.8],umf:['U',10,3.6]
  };
- const entry=map[kind]??[esc(kind.slice(0,2).toUpperCase()),8,2.8];
+ const entry:[string,number,number]=Object.hasOwn(map,kind)?map[kind]!:[esc(kind.slice(0,2).toUpperCase()),8,2.8];
  const size=compact?Math.round(entry[1]*0.78*10)/10:entry[1];
  const dy=compact?Math.round(entry[2]*0.78*10)/10:entry[2];
  return base+`<text x="${num(cx)}" y="${num(cy+dy)}" text-anchor="middle" style="fill:#FFFFFF;font-size:${size}px;font-weight:700">${entry[0]}</text>`;
@@ -127,7 +127,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
  if(width!==undefined&&(!Number.isFinite(width)||width<640||width>4000))return fail('PRESENTATION_ARCHITECTURE_WIDTH','/','Architecture width must be a number from 640 to 4000.');
  let validation;
  try{validation=inspectVisual(document);}catch{return fail('PRESENTATION_DOCUMENT','/','The input is not a safely readable UMF document.');}
- if(!validation.valid||!validation.complete)return {ok:false,diagnostics:validation.diagnostics.map(d=>({code:d.code,path:d.path,message:d.message,severity:'error' as const}))};
+ if(!validation.valid||!validation.complete)return {ok:false,diagnostics:validation.diagnostics.map(item=>({code:item.code,path:item.path,message:item.message,severity:'error' as const}))};
  const visual:Visual=getVisual(document);
  if(visual.kind!=='flow'||visual.form!=='architecture')return fail('PRESENTATION_ARCHITECTURE_SCOPE',BASE+'/form','The architecture SVG draws flow/architecture only.');
  const compact=options.compact===true;
@@ -161,7 +161,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   const isDashedZone=isFoundation||z.role==='boundary';
   const headerColor=z.tint==='neutral'?paint.header:stroke;
   const opacity=nested?0.85:isFoundation?0.6:0.45;
-  out.push(`<g class="uxb-group" id="${nid}" data-id="${esc(z.id)}" data-role="${esc(z.role)}" data-tier="${z.tier}"${nested?` data-parent="${esc(z.parent!)}"`:''}>`
+  out.push(`<g class="uxb-group" id="${nid}" data-id="${esc(z.id)}" data-role="${esc(z.role)}" data-tier="${esc(String(z.tier))}"${nested?` data-parent="${esc(z.parent!)}"`:''}>`
    +`<rect x="${num(z.x)}" y="${num(z.y)}" width="${num(z.w)}" height="${num(z.h)}" rx="6" style="fill:${fill};stroke:${stroke};stroke-width:${isFoundation?1.4:1}px;stroke-opacity:${opacity}${isDashedZone?';stroke-dasharray:5 4':''}"/>`
    +`<text style="fill:${headerColor};font-size:${M.headerSize}px;font-weight:700;letter-spacing:0.05em${z.header.haloed?`;paint-order:stroke;stroke:${paint.bg};stroke-width:4px`:''}">${z.header.lines.map((line,i)=>`<tspan x="${num(z.header.x)}" y="${num(z.header.lines.length===1?z.header.y:z.y+(compact?14:18)+(compact?13:17)*i)}">${esc(line)}</tspan>`).join('')}</text></g>`);
   elementMap.push({logicalId:z.id,sourcePath:BASE+'/groups/'+groupIndex.get(z.id),nativeId:nid,kind:'group'});

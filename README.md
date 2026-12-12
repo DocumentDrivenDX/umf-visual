@@ -5,7 +5,7 @@ sequences, state machines, timelines, metrics, entities), then compile it to nat
 source, or export/import it through bounded native interchange profiles. Seven kinds and 23 forms.
 Flow: `semantic producer -> umf.visual -> native targets`.
 
-The package is `@documentdrivendx/umf-visual` 0.11.0 (see [CHANGELOG](CHANGELOG.md)). It is distributed as a
+The package is `@documentdrivendx/umf-visual` 0.12.0 (see [CHANGELOG](CHANGELOG.md)). It is distributed as a
 [GitHub release tarball](https://github.com/DocumentDrivenDX/umf-visual/releases); it is not on npm yet.
 Browse the [microsite](https://documentdrivendx.github.io/umf-visual/): a catalog of examples with their `umf.visual`
 payload, native source and rendered output for each target.
@@ -21,15 +21,22 @@ payload, native source and rendered output for each target.
 | PowerPoint, Google Slides, Miro editable adapters | Experimental: planning and import code is unit-tested; no CI job drives a live host |
 
 Native interchange is bounded: unsupported content produces located diagnostics instead of silent loss, and
-retained native source is kept alongside the document. Core comes from the UMF SDK (`@umf/core`, pinned to the
-`umf-v0.5.7` release tarball in this version) through its public API only.
+retained native source is kept alongside the document. Core comes from the UMF SDK (`@umf/core`, which is
+`@documentdrivendx/umf-core` 0.10.18 from the `umf-v0.10.18` release) through its public API only. Node and Bun
+load that package's native addon. Windows and Intel Macs fail at that import. Browsers use the WASM build.
 
 ## Install
 
 ```sh
-npm install ./documentdrivendx-umf-visual-0.11.0.tgz \
-  https://github.com/DocumentDrivenDX/umf/releases/download/umf-v0.5.7/umf-sdk.tgz
+npm install "./documentdrivendx-umf-visual-<version>.tgz"
 ```
+
+The published 0.11.0 tarball predates the `@umf/core` alias. The filename above is the next release.
+
+That install also fetches `@umf/core` from `@documentdrivendx/umf-core` 0.10.18. Node and Bun load a native addon
+built for Linux x64, Linux arm64, and Apple silicon (macOS arm64). Every other Node or Bun platform fails at
+import, including Windows and Intel Macs (`darwin-x64`). The 0.5.7 SDK was one JavaScript file, `dist/umf.js`,
+with no operating-system list, so those computers could import it. Browsers use the WASM build.
 
 Download the tarball and `SHA256SUMS` from the release page. Each release is built, smoke-installed in a fresh
 project and attested by `release.yml`.
@@ -48,6 +55,10 @@ if (!plan.ok) throw new Error(JSON.stringify(plan.diagnostics));
 console.log(plan.source);
 ```
 <!-- /quickstart -->
+
+`compilePresentation` checks the document, then draws. `renderArchitectureSvg`, `renderArchitectureHtml` and `renderTimelineSvg` do the same. `renderLiniPresentation` checks once through that compiler, then draws. Calls, accepted and refused documents, and drawings match 0.11.0, except pipes in Mermaid labels and provider ids such as `constructor`. The wording and detail of some diagnostics differ. A check takes about 180 ms, against 0 to 3 ms in 0.11.0.
+
+Since this version the drawing entry loads the umf engine in a browser (47 MB, about 6 MB compressed with brotli) plus a 7.1 MB browser glue file. This is a known step back from 0.11.0. A small document-only engine from umf is the planned way back. This is not solved.
 
 `backend` is `'graphviz'`, `'mermaid'` or `'lini'`; the plan also carries `elementMap` (logical id to native id),
 `omissions` and `approximations`. Execute the source with the named engine, or render Lini in a browser:
