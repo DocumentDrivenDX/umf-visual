@@ -2,6 +2,7 @@
 /** Bounded native projections for flat state machines. */
 import type {Visual,VisualNode,VisualTransition} from '../extensions/visual';
 import type {PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './compile';
+import {mermaidStateText as mermaidText} from './mermaid-text';
 
 const BASE='/extensions/umf.visual';
 const path=(suffix:string)=>BASE+(suffix.startsWith('/')?suffix:'/'+suffix);
@@ -9,8 +10,6 @@ const diag=(code:string,suffix:string,message:string):PresentationDiagnostic=>({
 const ptr=(value:string)=>value.replace(/~/g,'~0').replace(/\//g,'~1');
 const safeId=(prefix:string,index:number)=>prefix+(index+1);
 const dot=(value:string)=>'"'+value.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\r/g,'\\r').replace(/\n/g,'\\n').replace(/\t/g,'\\t')+'"';
-const mermaidChar=(char:string)=>({' ':'#32;','#':'#35;','&':'#38;','"':'#34;','<':'#60;','>':'#62;',';':'#59;','(':'#40;',')':'#41;','[':'#91;',']':'#93;','{':'#123;','}':'#125;','\\':'#92;'} as Record<string,string>)[char]??char;
-const mermaidText=(value:string)=>Array.from(value,mermaidChar).join('');
 
 /** One visible caption convention shared with the Lini projection. */
 export function stateTransitionCaption(transition:VisualTransition):string {

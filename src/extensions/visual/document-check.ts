@@ -3,11 +3,13 @@ import {copyJson, pointer, UmfError, validateDocument, type Diagnostic, type Reg
 
 /**
  * Public `copyJson` runs before native validation. umf-v0.10.18 reports the old
- * JSON refusals under new error classes: a non-JSON value is `UNSUPPORTED_VALUE`,
- * and a cycle is `RESOURCE_LIMIT` after the pointer has been unrolled. Those
- * become the located `NON_JSON` and `CYCLE` diagnostics. A nesting limit with
- * no repeated value, and every other engine failure, still throws. The engine
- * names the input root `document`; `copyJson` does not.
+ * JSON refusals under new error classes. A check of document content returns a
+ * located diagnostic for them and does not throw. A non-JSON value becomes
+ * `NON_JSON`. A cycle is `RESOURCE_LIMIT` after the pointer has been unrolled
+ * and becomes `CYCLE`. A `RESOURCE_LIMIT` with no repeated value becomes `LIMIT`
+ * at the engine path. `SPARSE_OR_ACCESSOR_ARRAY` becomes `NON_JSON` at the engine
+ * path. An engine failure outside these refusals still throws. The engine names
+ * the input root `document`; `copyJson` does not.
  */
 const PREVIOUS_NON_JSON: Record<string, string> = {
   UNSUPPORTED_VALUE: 'Value is not JSON-compatible',
@@ -16,6 +18,7 @@ const PREVIOUS_NON_JSON: Record<string, string> = {
   ACCESSOR_PROPERTY: 'Hidden fields and accessors cannot be serialized faithfully',
   NON_ENUMERABLE_PROPERTY: 'Hidden fields and accessors cannot be serialized faithfully',
   SPARSE_OR_EXTENDED_ARRAY: 'Sparse arrays are not JSON values',
+  SPARSE_OR_ACCESSOR_ARRAY: 'Sparse arrays and indexed accessors are not admitted',
 };
 
 function documentPointer(path: string): string {
@@ -83,6 +86,7 @@ export function admissionDiagnostic(error: unknown): Validation | undefined {
   const failure = failureOf(error);
   if (!failure) return undefined;
   if (failure.code === 'NON_JSON' || failure.code === 'CYCLE' || failure.code === 'NUMBER') return located(failure.code, failure.path, failure.message);
+  if (failure.code === 'RESOURCE_LIMIT') return located('LIMIT', failure.path, failure.message);
   const message = PREVIOUS_NON_JSON[failure.code];
   if (!message) return undefined;
   return located('NON_JSON', failure.path, message);

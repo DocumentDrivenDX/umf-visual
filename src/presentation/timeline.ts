@@ -3,14 +3,13 @@
 import type {Visual} from '../extensions/visual';
 import {planDateHistoryEvents,type DateHistoryEventPlacement} from './timeline-layout';
 import type {PresentationBackend,PresentationDiagnostic,PresentationElement,PresentationFailure,PresentationPlan} from './compile';
+import {mermaidText} from './mermaid-text';
 
 const BASE='/extensions/umf.visual';
 const path=(suffix:string)=>BASE+(suffix.startsWith('/')?suffix:'/'+suffix);
 const diagnostic=(code:string,suffix:string,message:string):PresentationDiagnostic=>({code,path:path(suffix),message,severity:'error'});
 const dot=(value:string)=>'"'+value.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\r/g,'\\r').replace(/\n/g,'\\n').replace(/\t/g,'\\t')+'"';
 const html=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\n/g,'<BR ALIGN="LEFT"/>');
-const mermaidChar=(char:string)=>({' ':'#32;','#':'#35;','&':'#38;','"':'#34;','<':'#60;','>':'#62;',';':'#59;','(':'#40;',')':'#41;','[':'#91;',']':'#93;','{':'#123;','}':'#125;','\\':'#92;'} as Record<string,string>)[char]??char;
-const mermaidText=(value:string)=>value.replace(/\r/g,'').split('\n').map(line=>Array.from(line,mermaidChar).join('')).join('<br/>');
 const safeId=(prefix:string,index:number)=>prefix+(index+1);
 function gridColumns(rows:DateHistoryEventPlacement[]):number {
  const widestLine=Math.max(1,...rows.flatMap(row=>[row.event.label,row.event.at,'id: '+row.event.id].flatMap(value=>value.split('\n')).map(line=>Array.from(line).length)));

@@ -17,6 +17,7 @@ import {compileLiniRoadmapPresentation} from './lini-roadmap';
 import {compileNestedPresentation} from './nested';
 import {orderTiered} from './tier-layout';
 import {estimateGraphvizDagOrientation,hasFlatPipelineNodes} from './dag-orientation';
+import {mermaidText} from './mermaid-text';
 
 export type PresentationBackend='graphviz'|'mermaid'|'lini';
 /** `compact` asks for a narrow-column drawing (a page rather than a screen): smaller node boxes, wrapped captions and no generated tier line. It changes size and wrapping only, never meaning. */
@@ -55,8 +56,6 @@ function graphvizMultipleDocumentLabel(node:VisualNode):string{
  return `<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD BORDER="1" SIDES="T" WIDTH="${width}" HEIGHT="8" COLOR="${palette.stroke}" BGCOLOR="${palette.fill}"></TD><TD BORDER="1" SIDES="TR" WIDTH="8" HEIGHT="8" COLOR="${palette.stroke}" BGCOLOR="${palette.fill}"></TD></TR><TR><TD>${front}</TD><TD BORDER="1" SIDES="R" WIDTH="8" HEIGHT="68" COLOR="${palette.stroke}" BGCOLOR="${palette.fill}"></TD></TR></TABLE>`;
 }
 const graphvizMultipleDocumentStatement=(node:VisualNode,nativeId:string,indent='  '):string=>indent+nativeId+' [label=<'+graphvizMultipleDocumentLabel(node)+'>'+nodeStyle(node)+shapeOverride(node)+'];';
-const mermaidChar=(char:string)=>({ ' ':'#32;','#':'#35;','&':'#38;','"':'#34;','<':'#60;','>':'#62;','|':'#124;',';':'#59;','(':'#40;',')':'#41;','[':'#91;',']':'#93;','{':'#123;','}':'#125;','\\':'#92;' } as Record<string,string>)[char]??char;
-const mermaidText=(s:string)=>s.replace(/\r/g,'').split('\n').map(line=>Array.from(line,mermaidChar).join('')).join('<br/>');
 const displayTitle=(visual:Visual)=>visual.title??visual.question;
 const mermaidNeutralFieldRow=(field:VisualField)=>{const keys=(field.keys??[]).map(key=>key.toUpperCase()).join(', '),nullable=field.nullable===undefined?'':field.nullable?'NULL':'NOT NULL',qualifiers=[keys,nullable].filter(Boolean).join(' · ');return(qualifiers?qualifiers+' · ':'')+field.name+(field.type?': '+field.type:'');};
 const mermaidNeutralWrappingWidth=(rows:string[],cardCount:number,referenceCount:number)=>{

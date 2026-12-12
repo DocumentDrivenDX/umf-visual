@@ -20,3 +20,27 @@ test('inadmissible JavaScript is a located NON_JSON or CYCLE diagnostic for ever
     ]);
   }
 }, 30_000);
+
+test('a nesting limit, a value-count limit, and an indexed accessor are located diagnostics', () => {
+  const document = (value: unknown) => ({
+    umf: '0.10.0',
+    id: 'limit',
+    vocabularies: {'umf.visual': {version: '1.6.0'}},
+    extensions: {'x.y': value},
+  });
+  let nested: unknown = [];
+  for (let index = 0; index < 200; index++) nested = [nested];
+  expect(inspectVisual(document(nested) as never).diagnostics).toEqual([
+    {code: 'LIMIT', path: '/extensions/x.y' + '/0'.repeat(127), message: 'JSON nesting exceeds the admission limit', severity: 'error'},
+  ]);
+  expect(inspectVisual(document(new Array(100_001).fill(0)) as never).diagnostics).toEqual([
+    {code: 'LIMIT', path: '/extensions/x.y/99992', message: 'JSON value count exceeds the admission limit', severity: 'error'},
+  ]);
+  let calls = 0;
+  const accessor: unknown[] = [];
+  Object.defineProperty(accessor, '0', {enumerable: true, get() { calls += 1; return 1; }});
+  expect(inspectVisual(document(accessor) as never).diagnostics).toEqual([
+    {code: 'NON_JSON', path: '/extensions/x.y/0', message: 'Sparse arrays and indexed accessors are not admitted', severity: 'error'},
+  ]);
+  expect(calls).toBe(0);
+});

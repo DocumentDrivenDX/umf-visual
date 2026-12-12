@@ -5,7 +5,7 @@ sequences, state machines, timelines, metrics, entities), then compile it to nat
 source, or export/import it through bounded native interchange profiles. Seven kinds and 23 forms.
 Flow: `semantic producer -> umf.visual -> native targets`.
 
-The package is `@documentdrivendx/umf-visual` 0.11.0 (see [CHANGELOG](CHANGELOG.md)). It is distributed as a
+The package is `@documentdrivendx/umf-visual` 0.12.0 (see [CHANGELOG](CHANGELOG.md)). It is distributed as a
 [GitHub release tarball](https://github.com/DocumentDrivenDX/umf-visual/releases); it is not on npm yet.
 Browse the [microsite](https://documentdrivendx.github.io/umf-visual/): a catalog of examples with their `umf.visual`
 payload, native source and rendered output for each target.
@@ -56,9 +56,9 @@ console.log(plan.source);
 ```
 <!-- /quickstart -->
 
-`compilePresentation` checks the document, then draws, with the same calls and diagnostics as 0.11.0. `renderArchitectureSvg`, `renderArchitectureHtml` and `renderTimelineSvg` do the same. `renderLiniPresentation` checks once through that compiler, then draws. `./presentation` is the only drawing entry.
+`compilePresentation` checks the document, then draws. `renderArchitectureSvg`, `renderArchitectureHtml` and `renderTimelineSvg` do the same. `renderLiniPresentation` checks once through that compiler, then draws. Calls, accepted and refused documents, and drawings match 0.11.0. The wording and detail of some diagnostics differ. A check takes about 180 ms, against 0 to 3 ms in 0.11.0.
 
-Since this version the drawing entry loads the umf engine in a browser (47 MB, about 6 MB compressed with brotli). This is a known step back from 0.11.0. A small document-only engine from umf is the planned way back. This is not solved.
+Since this version the drawing entry loads the umf engine in a browser (47 MB, about 6 MB compressed with brotli) plus a 7.1 MB browser glue file. This is a known step back from 0.11.0. A small document-only engine from umf is the planned way back. This is not solved.
 
 `backend` is `'graphviz'`, `'mermaid'` or `'lini'`; the plan also carries `elementMap` (logical id to native id),
 `omissions` and `approximations`. Execute the source with the named engine, or render Lini in a browser:

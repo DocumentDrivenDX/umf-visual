@@ -11,13 +11,13 @@ artifacts. Qualify visible output separately from complete interchange readback.
 
 The portable presentation compiler draws the existing `umf.visual` payload in a
 public UMF document. `compilePresentation` checks that document with the one
-`inspectVisual`, then draws. There is no second checker and no `/draw` or
-`/check` entry. Themes, direction and typography
+`inspectVisual`, then draws. Themes, direction and typography
 are renderer options; they MUST NOT introduce application-specific vocabulary
 definitions. Native Graphviz, Mermaid and Lini execution remains host-side. The
 library MUST NOT import Bun, Node or a native renderer into its browser-compatible
 entry point. Since this version the drawing entry loads the umf engine in a
-browser (47 MB, about 6 MB compressed with brotli). This is a known step back
+browser (47 MB, about 6 MB compressed with brotli) plus a 7.1 MB browser glue
+file. This is a known step back
 from 0.11.0. A small document-only engine from umf is the planned way back.
 This is not solved.
 
@@ -29,8 +29,10 @@ authored views; the renderer MUST NOT invent arrows in a structure stack.
 ## Normative Surface
 
 `compilePresentation(document, options)` is exported through the `/presentation`
-package entry. It runs the one `inspectVisual`, then draws. Callers keep the same
-function, arguments and diagnostics as 0.11.0. Options select `backend: graphviz | mermaid | lini`,
+package entry. It runs the one `inspectVisual`, then draws. Calls, accepted and
+refused documents, and drawings match 0.11.0. The wording and detail of some
+diagnostics differ. A check takes about 180 ms, against 0 to 3 ms in 0.11.0.
+Options select `backend: graphviz | mermaid | lini`,
 optional `direction: LR | TB` and `theme: presentation/1`. LR is the fallback
 when no qualified backend/form policy selects an implicit direction. Such a policy
 MUST disclose its renderer-owned choice and MUST NOT override an explicit caller
@@ -138,7 +140,8 @@ are relative to the unbundled ESM entry. Assets are available through the
 The loader MUST verify the pinned JS/WASM hashes before executing those exact
 bytes and reject version mismatches or native diagnostics. Native imports are
 lazy. Since this version `/presentation` loads the umf engine in a browser
-(47 MB, about 6 MB compressed with brotli). This is a known step back from
+(47 MB, about 6 MB compressed with brotli) plus a 7.1 MB browser glue file.
+This is a known step back from
 0.11.0. A small document-only engine from umf is the planned way back. This
 is not solved.
 `renderLiniPresentation` calls `compilePresentation`, which checks once, then
@@ -149,7 +152,9 @@ Node/Bun APIs.
 ## Error Semantics
 
 `compilePresentation` refuses an invalid document with the
-located diagnostics from `inspectVisual`. Unsupported forms and
+diagnostics from `inspectVisual`. Calls, accepted and refused documents, and
+drawings match 0.11.0. The wording and detail of some diagnostics differ.
+Unsupported forms and
 unrepresentable native constructs MUST still fail before the drawing entry
 returns source.
 Native execution failure, missing
