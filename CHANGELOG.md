@@ -1,6 +1,18 @@
 # Changelog
 
-Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
+Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). From 0.12.1 the same
+tarball is published to npm; see [releasing](docs/releasing.md).
+
+## 0.12.1 - 2026-12-20
+- The first release meant for npm. The library code is the same as 0.12.0. 0.12.0 cannot go to npm: its tarball
+  was packed with `"private": true`, and npm refuses such a package even when given the file directly.
+- `package.json` no longer sets `private`, and a tag release now fails if it does.
+- New `publish-npm.yml` publishes an existing GitHub Release to npm with npm trusted publishing (no token). It
+  runs from `main` and publishes the release's own tarball after checking `SHA256SUMS` and the build
+  attestation. `release.yml` dispatches it after a release when the repository variable `NPM_PUBLISH` is `true`.
+  The old opt-in npm job in `release.yml` is removed. It ran the workflow from the tag, so a fix on `main`
+  could not reach an existing tag. It also passed `dist/*.tgz`, which npm read as a GitHub repository.
+- `docs/releasing.md` covers the release steps, the one-time first publish by hand and the trusted publisher setup.
 
 ## 0.12.0 - 2026-12-20
 - Follow-ups to #41 and #43 on the architecture page. When a maturity or evidence filter hides a box, a line or a whole zone that the picked rule, feedback item or walkthrough step names, the details name what is hidden and which filter hides it, with one button that turns those filters off; before, the rest of the drawing was dimmed with no reason given. Keyboard focus stays on the rule button that was pressed, also after a click or Escape.
