@@ -1,16 +1,12 @@
 # Tag-driven release: tests, build, fresh-install smoke, GitHub Release with SHA256SUMS + attestation.
-# workflow_dispatch builds and smoke-tests and never creates a release. The optional npm publish
-# step runs only on a dispatch with publish_npm=true against a tag ref (npm publication is an owner decision).
+# workflow_dispatch builds and smoke-tests and never creates a release. npm publication is done by
+# publish-npm.yml from main, which this workflow dispatches after a release when the repository variable
+# NPM_PUBLISH is 'true' (see docs/releasing.md).
 name: release
 on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
-    inputs:
-      publish_npm:
-        description: Publish the tagged package to npm (run on a tag ref; needs an owner-approved trusted publisher)
-        type: boolean
-        default: false
 permissions:
   contents: read
 jobs:
@@ -31,6 +27,9 @@ jobs:
       - name: Tag must equal package.json version
         if: github.ref_type == 'tag'
         run: test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./package.json').version")"
+      - name: A release must be publishable to npm
+        if: github.ref_type == 'tag'
+        run: test "$(node -p "require('./package.json').private === true")" = false
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: sudo apt-get update && sudo apt-get install -y graphviz
       - run: bun run fetch:lini && mkdir -p .cache
@@ -75,20 +74,15 @@ jobs:
           if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
           gh release create "$TAG" dist/* --title "$TAG" "${notes[@]}"
   npm:
-    # Off by default: only a manual dispatch on a tag ref with publish_npm=true gets here.
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_npm && github.ref_type == 'tag'
-    needs: package
+    # Off until the owner has set up the npm trusted publisher and set the repository variable NPM_PUBLISH.
+    if: github.ref_type == 'tag' && github.event_name == 'push' && vars.NPM_PUBLISH == 'true'
+    needs: release
     runs-on: ubuntu-24.04
-    environment: npm
     permissions:
-      id-token: write
+      actions: write
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: package
-          path: dist
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26.12.1
-          registry-url: https://registry.npmjs.org
-      - run: npm publish ./dist/*.tgz --provenance --access public
+      - name: Dispatch publish-npm.yml on main for this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh workflow run publish-npm.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"

@@ -5,8 +5,9 @@ sequences, state machines, timelines, metrics, entities), then compile it to nat
 source, or export/import it through bounded native interchange profiles. Seven kinds and 23 forms.
 Flow: `semantic producer -> umf.visual -> native targets`.
 
-The package is `@documentdrivendx/umf-visual` 0.12.0 (see [CHANGELOG](CHANGELOG.md)). It is distributed as a
-[GitHub release tarball](https://github.com/DocumentDrivenDX/umf-visual/releases); it is not on npm yet.
+The package is `@documentdrivendx/umf-visual` 0.12.1 (see [CHANGELOG](CHANGELOG.md)). Each version is a
+[GitHub release tarball](https://github.com/DocumentDrivenDX/umf-visual/releases). From 0.12.1 the same tarball
+also goes to npm (see [releasing](docs/releasing.md)).
 Browse the [microsite](https://documentdrivendx.github.io/umf-visual/): a catalog of examples with their `umf.visual`
 payload, native source and rendered output for each target.
 
@@ -28,6 +29,8 @@ load that package's native addon. Windows and Intel Macs fail at that import. Br
 ## Install
 
 ```sh
+npm install @documentdrivendx/umf-visual
+# or, from a downloaded release tarball:
 npm install "./documentdrivendx-umf-visual-<version>.tgz"
 ```
 
@@ -37,7 +40,7 @@ import, including Windows and Intel Macs (`darwin-x64`). The 0.5.7 SDK was one J
 with no operating-system list, so those computers could import it. Browsers use the WASM build.
 
 Download the tarball and `SHA256SUMS` from the release page. Each release is built, smoke-installed in a fresh
-project and attested by `release.yml`.
+project and attested by `release.yml`. The npm package is that same tarball, published with npm provenance.
 
 ## Quickstart
 

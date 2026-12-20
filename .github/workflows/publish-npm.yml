@@ -1,0 +1,70 @@
+# Publish an existing GitHub Release to npm with npm trusted publishing (OIDC; no token).
+# It always runs this file from main and publishes the exact attested tarball of the release named by
+# `tag`. That release's source is not rebuilt. npm allows one trusted publisher per package, and this file is it. See docs/releasing.md.
+# release.yml dispatches this after a tag release when the repository variable NPM_PUBLISH is 'true';
+# to publish a release by hand: gh workflow run publish-npm.yml --ref main -f tag=vX.Y.Z
+name: publish-npm
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (vX.Y.Z); its GitHub Release must exist
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      attestations: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          # npm 11.5.1 or later is needed for trusted publishing; this Node ships npm 11.20.
+          node-version: 26.12.1
+      - name: Download the release tarball and check its checksum and attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag must look like vX.Y.Z, got '$TAG'"; exit 1; }
+          mkdir release && cd release
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.tgz' --pattern SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          tarballs=(*.tgz)
+          [ "${#tarballs[@]}" -eq 1 ] || { echo "::error::expected one .tgz in $TAG, found ${#tarballs[@]}"; exit 1; }
+          gh attestation verify "${tarballs[0]}" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          echo "TARBALL=$PWD/${tarballs[0]}" >> "$GITHUB_ENV"
+      - name: Check the packed manifest
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tar -xzOf "$TARBALL" package/package.json > manifest.json
+          node -e '
+            const m = require("./manifest.json"), tag = process.env.TAG;
+            const fail = (msg) => { console.log("::error::" + msg); process.exit(1); };
+            if (m.name !== "@documentdrivendx/umf-visual") fail(`unexpected package name ${m.name}`);
+            if ("v" + m.version !== tag) fail(`tarball version ${m.version} does not match ${tag}`);
+            if (m.private) fail(`${tag} was packed with "private": true and npm refuses it; publish a later release`);
+          '
+          echo "SPEC=$(node -p 'const m = require("./manifest.json"); m.name + "@" + m.version')" >> "$GITHUB_ENV"
+      - name: Publish (skipped if this version is already on npm)
+        run: |
+          set -euo pipefail
+          if npm view "$SPEC" version >/dev/null 2>&1; then
+            echo "::notice::$SPEC is already on npm; nothing to do"
+            exit 0
+          fi
+          # A path starting with / or ./ is read as a file; a bare dir/name.tgz is read as a GitHub repo.
+          npm publish "$TARBALL" --access public --provenance

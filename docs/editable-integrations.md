@@ -5,9 +5,9 @@ visual in PowerPoint, Google Slides, or Miro, reading qualified native edits,
 and updating only fields owned by the adapter. The public package entrypoints
 are `@documentdrivendx/umf-visual/powerpoint`,
 `@documentdrivendx/umf-visual/google-slides`, and
-`@documentdrivendx/umf-visual/miro/editable`. The package is currently private
-and these exports are built by `bun run build`; they are not an npm install
-claim.
+`@documentdrivendx/umf-visual/miro/editable`. These exports are built by
+`bun run build` and ship in the package, but the adapters are experimental: no
+CI job drives a live host.
 
 All three adapters use a complete UMF `Document`. The profiles are
 `umf.visual.powerpoint.network/1`, `umf.visual.google-slides.network/1`, and
