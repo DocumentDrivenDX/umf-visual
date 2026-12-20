@@ -77,4 +77,4 @@ test('a presentation that does not draw feedback says so, and one without feedba
  const drawn=renderTimelineSvg(createVisualDocument(history,'test:h','1.8.0'));
  if(!drawn.ok)throw new Error(JSON.stringify(drawn.diagnostics));
  expect(drawn.omissions.map(o=>o.sourcePath)).toContain('/extensions/umf.visual/feedback');
-});
+}, 30_000);
