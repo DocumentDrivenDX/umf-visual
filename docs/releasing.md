@@ -13,8 +13,8 @@ PyPI or crates.io.
    creates the GitHub Release with the tarball, `SHA256SUMS` and a build provenance attestation.
 4. If the repository variable `NPM_PUBLISH` is `true`, `release.yml` then dispatches `publish-npm.yml` on `main`
    for the tag. That workflow downloads the release tarball and checks it against `SHA256SUMS` and the
-   attestation. It checks the packed name and version and that the package is not `private`. Then it runs
-   `npm publish` with npm trusted publishing (OIDC). No npm token is stored anywhere. npm adds its own
+   attestation, which must come from `release.yml` running on that tag. It checks the packed name and version
+   and that the package is not `private`. Then it runs `npm publish` with npm trusted publishing (OIDC). No npm token is stored anywhere. npm adds its own
    provenance statement. If that version is already on npm, the run does nothing and succeeds.
 
 `publish-npm.yml` always runs from `main`, even for an older tag, so a fix to the publish steps also works for
@@ -42,7 +42,7 @@ After that, CI publishes.
    gh release download v0.12.1 --repo DocumentDrivenDX/umf-visual
    shasum -a 256 -c SHA256SUMS      # or: sha256sum -c SHA256SUMS
    gh attestation verify documentdrivendx-umf-visual-0.12.1.tgz --repo DocumentDrivenDX/umf-visual \
-     --signer-workflow DocumentDrivenDX/umf-visual/.github/workflows/release.yml
+     --signer-workflow DocumentDrivenDX/umf-visual/.github/workflows/release.yml --source-ref refs/tags/v0.12.1
    ```
 
 2. Publish it by path. Use `./`, because npm reads a bare `dir/name.tgz` as a GitHub repository. Use npm
@@ -58,9 +58,20 @@ After that, CI publishes.
    You cannot add `--provenance` to a publish from your own computer. Later versions published from CI carry npm
    provenance.
 
-3. Add the trusted publisher. It must name this repository, the workflow file `publish-npm.yml` (not
+3. Allow only `main` to use the `npm` environment. Without this, anyone with write access could run a changed
+   `publish-npm.yml` from another branch, and npm would accept it:
+
+   ```sh
+   gh api -X PUT repos/DocumentDrivenDX/umf-visual/environments/npm \
+     -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+   gh api -X POST repos/DocumentDrivenDX/umf-visual/environments/npm/deployment-branch-policies -f name=main -f type=branch
+   gh api repos/DocumentDrivenDX/umf-visual/environments/npm/deployment-branch-policies   # lists only main
+   ```
+
+4. Add the trusted publisher. It must name this repository, the workflow file `publish-npm.yml` (not
    `release.yml`) and the environment `npm`. You can do it on npmjs.com (package Settings, Trusted Publisher,
-   GitHub Actions) or with npm 11.15 or later:
+   GitHub Actions) or with npm 11.15 or later. Naming the environment means npm accepts only runs that the
+   step 3 branch policy has allowed:
 
    ```sh
    npm trust github @documentdrivendx/umf-visual --repo DocumentDrivenDX/umf-visual \
@@ -71,7 +82,7 @@ After that, CI publishes.
    npm allows one trusted publisher per package. Then, in the package's npm settings, you can require 2FA and
    disallow tokens, so that only the trusted publisher can publish.
 
-4. Turn on publishing from CI: `gh variable set NPM_PUBLISH --body true --repo DocumentDrivenDX/umf-visual`.
+5. Turn on publishing from CI: `gh variable set NPM_PUBLISH --body true --repo DocumentDrivenDX/umf-visual`.
    If you want an approval before each publish, add required reviewers to the repository's `npm` environment.
 
 To check the setup without a new release, dispatch `publish-npm.yml` for the version you published by hand. It

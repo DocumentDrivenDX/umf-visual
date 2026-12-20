@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.repository == 'DocumentDrivenDX/umf-visual' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: npm
@@ -43,7 +43,7 @@ jobs:
           sha256sum --check --strict SHA256SUMS
           tarballs=(*.tgz)
           [ "${#tarballs[@]}" -eq 1 ] || { echo "::error::expected one .tgz in $TAG, found ${#tarballs[@]}"; exit 1; }
-          gh attestation verify "${tarballs[0]}" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          gh attestation verify "${tarballs[0]}" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/$TAG"
           echo "TARBALL=$PWD/${tarballs[0]}" >> "$GITHUB_ENV"
       - name: Check the packed manifest
         env:
