@@ -91,4 +91,4 @@ jobs:
         with:
           node-version: 26.12.1
           registry-url: https://registry.npmjs.org
-      - run: npm publish dist/*.tgz --provenance --access public
+      - run: npm publish ./dist/*.tgz --provenance --access public
