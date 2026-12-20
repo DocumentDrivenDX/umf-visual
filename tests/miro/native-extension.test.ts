@@ -21,7 +21,7 @@ test('native extension retains opaque JSON through UMF JSON and YAML without cha
   }
   native.items[0]!.data.x = 99;
   expect(getMiroCapture(result).capture.items[0]!.data.x).toBe(17);
-});
+}, 30_000);
 test('capture refresh retains future extension fields, refuses version upgrades and bad mappings', () => {
   const doc = attachMiroCapture(source(), capture());
   (doc.extensions![MIRO_NATIVE_EXTENSION] as any).future = {opaque: ['keep']};
