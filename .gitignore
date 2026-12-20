@@ -6,3 +6,4 @@ dist/
 dist-site/
 *.receipt.json
 **/evidence/
+microsite/hosting.json
