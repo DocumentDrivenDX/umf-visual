@@ -31,8 +31,6 @@ load that package's native addon. Windows and Intel Macs fail at that import. Br
 npm install "./documentdrivendx-umf-visual-<version>.tgz"
 ```
 
-The published 0.11.0 tarball predates the `@umf/core` alias. The filename above is the next release.
-
 That install also fetches `@umf/core` from `@documentdrivendx/umf-core` 0.10.19. Node and Bun load a native addon
 built for Linux x64, Linux arm64, and Apple silicon (macOS arm64). Every other Node or Bun platform fails at
 import, including Windows and Intel Macs (`darwin-x64`). The 0.5.7 SDK was one JavaScript file, `dist/umf.js`,
