@@ -444,6 +444,8 @@ body.arch-standalone #arch-clear{order:-1}
 .arch-flow-inv{padding:8px 10px;border-radius:8px;border:1px solid var(--arch-primary);background:var(--arch-surface);font-size:12px;color:var(--arch-muted)}
 .arch-flow-inv strong{color:var(--arch-fg)}
 .arch-omissions{font-size:11.5px;color:var(--arch-muted);padding-top:4px}
+.arch-hidden-note{margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--arch-primary);background:var(--arch-surface);font-size:12px;line-height:1.4}
+.arch-hidden-note .arch-btn{margin-left:2px}
 `;
 
 const PPTX_CLICK=`const pptxBtn=document.getElementById('arch-download-pptx');
@@ -836,6 +838,49 @@ const RUNTIME_SCRIPT=`(function(){
     if(selectedEdgeId)return lineParts(selectedEdgeId);
     return pickedScope().length?litParts(pickedScope(),Boolean(activeStepId)):[];
   }
+  /** The filters that hide a box, a line or a zone, as maturity stages and evidence states; none when it is drawn. A zone is hidden when all its boxes are. */
+  function hiddenBy(view,id){
+    const by=[],add=(kind,key)=>{if(!by.some(f=>f.kind===kind&&f.key===key))by.push({kind:kind,key:key});};
+    const boxBy=(boxId,partId)=>{
+      const node=view.nodes[boxId];
+      if(!node)return;
+      if(!stageOn(node.maturity))add('maturity',node.maturity);
+      if(hiddenEvidence.get(view).has(node.evidenceState))add('evidence',node.evidenceState);
+      if(partHidden(view,boxId,partId))add('maturity',node.parts.find(p=>p.id===partId).maturity);
+    };
+    const line=view.edges.find(e=>e.id===id);
+    if(view.nodes[id])boxBy(id);
+    else if(line){
+      if(!stageOn(line.maturity))add('maturity',line.maturity);
+      boxBy(line.from,line.fromPart);boxBy(line.to,line.toPart);
+    }else if(view.zones.some(z=>z.id===id)){
+      const inside=Object.values(view.nodes).filter(n=>zoneChain(view,n).some(z=>z.id===id));
+      if(inside.length&&inside.every(n=>nodeHidden(view,n.id)))for(const n of inside)boxBy(n.id);
+    }
+    return by;
+  }
+  /** What a rule, a feedback item or a walkthrough step names that a filter hides, with the filters and one button that turns them back off. The other boxes are dimmed, so without this the drawing shows nothing lit and does not say why. */
+  function hiddenNote(view){
+    const ids=pickedScope(),gone=ids.filter(id=>hiddenBy(view,id).length);
+    if(!gone.length)return '';
+    const by=[];
+    for(const id of gone)for(const f of hiddenBy(view,id))if(!by.some(g=>g.kind===f.kind&&g.key===f.key))by.push(f);
+    const name=f=>'the '+f.kind+' filter ('+(f.kind==='maturity'?stageLabel(f.key):(view.filters.find(o=>o.kind==='evidence'&&o.id===f.key)?.label||f.key).replace(/^Evidence · /,''))+')';
+    return '<div class="arch-hidden-note" role="note">'+(gone.length===ids.length?'Nothing it names is shown. ':'')+'Hidden by '+by.map(name).join(' and ')+': '+gone.map(id=>esc(nameOf(view,id))).join('; ')+'. '
+      +'<button type="button" class="arch-btn" data-reveal-hidden>Show '+(gone.length===1?'it':'them')+'</button></div>';
+  }
+  /** Turn off the filters that hide what the picked item names. The button that was pressed is gone with the rebuilt details, so the focus goes to them, as for a picked feedback item. */
+  function revealHidden(){
+    const view=currentView();
+    for(const id of pickedScope())for(const f of hiddenBy(view,id)){
+      if(f.kind==='maturity')enabled[f.key]=true;
+      else hiddenEvidence.get(view).delete(f.key);
+    }
+    renderMaturityMenu();applyHighlight();syncQuery();
+    reveal(...pickedParts());
+    const host=MODE==='inline'?detailStripEl:inspectorEl;
+    (host.querySelector('[data-close-details]')||host).focus({preventScroll:true});
+  }
 
   const zoomEl=document.getElementById('arch-zoom');
   /** 1 shows the whole width of the drawing; nothing is smaller than that. */
@@ -1023,6 +1068,7 @@ const RUNTIME_SCRIPT=`(function(){
     const aboutHtml=about.length?feedbackList(about,true):'';
     const drillIndex=n?.drilldown?VIEWS.findIndex(v=>v.id===n.drilldown||v.docId===n.drilldown):-1;
     const linksHtml=n?linkChips(sourceLinks(n,visEdges)):'';
+    const hiddenHtml=!n&&!line?hiddenNote(view):'';
 
     if(MODE==='inline'&&detailStripEl){
       if(line){
@@ -1031,9 +1077,9 @@ const RUNTIME_SCRIPT=`(function(){
           +'<div style="margin-top:2px"><strong>Connects:</strong> '+esc(lineEnds(view,line))+'</div>'+aboutHtml+moreText(line)+linkChips(line.links);
       }else if(feedbackItem){
         detailStripEl.innerHTML='<strong>'+esc(feedbackItem.text)+'</strong> <span class="arch-badge">'+FEEDBACK_LABEL[feedbackItem.kind]+'</span>'+(feedbackItem.detail?' '+esc(feedbackItem.detail):'')
-          +(feedbackItem.scope?.length?'<div style="margin-top:2px"><strong>About:</strong> '+feedbackItem.scope.map(id=>esc(nameOf(view,id))).join('; ')+'</div>':'')+feedbackList(view.feedback);
+          +(feedbackItem.scope?.length?'<div style="margin-top:2px"><strong>About:</strong> '+feedbackItem.scope.map(id=>esc(nameOf(view,id))).join('; ')+'</div>':'')+hiddenHtml+feedbackList(view.feedback);
       }else if(walk){
-        detailStripEl.innerHTML='<strong>'+esc(walk.title)+'</strong> <span class="arch-badge">'+esc(walk.badge)+'</span> '+walk.text.filter(Boolean).map(esc).join(' ')+walk.nav;
+        detailStripEl.innerHTML='<strong>'+esc(walk.title)+'</strong> <span class="arch-badge">'+esc(walk.badge)+'</span> '+walk.text.filter(Boolean).map(esc).join(' ')+hiddenHtml+walk.nav;
       }else if(!n){
         detailStripEl.textContent='Hover or click any component, or click a line, to trace its upstream and downstream relationships.';
         if(view.feedback.length)detailStripEl.innerHTML+=feedbackList(view.feedback);
@@ -1071,14 +1117,14 @@ const RUNTIME_SCRIPT=`(function(){
         inspectorEl.innerHTML=inspectorHead('Rule',rule.label)
           +(rule.value?'<p class="arch-insp-desc"><strong>'+esc(rule.value)+'</strong></p>':'')
           +(rule.detail?'<p class="arch-insp-desc">'+esc(rule.detail)+'</p>':'')
-          +(rule.scope?.length?facet('Applies to',facetText(rule.scope.map(id=>nameOf(view,id)).join('; '))):'');
+          +(rule.scope?.length?facet('Applies to',facetText(rule.scope.map(id=>nameOf(view,id)).join('; '))):'')+hiddenHtml;
       }else if(feedbackItem){
         inspectorEl.innerHTML=inspectorHead(FEEDBACK_LABEL[feedbackItem.kind],feedbackItem.text)
           +(feedbackItem.detail?'<p class="arch-insp-desc">'+esc(feedbackItem.detail)+'</p>':'')
-          +(feedbackItem.scope?.length?facet('About',facetText(feedbackItem.scope.map(id=>nameOf(view,id)).join('; '))):'')
+          +(feedbackItem.scope?.length?facet('About',facetText(feedbackItem.scope.map(id=>nameOf(view,id)).join('; '))):'')+hiddenHtml
           +(view.feedback.length>1?facet('All feedback',feedbackList(view.feedback)):'');
       }else if(walk){
-        inspectorEl.innerHTML=inspectorHead(walk.badge,walk.title)+walk.text.filter(Boolean).map(text=>'<p class="arch-insp-desc">'+esc(text)+'</p>').join('')+walk.nav;
+        inspectorEl.innerHTML=inspectorHead(walk.badge,walk.title)+walk.text.filter(Boolean).map(text=>'<p class="arch-insp-desc">'+esc(text)+'</p>').join('')+hiddenHtml+walk.nav;
       }else if(!n){
         inspectorEl.innerHTML=inspectorHead('Overview',view.title)
           +'<p class="arch-insp-desc">'+esc(view.takeaway||view.question)+'</p>'
@@ -1129,6 +1175,7 @@ const RUNTIME_SCRIPT=`(function(){
     for(const host of [inspectorEl,detailStripEl])if(host)host.querySelectorAll('[data-feedback-pick]').forEach(btn=>{
       btn.addEventListener('click',()=>pickFeedback(btn.getAttribute('data-feedback-pick')));
     });
+    for(const host of [inspectorEl,detailStripEl])if(host)host.querySelectorAll('[data-reveal-hidden]').forEach(btn=>btn.addEventListener('click',revealHidden));
     for(const host of [inspectorEl,detailStripEl])if(host)host.querySelectorAll('[data-step-move]').forEach(btn=>{
       btn.addEventListener('click',()=>moveStep(Number(btn.getAttribute('data-step-move'))));
     });
@@ -1137,10 +1184,20 @@ const RUNTIME_SCRIPT=`(function(){
     });
   }
 
+  /** The button the reader is on in a list that is about to be rebuilt, as an attribute name and value to find it again by. */
+  function heldIn(container,names){
+    const on=document.activeElement;
+    return on&&container.contains(on)?names.map(name=>[name,on.getAttribute(name)]).find(pair=>pair[1]!==null)||null:null;
+  }
+  function holdAgain(container,held){
+    if(held)[...container.querySelectorAll('['+held[0]+']')].find(btn=>btn.getAttribute(held[0])===held[1])?.focus({preventScroll:true});
+  }
+
   function renderInvariants(){
     if(!invContainer)return;
     const view=currentView();
     if(!view.invariants.length){invContainer.innerHTML='';return;}
+    const held=heldIn(invContainer,['data-inv']);
     invContainer.innerHTML=view.invariants.map(inv=>{
       const scoped=Boolean(inv.scope?.length),details=scoped||Boolean(inv.detail);
       return '<button type="button" class="arch-inv-pill'+(activeInvariantId===inv.id?' is-active':'')+'" data-inv="'+esc(inv.id)+'" data-scoped="'+scoped+'" data-details="'+details+'">'
@@ -1148,6 +1205,7 @@ const RUNTIME_SCRIPT=`(function(){
         +(inv.value?'<span class="arch-inv-val">'+esc(inv.value)+'</span>':'')
         +'</button>';
     }).join('');
+    holdAgain(invContainer,held);
     invContainer.querySelectorAll('[data-inv]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         if(btn.getAttribute('data-details')!=='true')return;
@@ -1166,7 +1224,7 @@ const RUNTIME_SCRIPT=`(function(){
     if(!view.flows.length){flowsContainer.hidden=true;flowsContainer.innerHTML='';return;}
     flowsContainer.hidden=false;
     // the buttons are rebuilt below, so the one the reader is on is found again by its attribute and value
-    const on=document.activeElement,held=on&&flowsContainer.contains(on)?['data-flow-pick','data-step-pick'].map(name=>[name,on.getAttribute(name)]).find(pair=>pair[1]!==null):null;
+    const held=heldIn(flowsContainer,['data-flow-pick','data-step-pick']);
     const fl=view.flows.find(f=>f.id===activeFlowId)||null;
     let html='<div class="arch-flow-tabs"><span style="font-size:12px;font-weight:600;align-self:center;margin-right:4px">Flows:</span>';
     html+='<button type="button" class="arch-flow-btn'+(!fl?' is-active':'')+'" data-flow-pick="">All components</button>';
@@ -1187,7 +1245,7 @@ const RUNTIME_SCRIPT=`(function(){
       if(fl.invariant)html+='<div class="arch-flow-inv"><strong>Key invariant:</strong> '+esc(fl.invariant)+'</div>';
     }
     flowsContainer.innerHTML=html;
-    if(held)[...flowsContainer.querySelectorAll('['+held[0]+']')].find(btn=>btn.getAttribute(held[0])===held[1])?.focus({preventScroll:true});
+    holdAgain(flowsContainer,held);
     flowsContainer.querySelectorAll('[data-flow-pick]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const id=btn.getAttribute('data-flow-pick')||null;
