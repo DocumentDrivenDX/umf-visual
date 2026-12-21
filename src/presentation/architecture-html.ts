@@ -1015,7 +1015,7 @@ const RUNTIME_SCRIPT=`(function(){
     const fl=view.flows.find(f=>f.id===activeFlowId);
     if(!fl)return null;
     const at=fl.steps.findIndex(s=>s.id===activeStepId),st=fl.steps[at];
-    const mark=st?(st.when?st.tag||WHEN_MARK[st.when]||st.when:'Step '+fl.steps.slice(0,at+1).filter(s=>!s.when).length):'Walkthrough';
+    const mark=st?(st.when?(st.tag||WHEN_MARK[st.when]||st.when).toUpperCase():'Step '+fl.steps.slice(0,at+1).filter(s=>!s.when).length):'Walkthrough';
     const move=(step,label,off)=>'<button type="button" class="arch-btn" data-step-move="'+step+'"'+(off?' disabled':'')+'>'+label+'</button>';
     return {badge:st?fl.title+' · '+mark:mark,title:st?st.title:fl.title,text:st?[st.caption]:[fl.goal,fl.summary],
       nav:'<div class="arch-step-nav">'+(st?move(-1,'← Previous',at===0)+move(1,'Next →',at===fl.steps.length-1):move(1,'Start →',false))+'</div>'};

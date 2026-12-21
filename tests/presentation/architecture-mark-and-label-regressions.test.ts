@@ -28,9 +28,9 @@ const walked:Visual={id:'walked',kind:'flow',form:'architecture',title:'Walked',
   {id:'s-optional',title:'Invite colleagues',caption:'Only in some runs.',focus:['web'],when:'optional'},
   {id:'s-background',title:'Rebuild the index',focus:['store'],when:'background'},
   {id:'s-onfailure',title:'Retry the save',focus:['save'],when:'on-failure'},
-  {id:'s-scheduled',title:'Run the sweep',focus:['store'],when:'scheduled',tag:'NIGHTLY'}]}]};
+  {id:'s-scheduled',title:'Run the sweep',focus:['store'],when:'scheduled',tag:'Nightly'}]}]};
 
-/** The step cards show the default mark for each moment, the authored tag replaces it, and the inspector badge says the same. */
+/** The step cards show the default mark for each moment and draw an authored tag in upper case, and the inspector badge says the same. */
 const MARKS:[string,string][]=[['s-plain','1'],['s-optional','IF NEEDED'],['s-background','IN THE BACKGROUND'],['s-onfailure','ON FAILURE'],['s-scheduled','NIGHTLY']];
 
 describe('architecture page: step marks',()=>{
