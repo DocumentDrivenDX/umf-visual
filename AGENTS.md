@@ -10,3 +10,9 @@ vocabulary, preserve native source and unknown content, and report unsupported m
   `bun run test:native` (Graphviz on PATH), `bun run build:catalog`, `bun run build:site`, `bun run test:site`.
 - Run native checks on your own platform only; CI is Linux. Do not commit run output (`.cache/`, `dist/`, `dist-site/`).
 - Release: bump `package.json`, update `CHANGELOG.md`, tag `vX.Y.Z`; `release.yml` does the rest.
+
+## Comment and suppression contract
+
+Comments only for URL-backed external quirks, Rust `// SAFETY:`, non-obvious `@covers`/`ADR-`/`CONTRACT`/`TD-` references, public API docs for externally consumed libraries, license headers and build directives.
+Every suppression carries a reason (`reason = "..."` on attributes); never add a blanket `#[allow]`.
+No history, bead IDs, review findings, dividers, commented-out code or unlinked TODOs; `bun run check:comments` enforces this on changed lines.
