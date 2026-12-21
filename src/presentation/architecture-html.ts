@@ -1008,12 +1008,14 @@ const RUNTIME_SCRIPT=`(function(){
     return Object.hasOwn(view.nodes,id)?view.nodes[id].label:edge?(edge.label?edge.label+' ('+lineEnds(view,edge)+')':lineEnds(view,edge)):owner?owner.label+' › '+owner.partLabels[id]:view.zones.find(z=>z.id===id)?.label||id;
   }
 
+  /** The default mark for each moment a step can name (CONTRACT-083); an authored tag replaces it. */
+  const WHEN_MARK={throughout:'THROUGHOUT',before:'BEFORE',after:'AFTER',background:'IN THE BACKGROUND',scheduled:'SCHEDULED','on-failure':'ON FAILURE',optional:'IF NEEDED'};
   /** The active walkthrough step, or the walkthrough itself before its first step, with the buttons that move along it. */
   function walkDetails(view){
     const fl=view.flows.find(f=>f.id===activeFlowId);
     if(!fl)return null;
     const at=fl.steps.findIndex(s=>s.id===activeStepId),st=fl.steps[at];
-    const mark=st?(st.when?st.tag||st.when:'Step '+fl.steps.slice(0,at+1).filter(s=>!s.when).length):'Walkthrough';
+    const mark=st?(st.when?st.tag||WHEN_MARK[st.when]||st.when:'Step '+fl.steps.slice(0,at+1).filter(s=>!s.when).length):'Walkthrough';
     const move=(step,label,off)=>'<button type="button" class="arch-btn" data-step-move="'+step+'"'+(off?' disabled':'')+'>'+label+'</button>';
     return {badge:st?fl.title+' · '+mark:mark,title:st?st.title:fl.title,text:st?[st.caption]:[fl.goal,fl.summary],
       nav:'<div class="arch-step-nav">'+(st?move(-1,'← Previous',at===0)+move(1,'Next →',at===fl.steps.length-1):move(1,'Start →',false))+'</div>'};
@@ -1236,7 +1238,7 @@ const RUNTIME_SCRIPT=`(function(){
       for(const text of [fl.goal,fl.summary])if(text)html+='<div style="font-size:12.5px;color:var(--arch-muted)">'+esc(text)+'</div>';
       let num=0;
       html+='<div class="arch-flow-steps">'+fl.steps.map(st=>{
-        const mark=st.when?(st.tag||st.when).toUpperCase():String(++num);
+        const mark=st.when?(st.tag||WHEN_MARK[st.when]||st.when).toUpperCase():String(++num);
         return '<button type="button" class="arch-step'+(activeStepId===st.id?' is-active':'')+'" data-step-pick="'+esc(st.id)+'">'
           +'<span class="arch-step-num">'+esc(mark)+'</span>'
           +'<div><div class="arch-step-title">'+esc(st.title)+'</div>'+(st.caption?'<div class="arch-step-cap">'+esc(st.caption)+'</div>':'')+'</div>'
