@@ -84,6 +84,7 @@
     "build": "bun scripts/build.ts",
     "generate": "bun scripts/generate.ts",
     "check:source": "bun scripts/check-source.ts",
+    "check:comments": "uv run --script skills/helix/scripts/check-comments.py --base origin/main",
     "test:excalidraw": "bun scripts/excalidraw-browser.ts",
     "test:browser": "bun scripts/browser.ts",
     "test:package": "bun scripts/package-smoke.ts",
