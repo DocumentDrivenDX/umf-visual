@@ -3,6 +3,10 @@
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). From 0.12.1 the same
 tarball is published to npm; see [releasing](docs/releasing.md).
 
+## Unreleased
+- On the architecture page, a walkthrough step outside the numbering shows the default mark of its moment from CONTRACT-083 (IF NEEDED, IN THE BACKGROUND, ON FAILURE, and the rest); an authored tag still replaces it, in the step card and the inspector badge.
+- The hidden scope notice escapes the evidence-state filter label before drawing it, as the maturity menu does.
+
 ## 0.12.1 - 2026-12-20
 - The first release meant for npm. The library code is the same as 0.12.0. 0.12.0 cannot go to npm: its tarball
   was packed with `"private": true`, and npm refuses such a package even when given the file directly.
