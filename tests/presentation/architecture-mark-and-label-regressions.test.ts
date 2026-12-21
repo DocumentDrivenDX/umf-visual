@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// A regression on the architecture page: the default mark a walkthrough step shows for its moment (CONTRACT-083).
+// Regressions on the architecture page: the default mark a walkthrough step shows for its moment (CONTRACT-083), and the escaped filter label in the hidden scope notice (CONTRACT-089).
 import {describe,expect,it} from 'bun:test';
 import {chromium,type Browser,type Page} from 'playwright';
 import {createVisualDocument,type Visual} from '../../src/extensions/visual';
@@ -58,6 +58,32 @@ describe('architecture page: step marks',()=>{
     expect(tab.errors).toEqual([]);
     await tab.context().close();
    }
+  }finally{await browser.close();}
+ },60_000);
+});
+
+/** An evidence state whose visible label holds markup of its own. */
+const labelled:Visual={id:'labelled',kind:'flow',form:'architecture',title:'Labelled',question:'What is known?',
+ evidenceStates:[{id:'guess',label:'Inferred <em>from code</em>',mark:'I'}],
+ groups:[{id:'front',label:'Front',role:'zone',tier:1}],
+ nodes:[{id:'web',label:'Web shop',group:'front'},{id:'audit',label:'Audit log',group:'front',evidenceState:'guess'}],
+ edges:[{id:'save',from:'web',to:'audit',label:'writes to'}],
+ invariants:[{id:'r-audit',label:'Audit rule',scope:['audit']}]};
+
+describe('architecture page: filter labels',()=>{
+ it('shows an evidence state label with markup in the hidden scope notice as text, not as part of the page',async()=>{
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await open(browser,labelled,'standalone',1440,900);
+   await tab.locator('#arch-maturity > summary').click();
+   await tab.locator('[data-evidence-stage="guess"]').setChecked(false);
+   await tab.locator('[data-inv="r-audit"]').click();
+   const note=tab.locator('#arch-inspector .arch-hidden-note');
+   expect((await note.innerText()).replace(/\s+/g,' ')).toBe('Nothing it names is shown. Hidden by the evidence filter (Inferred <em>from code</em>): Audit log. Show it');
+   // the label stays text: it adds no element to the notice
+   expect(await note.locator('em').count()).toBe(0);
+   expect(tab.errors).toEqual([]);
+   await tab.context().close();
   }finally{await browser.close();}
  },60_000);
 });

@@ -865,7 +865,7 @@ const RUNTIME_SCRIPT=`(function(){
     if(!gone.length)return '';
     const by=[];
     for(const id of gone)for(const f of hiddenBy(view,id))if(!by.some(g=>g.kind===f.kind&&g.key===f.key))by.push(f);
-    const name=f=>'the '+f.kind+' filter ('+(f.kind==='maturity'?stageLabel(f.key):(view.filters.find(o=>o.kind==='evidence'&&o.id===f.key)?.label||f.key).replace(/^Evidence · /,''))+')';
+    const name=f=>{const word=f.kind==='maturity'?stageLabel(f.key):(view.filters.find(o=>o.kind==='evidence'&&o.id===f.key)?.label||f.key).replace(/^Evidence · /,'');return 'the '+f.kind+' filter ('+esc(word)+')';};
     return '<div class="arch-hidden-note" role="note">'+(gone.length===ids.length?'Nothing it names is shown. ':'')+'Hidden by '+by.map(name).join(' and ')+': '+gone.map(id=>esc(nameOf(view,id))).join('; ')+'. '
       +'<button type="button" class="arch-btn" data-reveal-hidden>Show '+(gone.length===1?'it':'them')+'</button></div>';
   }
