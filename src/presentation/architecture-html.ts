@@ -150,7 +150,6 @@ function htmlOmissions(visual:Visual,drawn:PresentationOmission[],mode:'inline'|
  (visual.nodes??[]).forEach((n,i)=>hidden(n,['evidence','icon','ports'],base+'/nodes/'+i));
  (visual.edges??[]).forEach((e,i)=>hidden(e,['evidence','fromPort','toPort','routing'],base+'/edges/'+i));
  if(mode==='inline'){
-  // The inline strip describes a zone through its boxes, and the heading shows the takeaway in place of the question.
   if(visual.takeaway&&visual.title)hidden(visual,['question'],base);
   const parents=new Map((visual.groups??[]).map(g=>[g.id,g.parent])),reached=new Set<string>();
   for(const n of visual.nodes??[])for(let id=n.group;id&&!reached.has(id);id=parents.get(id))reached.add(id);
@@ -463,7 +462,6 @@ const PPTX_CLICK=`const pptxBtn=document.getElementById('arch-download-pptx');
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(url);},1500);
   });`;
-/** The two ends of a line as one text, as the page and the PowerPoint notes both name it: `↔` for a line both ways, `→` for one way, `–` for a line that names no direction. A part is named after its box. The page script embeds this function, so it uses nothing outside itself. */
 function lineEndsText(nodes:Record<string,{label:string;partLabels:Record<string,string>}>,e:Pick<RuntimeEdge,'from'|'to'|'fromPart'|'toPart'|'directed'|'bidirectional'>):string {
  const end=(id:string,part?:string)=>(nodes[id]?.label||id)+(part?' › '+(nodes[id]?.partLabels[part]||part):'');
  return end(e.from,e.fromPart)+(e.bidirectional?' ↔ ':e.directed?' → ':' – ')+end(e.to,e.toPart);
@@ -1488,7 +1486,6 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
   showLegend:mode==='standalone'
  };
  const rendered:{doc:Document;visual:Visual;svg:string;summary:ArchitectureHtmlViewSummary;runtime:RuntimeView}[]=[];
- // ids a drilldown can open; an unreadable document is left for the renderer to report
  const peek=(doc:Document)=>{try{return getVisual(doc);}catch{return undefined;}};
  const bundleIds=new Set(docs.flatMap(doc=>{const v=peek(doc);return v?[v.id,doc.id]:[];}));
  for(const doc of docs){

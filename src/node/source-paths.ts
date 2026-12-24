@@ -41,9 +41,7 @@ function classify(artifact:string,known:ReadonlySet<string>,folders:ReadonlySet<
  // dot segments and doubled slashes read as the path without them; a leading `/` is kept, so that it still reads as not relative
  const tidy=(text:string)=>(text.startsWith('/')?'/':'')+text.split('/').filter(part=>part&&part!=='.').join('/');
  const whole=tidy(artifact.trim());
- // `file.ts:12`, `file.ts:12-20` and `file.md#part` cite a place in a file
  const path=tidy(whole.replace(/#.*$/,'').replace(/(?::\d+(?:[-:]\d+)*)$/,''));
- // a trailing slash names a folder
  const folder=/\/$/.test(artifact.trim());
  for(const candidate of [whole,path])if(known.has(candidate)&&(!folder||folders.has(candidate)))return {status:'found',path:candidate};
  const skip=(reason:string)=>({status:'not-checked' as const,reason});
@@ -55,7 +53,6 @@ function classify(artifact:string,known:ReadonlySet<string>,folders:ReadonlySet<
  if(/[*?[\]{}<>|\\]/.test(path))return skip('A pattern, not one path.');
  if(!path.includes('/'))return skip('A bare name that is not at the top of the repository.');
  const first=path.slice(0,path.indexOf('/'));
- // without a known top folder, only `folder/file.ext` reads as a path; `team/area` and `example.com/page.html` do not
  if(!known.has(first)&&(/^[^.].*\./.test(first)||!/\.[a-z][a-z0-9]*$/i.test(path)))return skip('Does not start with a folder of the repository.');
  return {status:'missing',path};
 }

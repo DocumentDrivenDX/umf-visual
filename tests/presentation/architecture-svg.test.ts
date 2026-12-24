@@ -26,14 +26,12 @@ const segRect=(s:{a:[number,number];b:[number,number]})=>rect(Math.min(s.a[0],s.
 function expectClean(layout:ArchLayout,strict=true,warnings:string[]=[]){
  if(strict)expect(layout.warnings).toEqual(warnings);
  const boxes=layout.boxes.map(b=>({b,r:rect(b.x,b.y,b.w,b.h)}));
- // boxes never overlap, and lie inside their zone and inside the canvas
  for(const[i,p]of boxes.entries()){
   expect(p.r.x0).toBeGreaterThanOrEqual(0);expect(p.r.x1).toBeLessThanOrEqual(layout.width);expect(p.r.y1).toBeLessThanOrEqual(layout.height);
   const zone=layout.zones.find(z=>z.id===p.b.zone)!;expect(overlaps(p.r,rect(zone.x,zone.y,zone.w,zone.h))).toBe(true);
   expect(p.r.x0).toBeGreaterThanOrEqual(zone.x);expect(p.r.x1).toBeLessThanOrEqual(zone.x+zone.w);expect(p.r.y0).toBeGreaterThanOrEqual(zone.y);expect(p.r.y1).toBeLessThanOrEqual(zone.y+zone.h);
   for(const q of boxes.slice(i+1))expect(overlaps(p.r,q.r),p.b.id+' overlaps '+q.b.id).toBe(false);
  }
- // a child zone sits inside its parent, clear of the parent header; every other pair stays apart
  for(const[i,z]of layout.zones.entries())for(const w of layout.zones.slice(i+1)){
   const child=z.parent===w.id?z:w.parent===z.id?w:undefined,parent=child===z?w:child===w?z:undefined;
   if(child&&parent){
@@ -49,7 +47,6 @@ function expectClean(layout:ArchLayout,strict=true,warnings:string[]=[]){
   expect(z.header.x,z.id+' header clipped left').toBeGreaterThanOrEqual(0);
   expect(z.header.x+z.header.w,z.id+' header clipped right').toBeLessThanOrEqual(layout.width);
  }
- // every line is axis-aligned and passes through no box except at its two ends
  const segs=segments(layout);
  for(const s of segs){
   expect(s.a[0]===s.b[0]||s.a[1]===s.b[1],s.route.id+' has a diagonal').toBe(true);
@@ -58,14 +55,12 @@ function expectClean(layout:ArchLayout,strict=true,warnings:string[]=[]){
    expect(overlaps(segRect(s),inner),s.route.id+' crosses box '+p.b.id).toBe(false);
   }
  }
- // a line is straight (one x) or has one jog per lane, never more than two jogs
  for(const r of layout.routes){
   if(r.kind==='straight')expect(new Set(r.points.map(p=>p[0])).size).toBe(1);
   if(r.kind==='jog')expect(r.points).toHaveLength(4);
   if(r.kind==='jog2')expect(r.points).toHaveLength(6);
   if(r.kind==='side')expect(new Set(r.points.map(p=>p[1])).size).toBe(1);
  }
- // ports on one box edge are at least 16 apart
  const ports=new Map<string,number[]>();
  for(const r of layout.routes)for(const[end,id]of [[r.points[0]!,r.from],[r.points.at(-1)!,r.to]] as const){
   const box=layout.boxes.find(b=>b.id===id)!;
@@ -74,14 +69,12 @@ function expectClean(layout:ArchLayout,strict=true,warnings:string[]=[]){
   expect(end[0]>=box.x&&end[0]<=box.x+box.w&&end[1]>=box.y&&end[1]<=box.y+box.h,r.id+' does not end on '+id).toBe(true);
  }
  for(const[key,list]of ports){const s=[...list].sort((a,b)=>a-b);s.forEach((v,i)=>{if(i)expect(v-s[i-1]!,key+' ports too close').toBeGreaterThanOrEqual(16);});}
- // no two parallel lines run on top of each other
  for(const[i,s]of segs.entries())for(const t of segs.slice(i+1)){
   if(s.route===t.route)continue;
   if(s.a[0]===s.b[0]&&t.a[0]===t.b[0]&&Math.abs(s.a[0]-t.a[0])<4)expect(overlaps(segRect(s),segRect(t))&&Math.min(Math.max(s.a[1],s.b[1]),Math.max(t.a[1],t.b[1]))-Math.max(Math.min(s.a[1],s.b[1]),Math.min(t.a[1],t.b[1]))>1,s.route.id+' overlaps '+t.route.id).toBe(false);
   if(s.a[1]===s.b[1]&&t.a[1]===t.b[1]&&Math.abs(s.a[1]-t.a[1])<4)expect(Math.min(Math.max(s.a[0],s.b[0]),Math.max(t.a[0],t.b[0]))-Math.max(Math.min(s.a[0],s.b[0]),Math.min(t.a[0],t.b[0]))>1,s.route.id+' overlaps '+t.route.id).toBe(false);
  }
  if(!strict)return;
- // label pills sit on their own line, clear of boxes, other pills, other lines and every zone header
  const pills=layout.routes.filter(r=>r.label).map(r=>({r,p:rect(r.label!.x-r.label!.w/2,r.label!.y-r.label!.h/2,r.label!.w,r.label!.h)}));
  for(const[i,a]of pills.entries()){
   expect(a.p.x0,'pill '+a.r.label!.text+' clipped left').toBeGreaterThanOrEqual(0);
@@ -90,10 +83,8 @@ function expectClean(layout:ArchLayout,strict=true,warnings:string[]=[]){
   for(const b of pills.slice(i+1))expect(overlaps(a.p,b.p),'pills '+a.r.label!.text+' and '+b.r.label!.text+' overlap').toBe(false);
   for(const z of layout.zones){const h=rect(z.header.x,z.y+4,z.header.w,layout.zones.length?z.header.lines.length*17+4:0);expect(overlaps(a.p,h),'pill '+a.r.label!.text+' over header '+z.id).toBe(false);}
   for(const s of segs)if(s.route!==a.r)expect(overlaps(a.p,segRect(s)),'pill '+a.r.label!.text+' covers line '+s.route.id).toBe(false);
-  // the pill is centred on a segment of its own line
   expect(segments(layout).some(s=>s.route===a.r&&(s.a[0]===s.b[0]?s.a[0]===a.r.label!.x&&a.r.label!.y>=Math.min(s.a[1],s.b[1])&&a.r.label!.y<=Math.max(s.a[1],s.b[1]):s.a[1]===a.r.label!.y&&a.r.label!.x>=Math.min(s.a[0],s.b[0])&&a.r.label!.x<=Math.max(s.a[0],s.b[0])))).toBe(true);
  }
- // zone headers are clear of every line
  for(const z of layout.zones){
   const h=rect(z.header.x,z.y+4,z.header.w,z.header.lines.length*17+4);
   for(const s of segs)expect(overlaps(h,segRect(s)),'line '+s.route.id+' crosses the header of '+z.id).toBe(false);
@@ -199,17 +190,14 @@ describe('architecture SVG',()=>{
    const overlap=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
    if(r.kind==='straight'){expect(new Set(r.points.map(p=>p[0])).size).toBe(1);const x=r.points[0]![0];expect(x>=Math.max(a.x,b.x)&&x<=Math.min(a.x+a.w,b.x+b.w)).toBe(true);checked++;}
    else{
-    // a line jogs only when its boxes barely overlap, or when a box in a band between blocks every column of the overlap
     const lo=Math.max(a.x,b.x)+26,hi=Math.min(a.x+a.w,b.x+b.w)-26,between=layout.boxes.filter(o=>o.band>Math.min(a.band,b.band)&&o.band<Math.max(a.band,b.band));
     const zonesBetween=layout.zones.filter(z=>z.band>Math.min(a.band,b.band)&&z.band<Math.max(a.band,b.band));
-    // the gap between neighbours joined side to side carries that line and its pill
     const sideGaps:[number,number][]=layout.routes.filter(q=>q.kind==='side').flatMap(q=>{const f=layout.boxes.find(o=>o.id===q.from)!,t=layout.boxes.find(o=>o.id===q.to)!;return between.includes(f)?[[Math.min(f.x+f.w,t.x+t.w),Math.max(f.x,t.x)] as [number,number]]:[];});
     let open=false;for(let x=lo;x<=hi;x+=2)if(between.every(o=>x<o.x-12||x>o.x+o.w+12)&&zonesBetween.every(z=>x<z.x-4||x>z.x+z.w+4)&&!sideGaps.some(([g0,g1])=>x>=g0&&x<=g1))open=true;
     expect(hi<lo+16||!open,'line '+r.id+' jogs although its boxes overlap by '+overlap).toBe(true);
    }
   }
   expect(checked).toBeGreaterThanOrEqual(10);
-  // at most one orthogonal jog for the lines that jog, and the others of the portal's lines are straight
   expect(layout.routes.filter(r=>r.kind==='jog2')).toHaveLength(0);
   expect(layout.routes.filter(r=>r.kind==='straight').length).toBeGreaterThanOrEqual(10);
  });
@@ -220,7 +208,6 @@ describe('architecture SVG',()=>{
  it('sets box names at 20px and details at 16.5px on a 1500px canvas',()=>{
   const{svg,width}=draw(portal());expect(width).toBe(1500);
   expect(svg).toContain('font-size:20px;font-weight:600');expect(svg).toContain('font-size:16.5px');
-  // every text but the corner badge glyphs (white on a coloured disc) is at least 15.5px
   for(const m of svg.matchAll(/<text[^>]*style="([^"]*)"/g))if(!m[1]!.includes('fill:#FFFFFF'))expect(Number(/font-size:([\d.]+)px/.exec(m[1]!)![1])).toBeGreaterThanOrEqual(15.5);
  });
  it('colours by provider with a badge, dashes decided or unknown boxes and generates the legend from what is present',()=>{
@@ -231,7 +218,6 @@ describe('architecture SVG',()=>{
   for(const label of ['Azure service','Databricks service','Custom code','External system','Users','Dashed: decided or unproven','Primary path'])expect(legend).toContain(label);
   const dashed=[...svg.matchAll(/id="portal-platform-architecture--(\w+)" data-provider="\w+"[^>]*><rect[^>]*stroke-dasharray/g)].map(m=>m[1]).sort();
   expect(dashed).toEqual(['cdn','cms','pipe','regional','site']);
-  // a document with one provider shows one provider in its legend
   const v=getVisual(portal());v.nodes=v.nodes!.filter(n=>n.id==='cdn'||n.id==='sso'||n.id==='pn').map(({status:_s,...n})=>n);delete v.edges;v.groups=v.groups!.filter(g=>g.id==='az1');
   const small=draw(createVisualDocument(v,'test:small','1.5.0')).svg,smallLegend=small.slice(small.indexOf('uxb-legend'));
   expect(smallLegend).toContain('Azure service');expect(smallLegend).not.toContain('Databricks');expect(smallLegend).not.toContain('Dashed');expect(smallLegend).not.toContain('Primary');
@@ -288,7 +274,6 @@ describe('architecture SVG',()=>{
   const r=draw(telemetry());
   wellFormed(r.svg);
   expectClean(r.layout,true);
-  // Composite parts lie strictly inside their owning boxes
   for(const b of r.layout.boxes){
    for(const p of b.parts){
     expect(p.x).toBeGreaterThanOrEqual(b.x);expect(p.x+p.w).toBeLessThanOrEqual(b.x+b.w);
@@ -346,7 +331,6 @@ describe('architecture SVG',()=>{
   expect(inline.html).toContain('class="uxb-maturity"');
   expect(inline.html).not.toContain('arch-toggle-planned');
   expect(inline.html).not.toContain('<script src=');
-  // The first view's menu lists only stages that view contains, with a live count of nodes, parts, and edges.
   expect(stageCount(inline.html,'ga')).toBe('2');
   expect(stageCount(inline.html,'public-preview')).toBe('1');
   expect(stageCount(inline.html,'beta')).toBe('2');
@@ -602,7 +586,6 @@ describe('architecture SVG',()=>{
     const chip=/<g class="uxb-maturity"[^>]*><rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/.exec(node);
     if(!chip)continue;
     const name=/<text x="[\d.]+" y="([\d.]+)" text-anchor="middle" style="[^"]*font-size:([\d.]+)px;font-weight:600/.exec(node)!;
-    // cap height is under 0.8 of the font size, measured up from the baseline
     expect(Number(name[1])-0.8*Number(name[2])).toBeGreaterThanOrEqual(Number(chip[1])+Number(chip[2]));
     checked++;
    }
@@ -690,7 +673,6 @@ describe('architecture SVG',()=>{
    for(const width of [1200,1280,1440,1920,2560]){
     const tab=await open(width),before=await measure(tab);
     expect(before.beside).toBe(true);expect(before.pageScrolls).toBe(false);
-    // margins and the gap are all that is left over
     expect(before.free).toBeLessThanOrEqual(54);
     await tab.locator('.uxb-node[data-id="cms"]').click();
     const after=await measure(tab);
@@ -700,12 +682,10 @@ describe('architecture SVG',()=>{
     expect((await measure(tab)).panelBottom).toBeGreaterThan(0);
     await tab.close();
    }
-   // a long text scrolls inside the column, which still ends at the bottom of the window
    const long=await open(1280,600);
    await long.evaluate(()=>{document.getElementById('arch-inspector')!.insertAdjacentHTML('beforeend','<div style="height:2000px"></div>');});
    const tight=await measure(long);
    expect(tight.panelScrolls).toBe(true);expect(tight.panelTop).toBeGreaterThanOrEqual(0);expect(tight.panelBottom).toBeLessThanOrEqual(600);
-   // at the end of the page, shorter details under the pointer leave the drawing where it is
    const low=await open(1024,400);
    await low.evaluate(()=>{document.getElementById('arch-inspector')!.insertAdjacentHTML('beforeend','<div style="height:600px"></div>');document.querySelector('.uxb-node[data-id="adls"]')!.scrollIntoView({block:'start'});});
    const still=await low.evaluate(()=>scrollY),last=(await low.locator('.uxb-node[data-id="adls"]').boundingBox())!;
@@ -756,7 +736,6 @@ describe('architecture SVG',()=>{
     for(let i=0;i<8;i++)await press('in');
     expect((await look(tab)).name).toBeCloseTo(28,0);
     expect(await tab.locator('[data-zoom="in"]').getAttribute('aria-disabled')).toBe('true');
-    // the zoom stays when something is selected, and the selected box is in view above a docked inspector
     for(const id of ['users','adls']){
      await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').dispatchEvent('click');
      const seen=await tab.evaluate(id=>{
@@ -768,7 +747,6 @@ describe('architecture SVG',()=>{
     }
     await press('fit');
     expect(await look(tab)).toMatchObject({level:'100%',width:whole.width,cardScrolls:false,left:0,top:0});
-    // the buttons keep the selected box in view, wherever it is in the drawing, on the way in and out
     const visible=(id:string)=>tab.evaluate(id=>{
      const box=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+id+'"]')!.getBoundingClientRect(),card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),bar=document.getElementById('arch-zoom')!.getBoundingClientRect();
      const floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top),room={w:card.width-24,h:floor-Math.max(card.top,0)-24};
@@ -781,11 +759,9 @@ describe('architecture SVG',()=>{
      for(const [at,kind] of ['in','in','in','in','in','out','out','fit'].entries()){
       await press(kind);
       expect({id,kind,...await visible(id)}).toEqual({id,kind,wide:true,high:true,clear:true});
-      // the button stays under the finger
       if(at<3)expect(await bar()).toBe(place);
      }
     }
-    // a reader who scrolled away zooms what is on screen
     for(let i=0;i<4;i++)await press('in');
     await tab.evaluate(()=>{const card=document.querySelector('.arch-canvas-card')!;card.scrollLeft=0;card.scrollTop=0;});
     await press('in');
@@ -845,7 +821,6 @@ describe('architecture SVG',()=>{
     for(const [mode,panel] of [['standalone','#arch-inspector'],['inline','#arch-detail-text']] as const){
      const tab=await browser.newPage({viewport:{width:1400,height:900},acceptDownloads:true});
      await tab.setContent(render(mode).html,{waitUntil:'load'});
-     // a click a few pixels beside the line still finds it
      const at=await tab.evaluate(()=>{const path=document.querySelector('.uxb-edge[data-id="save"] path') as SVGPathElement,p=path.getPointAtLength(12).matrixTransform(path.getScreenCTM()!);return {x:p.x+4,y:p.y};});
      await tab.mouse.click(at.x,at.y);
      const details=tab.locator(panel),text=await details.innerText();
@@ -860,7 +835,6 @@ describe('architecture SVG',()=>{
      expect(readFileSync(await download.path(),'utf8')).not.toContain('uxb-edge-hit');
      await tab.mouse.click(at.x,at.y);
      expect(await tab.locator('.uxb-edge.is-selected').count()).toBe(0);
-     // an implicit line has no wire, so it opens from the box it belongs to
      await tab.locator('.uxb-node[data-id="audit"]').click();
      await details.locator('[data-edge-pick="log"]').click();
      expect(await details.innerText()).toContain('Written by a trigger.');
@@ -868,7 +842,6 @@ describe('architecture SVG',()=>{
      await tab.locator('.uxb-node[data-id="web"]').hover();
      expect(await details.innerText()).toContain('Written by a trigger.');
      expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['audit','store']);
-     // a line whose end is filtered out cannot stay selected
      await tab.keyboard.press('Escape');
      await tab.locator('.uxb-edge-hit[data-id="fill"]').dispatchEvent('click');
      expect(await ids(tab,'.uxb-edge.is-selected')).toEqual(['fill']);
@@ -888,7 +861,6 @@ describe('architecture SVG',()=>{
     const selected=()=>ids(tab,'.uxb-node.is-selected,.uxb-edge.is-selected');
     for(const id of await ids(tab,'.uxb-node')){await tab.locator('.uxb-node[data-id="'+id+'"]').tap();expect(await selected()).toEqual([id]);}
     for(const id of await ids(tab,'.uxb-edge')){
-     // the point of the line with the most room around it
      const at=await tab.evaluate(id=>{
       document.querySelector('.uxb-edge[data-id="'+id+'"]')!.scrollIntoView({block:'center'});
       const trace=(el:Element)=>{const path=el as SVGPathElement,length=path.getTotalLength(),to=path.getScreenCTM()!;return Array.from({length:120},(_,i)=>path.getPointAtLength(length*i/119).matrixTransform(to));};
@@ -959,7 +931,6 @@ describe('architecture SVG',()=>{
     expect(await tab.locator('.uxb-edge[data-id="save"]').getAttribute('aria-label')).toBe('Line saves order: Web shop → Order store › Orders table');
     await tab.keyboard.press('Tab');
     expect(await focused()).toBe('cart');
-    // a box with no wire leaves the arrow keys to the page
     await tab.locator('.uxb-node[data-id="audit"]').focus();
     await tab.keyboard.press('ArrowRight');
     expect(await focused()).toBe('audit');
@@ -1012,7 +983,6 @@ describe('architecture SVG',()=>{
    expect(query('step')).toBe(steps[0]!.id);
    expect(await details.innerText()).toContain(steps[0]!.title);
    expect(await details.locator('[data-step-move="-1"]').isDisabled()).toBe(true);
-   // the button keeps the focus, so Enter goes on
    await tab.keyboard.press('Enter');
    expect(query('step')).toBe(steps[1]!.id);
    expect(await details.innerText()).toContain(steps[1]!.caption!);
@@ -1022,7 +992,6 @@ describe('architecture SVG',()=>{
    await dimmed.hover();
    expect(await lit()).toEqual(before);
    expect(await details.innerText()).toContain(steps[1]!.caption!);
-   // a step of a zoomed drawing scrolls to its first part and keeps the zoom
    for(let i=0;i<5;i++)await tab.locator('[data-zoom="in"]').click({force:true});
    const level=await tab.locator('.arch-zoom-level').textContent();
    for(const move of ['1','-1']){
@@ -1030,17 +999,14 @@ describe('architecture SVG',()=>{
     expect(await tab.locator('.arch-zoom-level').textContent()).toBe(level);
     expect(await tab.evaluate(()=>{const c=document.querySelector('.arch-canvas-card')!.getBoundingClientRect();return [...document.querySelectorAll('.arch-view.is-active .uxb-node:not(.is-dimmed)')].some(el=>{const r=el.getBoundingClientRect();return r.left>=c.left&&r.right<=c.right&&r.top>=Math.max(0,c.top)&&r.bottom<=Math.min(innerHeight,c.bottom);});})).toBe(true);
    }
-   // and the buttons keep what the step is about in view, on a phone too
    await tab.locator('[data-zoom="fit"]').click();
    for(const [width,height] of [[1400,900],[390,844]] as const){
     await tab.setViewportSize({width,height});await tab.evaluate(()=>scrollTo(0,0));
-    // to the last step and back to the second
     for(const move of [...steps.slice(2).map(()=>'1'),...steps.slice(2).map(()=>'-1')])for(const kind of [move,'in','in','in','in','fit']){
      if(kind===move)await details.locator('[data-step-move="'+move+'"]').click();else await tab.locator('[data-zoom="'+kind+'"]').click({force:true});
      const named=steps.find(s=>s.id===query('step'))!.focus[0]!,first=getVisual(aiqInt()).edges!.find(e=>e.id===named)?.from||named;
      const seen=await tab.evaluate(first=>{
       const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top);
-      // the whole first box of the step, or as much of it as there is room for
       const top=Math.max(card.top,0),bottom=Math.min(card.bottom,floor);
       const q=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+first+'"]')!.getBoundingClientRect();
       return Math.min(q.right,card.right)-Math.max(q.left,card.left)>=Math.min(q.width,card.width-24)-1&&Math.min(q.bottom,bottom)-Math.max(q.top,top)>=Math.min(q.height,bottom-top-24)-1;
@@ -1049,7 +1015,6 @@ describe('architecture SVG',()=>{
     }
    }
    await tab.setViewportSize({width:1400,height:900});await tab.evaluate(()=>scrollTo(0,0));
-   // a click still opens a box, and closing it returns to the step
    await dimmed.click();
    expect(await details.innerText()).not.toContain(steps[1]!.caption!);
    await details.locator('[data-close-details]').click();
@@ -1146,7 +1111,6 @@ describe('architecture SVG',()=>{
    const browser=await chromium.launch({headless:true});
    try{
     const tab=await (await browser.newContext({viewport:{width:1024,height:768}})).newPage();
-    // a browser that lays the page out when the details panel is scrolled to the top scrolls the page if the panel is shorter just then
     await tab.setContent(html(),{waitUntil:'load'});
     await tab.evaluate(()=>{
      const own=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')!;
@@ -1170,7 +1134,6 @@ describe('architecture SVG',()=>{
    try{
     for(const [width,height] of [[390,844],[390,568],[1024,768]] as const){
      const tab=await open(browser,width,height);
-     // a little further down, so a taller panel has room as well
      await pick(tab,box('b10'));await tab.evaluate(()=>scrollBy(0,60));
      const at=await look(tab,box('b10'));
      for(const about of [box('b11'),label('side11'),box('b10')]){
@@ -1319,7 +1282,6 @@ describe('architecture SVG',()=>{
    expect(await stripLink.getAttribute('href')).toBe('https://example.com/api');
    expect(await stripLink.getAttribute('target')).toBe('_blank');
    expect(await stripLink.getAttribute('rel')).toBe('noopener noreferrer');
-   // Filter state travels on a share link and applies to the SVG download.
    await page.route('https://arch.test/**',route=>route.fulfill({contentType:'text/html',body:pageHtml.html}));
    await page.goto('https://arch.test/page.html?planned=0&hide=beta&details=0');
    expect(await page.locator('.uxb-node[data-id="draft"]').isHidden()).toBe(true);
@@ -1373,7 +1335,6 @@ describe('architecture SVG',()=>{
   const held=run(shop(['z','y','x'],{order:'preserve'}));
   expect(held.order).toEqual(['z','y','x']);
   expect(held.r.layout.warnings).toEqual([]);
-  // sub-zones come first in a zone whatever its order says
   const mixed=shop(['x','y','z','sub'],{order:'preserve'});
   mixed.groups!.push({id:'sub',label:'Sub',role:'zone',parent:'low'});mixed.nodes!.push({id:'s',label:'S',group:'sub'});
   expect(run(mixed).r.layout.warnings).toEqual(['Zone "low" does not follow its layout.order; sub-zones are drawn before boxes']);
@@ -1480,7 +1441,6 @@ describe('architecture PPTX download',()=>{
     for(const r of layout.routes)if(r.label)expect(meets(at,box(r.label.x-r.label.w/2,r.label.y-r.label.h/2,r.label.w,r.label.h))).toBe(false);
     for(const b of layout.boxes)if(b.id!==m.target)expect(meets(at,box(b.x,b.y,b.w,b.h))).toBe(false);
    }
-   // shape and sign differ, not only colour
    const mark=(kind:string)=>svg.match(new RegExp('<g class="uxb-feedback" data-kind="'+kind+'".*?</g>'))![0];
    expect(mark('risk')).toMatch(/<polygon[^>]*>.*>!<\/text>/);expect(mark('question')).toMatch(/<circle[^>]*>.*>\?<\/text>/);
    expect(svg).toContain('<title>Risk: One &lt;b&gt;store&lt;/b&gt;\nRisk: Slow writes</title>');
@@ -1507,7 +1467,6 @@ describe('architecture PPTX download',()=>{
      for(const part of ['One <b>store</b>','No copy & no restore test.','Order store','saves order (Web shop → Order store)'])expect(await details.innerText()).toContain(part);
      expect(await lit()).toEqual(['store','web']);
      expect(await tab.locator('.uxb-edge.is-hit').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')))).toEqual(['save']);
-     // the focus is in the details of the item, not on the button that was pressed, which can lie far down a long list
      expect(await tab.evaluate(panel=>{const on=document.activeElement!;return [document.querySelector(panel)!.contains(on),on.hasAttribute('data-feedback-pick')];},panel)).toEqual([true,false]);
      await tab.locator('.uxb-node[data-id="audit"]').hover();
      expect(await lit()).toEqual(['store','web']);
@@ -1529,7 +1488,6 @@ describe('architecture PPTX download',()=>{
      expect((await lit()).length).toBe(4);
      await tab.keyboard.press('Escape');
      expect(await details.locator('[aria-pressed="true"]').count()).toBe(0);
-     // a click on a mark opens the box or line it sits on
      await tab.locator('.uxb-edge[data-id="save"] .uxb-feedback').click();
      expect(await details.locator('[data-feedback-pick]').evaluateAll(els=>els.map(el=>el.getAttribute('data-feedback-pick')))).toEqual(['one-store']);
      await tab.locator('.uxb-node[data-id="store"] .uxb-feedback').first().click();

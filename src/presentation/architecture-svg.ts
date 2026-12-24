@@ -34,7 +34,6 @@ const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,
 const num=(n:number)=>String(Math.round(n*100)/100);
 const slug=(s:string)=>s.replace(/[^A-Za-z0-9_-]/g,'_');
 
-// Palette entry: [stroke, boxFill, zoneFill]
 const PALETTE:Record<string,readonly [string,string,string]>={
  azure:['#0F6CBD','#E3EFFA','#EFF6FC'],
  databricks:['#C2570C','#FCEBDC','#FEF5EC'],
@@ -242,7 +241,6 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   if(nodeMaturity)s.push(nodeChip(MATURITY_INDICATOR[nodeMaturity],`class="uxb-maturity" data-maturity="${esc(nodeMaturity)}"`,chipRight,chipTop,compact,{fill:paint.header}));
   const evidence=b.node.evidenceState?evidenceStates.get(b.node.evidenceState):undefined;
   if(evidence)s.push(nodeChip(evidence.mark,`class="uxb-evidence-state" data-evidence-state="${esc(evidence.id)}"`,chipRight,chipTop+(nodeMaturity?(compact?14:16):0),compact,{fill:paint.ink,ink:paint.bg},evidence.label));
-  // The node chips use the top right corner.
   if(drillSet.has(b.id))s.push(`<text class="uxb-drill" x="${num(b.x+b.w-4)}" y="${num(b.y+b.h-4)}" text-anchor="end" aria-hidden="true" style="fill:${stroke};font-size:${compact?10:12}px;font-weight:650">↗</text>`);
   if(b.provider==='user'||(layout.colorMode==='role'&&b.node.role==='actor')){
    const sc=compact?0.75:1;
@@ -260,7 +258,6 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   const labelMaturity=resolveArchitectureMaturity({maturity:r.edge.maturity,status:r.status,statusLabel:r.edge.statusLabel,role:'edge'});
   out.push(`<g class="uxb-label" id="${id}--label--${slug(r.id)}" data-edge="${esc(r.id)}" data-from="${esc(r.from)}" data-to="${esc(r.to)}" data-planned="${r.planned}" data-forbidden="${r.forbidden}"${labelMaturity?` data-maturity="${esc(labelMaturity)}"`:''}${edgeLabels==='on-focus'?' data-reveal="on-focus"':''}><rect x="${num(l.x-l.w/2)}" y="${num(l.y-l.h/2)}" width="${num(l.w)}" height="${num(l.h)}" rx="4" style="fill:${pillFill};stroke:${pillStroke};stroke-width:1px${r.forbidden?';stroke-dasharray:3 2':''}"/><text x="${num(l.x)}" y="${num(l.y+(compact?4:5.5))}" text-anchor="middle" style="fill:${pillText};font-size:${M.labelSize}px${r.forbidden?';font-weight:600':''}">${esc(l.text)}</text></g>`);
  }
- // legend: only what the drawing uses, laid out (and wrapped) by the layout
  if(showLegend&&layout.legend.items.length){
   const swatchW=compact?22:30,swatchH=compact?14:20;
   const legendStyle=(item:ArchLayout['legend']['items'][number]):string=>{

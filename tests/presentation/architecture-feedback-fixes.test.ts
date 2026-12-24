@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Follow-up to the owner review of #41: each test fails on `b80f9c9` without the fix named in its title.
 import {describe,expect,it} from 'bun:test';
 import {chromium} from 'playwright';
 import {createVisualDocument,type Visual} from '../../src/extensions/visual';
@@ -42,7 +41,6 @@ function expectApart(layout:ArchLayout){
   for(const b of layout.boxes)if(b.id!==m.target)expect(meets(at,{x0:b.x,y0:b.y,x1:b.x+b.w,y1:b.y+b.h}),m.kind+' on '+m.target+' meets box '+b.id).toBe(false);
   const route=layout.routes.find(o=>o.id===m.target);
   if(route&&route.directed){
-   // the arrowhead is 10 px long and 4.5 px either side of the line, drawn with a 1 px stroke; the routes are orthogonal
    const a=route.points.at(-2)!,b=route.points.at(-1)!,across=a[1]===b[1]?[0.5,5.5]:[5.5,0.5],tail=a[1]===b[1]?[b[0]-Math.sign(b[0]-a[0])*11,b[1]]:[b[0],b[1]-Math.sign(b[1]-a[1])*11];
    expect(meets(at,{x0:Math.min(tail[0]!,b[0])-across[0]!,y0:Math.min(tail[1]!,b[1])-across[1]!,x1:Math.max(tail[0]!,b[0])+across[0]!,y1:Math.max(tail[1]!,b[1])+across[1]!}),m.kind+' on '+m.target+' covers the arrowhead').toBe(false);
   }
@@ -58,10 +56,8 @@ describe('feedback marks: owner review of #41',()=>{
    expect(new Set(on.map(m=>m.x+','+m.y)).size).toBe(2);
    expectApart(layout);
    expect(layout.warnings).toEqual([]);
-   // both marks are in the drawing, each where the layout put it
    const groups=svg.match(/<g class="uxb-feedback" data-kind="(?:risk|question)".*?<\/g>/g)!;
    expect(groups.length).toBe(layout.feedbackMarks.length);
-   // a risk is a triangle whose apex is `r` above its centre, a question a circle at its centre
    const centres=groups.map(g=>{const q=/<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(g),t=/<polygon points="([\d.]+),([\d.]+) /.exec(g);return q?[g.match(/data-kind="(\w+)"/)![1],+q[1]!,+q[2]!]:[g.match(/data-kind="(\w+)"/)![1],+t![1]!,+t![2]!+10];});
    for(const m of on)expect(centres).toContainEqual([m.kind,m.x,m.y]);
   }
@@ -99,7 +95,6 @@ describe('feedback marks: owner review of #41',()=>{
   const {model}=slideOf(lines);
   expect(model.feedback!.notes.map(n=>n.scope.map(s=>s.name))).toEqual([
    ['adds item: Web shop → Cart'],['Cart – Order store'],['copies: Order store ↔ Audit log'],['Web shop → Order store › Orders table'],['Order store','Cart']]);
-  // the line inspector of the page writes the same ends
   const page=renderArchitectureHtml(createVisualDocument(lines,'test:lines','1.8.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
   const browser=await chromium.launch({headless:true});
   try{
@@ -132,7 +127,6 @@ describe('feedback marks: owner review of #41',()=>{
      await tab.locator(panel+' [data-feedback-pick="'+last+'"]').focus();
      await tab.keyboard.press('Enter');
      expect([mode,n,JSON.stringify(await state())].join(' ')).toBe([mode,n,JSON.stringify({inside:true,pick:false,focusShown:true,titleShown:true})].join(' '));
-     // Enter on the same item again closes it, and the focus stays on that item in the list, in sight; the details of a lone item have no list
      if(mode==='standalone'&&n===1){expect(await tab.locator(panel+' [data-feedback-pick]').count()).toBe(0);await tab.close();continue;}
      await tab.locator(panel+' [data-feedback-pick="'+last+'"]').focus();
      await tab.keyboard.press('Enter');

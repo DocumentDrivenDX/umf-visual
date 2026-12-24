@@ -399,7 +399,6 @@ function compileForm(document:Document,options:PresentationOptions):Presentation
   return {ok:true,profileId:'umf.visual.presentation/1',backend,nativeFormat:'mermaid',source:lines.join('\n')+'\n',elementMap:map,omissions,approximations};
  }
 
- // Remaining supported views are flow or ordered stack diagrams.
  if(visual.kind==='structure'&&visual.form==='stack'){
   const layers=visual.structure?.layers??[];
   layers.forEach((l,i)=>addMap(l.id,path('/structure/layers/'+i),layerIds.get(l.id)!,'layer'));
@@ -453,7 +452,6 @@ function compileForm(document:Document,options:PresentationOptions):Presentation
   return {ok:true,profileId:'umf.visual.presentation/1',backend,nativeFormat:'mermaid',source:lines.join('\n')+'\n',elementMap:map,omissions,approximations};
  }
 
- // Flow family.
  const requestedRoutes=[...new Set(edges.flatMap(edge=>edge.routing?[edge.routing.kind]:[]))];
  const routeMode=requestedRoutes.length===1?requestedRoutes[0]:undefined;
  const mixedRouteIntent=requestedRoutes.length>1;
