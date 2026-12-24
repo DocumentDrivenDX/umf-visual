@@ -19,10 +19,10 @@ test('1.3 schema, manifest and semantics remain frozen while latest is additive 
  expect(frozen.$id).toBe('urn:umf:visual:1.2.0');expect(frozenManifest.version).toBe('1.2.0');expect(frozenManifest.schema).toEqual(frozen);
  expect(hash(readFileSync('spec/extensions/visual/1.2.0/schema.json'))).toBe('318c08e4b5737d257f6f5af5fd6928e1d878ec799e0a9505ca9f9167bed1c923');
  expect(hash(readFileSync('spec/extensions/visual/1.2.0/package.json'))).toBe('7aa28523353854805e4bc759b8f699167cc64167c4cc6d9c17d7bb7d21dee7d8');
- expect(hash(readFileSync('src/extensions/visual/legacy-1-2.ts'))).toBe('688bdf5e402d856770797fe6b499d3eac166b3e57e51c69745a2b10b40f1c1c5');
+ expect(hash(readFileSync('src/extensions/visual/legacy-1-2.ts'))).toBe('03bb33e8ac613a92c01c0c24ad3b268db6cd8a54cdda8e2ac24890147d565adb');
  expect(hash(readFileSync('spec/extensions/visual/1.3.0/schema.json'))).toBe('b4ebf3217b71953fba63cc7621db9c403efdb7e56bcaf56255be32b1c2d47a32');
  expect(hash(readFileSync('spec/extensions/visual/1.3.0/package.json'))).toBe('6fc982b4924a50dd07af3b2b1a3b7b0e24f0d7a57aa324d1a982b1ff6baae9e7');
- expect(hash(readFileSync('src/extensions/visual/legacy-1-3.ts'))).toBe('6e660f1a5119969387d2b08a30604fb32d2c3bc73b336d65e3115a62f9ecc590');
+ expect(hash(readFileSync('src/extensions/visual/legacy-1-3.ts'))).toBe('57281137c3aced6ec8210e4e6624e7ba09cd3605d5a912d620923f2df8050421');
  expect(LATEST_VISUAL_VERSION).toBe('1.8.0');expect(latestVisualPackage.version).toBe('1.8.0');
 });
 

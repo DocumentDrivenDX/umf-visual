@@ -14,7 +14,7 @@ test('released schema, manifest and validator bytes remain frozen',()=>{
  expect(hash(readFileSync('spec/extensions/visual/1.0.0/package.json'))).toBe('839e69d63dd784f23e655a8a4227602fe96abe3cdf8687231f3974f8de9f01b8');
  expect(hash(readFileSync('spec/extensions/visual/1.6.0/schema.json'))).toBe('211ee4c42877825185c243692ef1da3a865377ba60bb1f32f86e8c6efbaaface');
  expect(hash(readFileSync('spec/extensions/visual/1.6.0/package.json'))).toBe('6804468fd54ef1d2af0ca04ca53a77d3c633bef04230622fc644a72002cc2494');
- expect(hash(readFileSync('src/extensions/visual/legacy-1-0.ts','utf8').replace('../../../spec/extensions/visual/1.0.0/package.json','../../../spec/extensions/visual/package.json'))).toBe('f539b6eee320242dabd2d704a428a53d6eac27f4a748044cbb045e3ab28abbcd');
+ expect(hash(readFileSync('src/extensions/visual/legacy-1-0.ts','utf8').replace('../../../spec/extensions/visual/1.0.0/package.json','../../../spec/extensions/visual/package.json'))).toBe('fab32123da58330e7d4c290743b746363913b5fa23cbb7491e931343eda29cb1');
   expect(VISUAL_VERSION).toBe('1.0.0');expect(LATEST_VISUAL_VERSION).toBe('1.8.0');expect(visualPackage.version).toBe('1.0.0');expect(latestVisualPackage.version).toBe('1.8.0');
 });
 

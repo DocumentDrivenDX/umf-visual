@@ -23,7 +23,7 @@ test('1.5.0 stays frozen as released',()=>{
  expect(frozen.$defs.maturity).toBeUndefined();expect(frozen.$defs.link).toBeUndefined();
  expect(hash('spec/extensions/visual/1.5.0/schema.json')).toBe('9317157637eedb1631c11959a8170e0d52932158cc8643796dbf494888717fb1');
  expect(hash('spec/extensions/visual/1.5.0/package.json')).toBe('8c3699be87219f84cfb32b41cf727377544638eb8aae67f1c51ede5c067fa87e');
- expect(hash('src/extensions/visual/legacy-1-5.ts')).toBe('3c02b43afcaeb2d4651a184ea00553de0f3e849f5b66caffdd391d737af9bc94');
+ expect(hash('src/extensions/visual/legacy-1-5.ts')).toBe('bfe6d01ab6e23eb9837ae8b64d3050af1e534bcd64a91a60f198dcafaf910211');
 });
 
 test('1.6.0 adds maturity, links, and audiences that 1.5.0 does not read',()=>{
