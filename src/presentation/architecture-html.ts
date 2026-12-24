@@ -150,7 +150,6 @@ function htmlOmissions(visual:Visual,drawn:PresentationOmission[],mode:'inline'|
  (visual.nodes??[]).forEach((n,i)=>hidden(n,['evidence','icon','ports'],base+'/nodes/'+i));
  (visual.edges??[]).forEach((e,i)=>hidden(e,['evidence','fromPort','toPort','routing'],base+'/edges/'+i));
  if(mode==='inline'){
-  // The inline strip describes a zone through its boxes, and the heading shows the takeaway in place of the question.
   if(visual.takeaway&&visual.title)hidden(visual,['question'],base);
   const parents=new Map((visual.groups??[]).map(g=>[g.id,g.parent])),reached=new Set<string>();
   for(const n of visual.nodes??[])for(let id=n.group;id&&!reached.has(id);id=parents.get(id))reached.add(id);
@@ -346,7 +345,6 @@ body.arch-inline .arch-shell{padding:4px 0;gap:8px}
 .arch-btn:hover{color:var(--arch-fg);border-color:var(--arch-primary)}
 .arch-btn.is-active{color:var(--arch-fg);border-color:var(--arch-primary)}
 .arch-btn[hidden]{display:none}
-/* the standalone Reset button keeps its room, so selecting something does not wrap the controls and move the drawing */
 body.arch-standalone #arch-clear[hidden]{display:inline-block;visibility:hidden}
 .arch-theme{display:inline-flex;gap:4px}
 .arch-download{position:relative}
@@ -374,7 +372,6 @@ body.arch-inline .arch-view svg{min-width:620px}
 .arch-zoom .arch-btn[aria-disabled="true"]{opacity:.45;cursor:default}
 .arch-zoom-level{min-width:44px;text-align:center;font-size:12px;color:var(--arch-muted);font-variant-numeric:tabular-nums}
 @media (pointer:coarse){.arch-zoom .arch-btn{min-width:44px;min-height:44px}}
-/* one finger scrolls; two fingers are the page's own pinch handler, and the browser's zoom stays free outside the card */
 body.arch-standalone .arch-canvas-card{overflow:auto;touch-action:pan-x pan-y}
 body.arch-standalone .arch-view svg{width:calc(100%*var(--arch-zoom,1));max-width:none}
 .uxb-node{cursor:pointer;transition:opacity 140ms ease}
@@ -399,7 +396,6 @@ body.arch-standalone .arch-view svg{width:calc(100%*var(--arch-zoom,1));max-widt
 .arch-inspector{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;align-items:start;font-size:12.5px}
 @media (max-width:${SIDE_PANEL_PX-.02}px){.arch-inspector.is-open{position:sticky;bottom:8px;z-index:4;max-height:40vh;overflow-y:auto;box-shadow:0 -6px 24px rgba(15,20,25,.16)}}
 @media (min-width:${SIDE_PANEL_PX}px){
-/* the column and the scrollbar keep their room, so selecting something does not resize the drawing */
 html:has(body.arch-standalone){scrollbar-gutter:stable}
 body.arch-standalone .arch-main{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,24vw,380px);align-items:start}
 .arch-inspector{grid-template-columns:minmax(0,1fr);position:sticky;top:8px;max-height:var(--arch-panel-max,calc(100vh - 16px));overflow-y:auto}
@@ -463,7 +459,6 @@ const PPTX_CLICK=`const pptxBtn=document.getElementById('arch-download-pptx');
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(url);},1500);
   });`;
-/** The two ends of a line as one text, as the page and the PowerPoint notes both name it: `↔` for a line both ways, `→` for one way, `–` for a line that names no direction. A part is named after its box. The page script embeds this function, so it uses nothing outside itself. */
 function lineEndsText(nodes:Record<string,{label:string;partLabels:Record<string,string>}>,e:Pick<RuntimeEdge,'from'|'to'|'fromPart'|'toPart'|'directed'|'bidirectional'>):string {
  const end=(id:string,part?:string)=>(nodes[id]?.label||id)+(part?' › '+(nodes[id]?.partLabels[part]||part):'');
  return end(e.from,e.fromPart)+(e.bidirectional?' ↔ ':e.directed?' → ':' – ')+end(e.to,e.toPart);
@@ -497,7 +492,6 @@ const RUNTIME_SCRIPT=`(function(){
   function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function currentView(){return VIEWS[activeViewIndex];}
   function clearSelection(){selectedId=null;selectedEdgeId=null;hoveredId=null;}
-  /** A selected line, an active feedback item, and an active step keep their highlight and details: showing one scrolls the drawing under a still pointer, and a box that passes it must not take over. */
   function hoverHeld(){return Boolean(selectedEdgeId||activeFeedbackId||activeStepId);}
   function currentSvg(){return viewEls[activeViewIndex]?.querySelector('svg');}
   function findDrillIndex(target){return target?VIEWS.findIndex(v=>v.id===target||v.docId===target):-1;}
@@ -598,14 +592,12 @@ const RUNTIME_SCRIPT=`(function(){
       return Object.assign({},b,{parts:b.parts.filter((p,i)=>stageOn(specs[i]?.maturity))},compactCanvas?{detailLines:[]}:{});
     });
     const routeIds=new Set(view.edges.filter(e=>!edgeHidden(view,e)).map(e=>e.id));
-    // A parent zone stays while any box in it or in one of its sub-zones is visible.
     const parentOf=new Map(model.zones.map(z=>[z.id,z.parent]));
     const zonesOf=b=>{const zone=view.nodes[b.id]?.zone;return [zone,parentOf.get(zone)];};
     const emptied=new Set(model.boxes.flatMap(zonesOf));
     for(const id of boxes.flatMap(zonesOf))emptied.delete(id);
     const summaries=model.summaries.filter(s=>!nodeHidden(view,s.id));
     const marks=model.feedback?.marks.filter(m=>m.on==='node'?!nodeHidden(view,m.target):routeIds.has(m.target));
-    // a feedback item stays in the notes while something it is about is shown, and then names only what is shown
     const shown=item=>view.nodes[item.id]?!nodeHidden(view,item.id):routeIds.has(item.id);
     const notes=model.feedback?.notes.filter(note=>!note.scope.length||note.scope.some(shown)).map(note=>Object.assign({},note,{scope:note.scope.filter(shown)}));
     return Object.assign({},model,marks?{feedback:{marks,notes}}:{},{summaries,boxes,routes:model.routes.filter(r=>routeIds.has(r.id)),zones:model.zones.filter(z=>!emptied.has(z.id))});
@@ -697,7 +689,6 @@ const RUNTIME_SCRIPT=`(function(){
     const focusId=(hoverHeld()?null:hoveredId)||selectedId;
     let focusSet=null;
     let activeEdgeIds=new Set();
-    /** Highlight a list of authored ids: a line lights its two ends, and a part lights its box. */
     const focusOn=ids=>{
       focusSet=new Set(ids);
       for(const n of Object.values(view.nodes))if(Object.keys(n.partLabels).some(part=>focusSet.has(part)))focusSet.add(n.id);
@@ -760,13 +751,11 @@ const RUNTIME_SCRIPT=`(function(){
     renderDetails(view,focusId);
   }
 
-  /** The part of the drawing a reader can see. Under the drawing the open panel is docked over the bottom of the window. */
   function visibleArea(){
     const card=canvasCard.getBoundingClientRect(),panel=inspectorEl?.getBoundingClientRect();
     const floor=!panel||panel.left>=card.right?window.innerHeight:Math.min(window.innerHeight,panel.top);
     return {left:card.left,right:card.right,top:Math.max(card.top,0),bottom:Math.min(card.bottom,floor),floor:floor};
   }
-  /** The first part, and each further one that fits into a space of that size together with those before it. */
   function fitting(els,width,height){
     let box=null;
     return els.filter(el=>{
@@ -775,17 +764,14 @@ const RUNTIME_SCRIPT=`(function(){
       box=sum;return true;
     });
   }
-  /** With the drawing low in the window the docked panel cannot rise past the zoom buttons: it covers the whole drawing, hangs below the window, and moves up as the page scrolls. Scroll by what hangs below, after which it stays at its 8 px from the bottom. */
   function settlePanel(){
     if(covered()<0)return;
     const over=inspectorEl.getBoundingClientRect().bottom-(window.innerHeight-8);
     if(over>0)window.scrollBy(0,over);
   }
-  /** Bring parts into the visible area, clear of the docked panel and of the zoom buttons: inside a zoomed drawing first, and by scrolling the page only for what is left. Parts too far apart to fit with the first are left out, and a first one too large to fit shows its middle, where its name is. */
   function reveal(...els){
     if(!canvasCard)return;
     settlePanel();
-    // a zoomed card scrolls inside itself and clips what is above its top: low in the window it leaves only a sliver above the docked panel, so when no part is in it the card's top comes up, to show one there
     const top=canvasCard.getBoundingClientRect().top,sliver=visibleArea();
     const inSliver=el=>{const q=el.getBoundingClientRect(),x=(q.left+q.right)/2,y=(q.top+q.bottom)/2;return x>sliver.left&&x<sliver.right&&y>sliver.top&&y<sliver.bottom;};
     if(zoom>1&&covered()>=0&&top>8&&sliver.floor-sliver.top<${MIN_SLOT_PX}&&!els.some(el=>el&&el.getClientRects().length&&inSliver(el)))window.scrollBy(0,top-8);
@@ -804,7 +790,6 @@ const RUNTIME_SCRIPT=`(function(){
     const down=shift('top','bottom',(under?bar.height+8:0)+12,area.floor-12);
     if(down)window.scrollBy(0,down);
   }
-  /** The boxes and line labels the highlight leaves lit, in the order ids names them. A named line counts as its label and its two boxes: the label first, or for a walkthrough step the box it starts from. */
   function litParts(ids,boxFirst){
     const view=currentView(),svg=currentSvg(),lit=new Map();
     for(const el of svg.querySelectorAll('.uxb-node:not(.is-dimmed):not(.is-hidden-maturity),.uxb-label.is-hit:not(.is-hidden-maturity)'))lit.set((el.dataset.edge?'line ':'box ')+(el.dataset.edge||el.dataset.id),el);
@@ -814,7 +799,6 @@ const RUNTIME_SCRIPT=`(function(){
     });
     return [...new Set([...order.map(key=>lit.get(key)),...lit.values()])].filter(Boolean);
   }
-  /** What stands for a line on screen: its label, else the point of its wire nearest to the middle of the visible drawing, else (a line without a wire) its two boxes. */
   function lineParts(id){
     const label=labelElement(id),wire=edgeElement(id)?.querySelector('path');
     if(label)return [label];
@@ -825,20 +809,17 @@ const RUNTIME_SCRIPT=`(function(){
     for(let i=1;i<=200;i++)if(far(i)<far(near))near=i;
     return [{getClientRects:()=>[wire],getBoundingClientRect:()=>{const p=place(near);return new DOMRect(p.x-16,p.y-16,32,32);}}];
   }
-  /** The ids a selected rule or feedback item, or the active walkthrough step, is about. */
   function pickedScope(){
     const view=currentView();
     if(activeInvariantId)return view.invariants.find(i=>i.id===activeInvariantId)?.scope||[];
     if(activeFeedbackId)return view.feedback.find(c=>c.id===activeFeedbackId)?.scope||[];
     return view.flows.find(f=>f.id===activeFlowId)?.steps.find(s=>s.id===activeStepId)?.focus||[];
   }
-  /** What the reader picked: a box, a line, or everything a scope or a step names. */
   function pickedParts(){
     if(selectedId)return [...currentSvg().querySelectorAll('.uxb-node.is-selected')];
     if(selectedEdgeId)return lineParts(selectedEdgeId);
     return pickedScope().length?litParts(pickedScope(),Boolean(activeStepId)):[];
   }
-  /** The filters that hide a box, a line or a zone, as maturity stages and evidence states; none when it is drawn. A zone is hidden when all its boxes are. */
   function hiddenBy(view,id){
     const by=[],add=(kind,key)=>{if(!by.some(f=>f.kind===kind&&f.key===key))by.push({kind:kind,key:key});};
     const boxBy=(boxId,partId)=>{
@@ -859,7 +840,6 @@ const RUNTIME_SCRIPT=`(function(){
     }
     return by;
   }
-  /** What a rule, a feedback item or a walkthrough step names that a filter hides, with the filters and one button that turns them back off. The other boxes are dimmed, so without this the drawing shows nothing lit and does not say why. */
   function hiddenNote(view){
     const ids=pickedScope(),gone=ids.filter(id=>hiddenBy(view,id).length);
     if(!gone.length)return '';
@@ -869,7 +849,6 @@ const RUNTIME_SCRIPT=`(function(){
     return '<div class="arch-hidden-note" role="note">'+(gone.length===ids.length?'Nothing it names is shown. ':'')+'Hidden by '+by.map(name).join(' and ')+': '+gone.map(id=>esc(nameOf(view,id))).join('; ')+'. '
       +'<button type="button" class="arch-btn" data-reveal-hidden>Show '+(gone.length===1?'it':'them')+'</button></div>';
   }
-  /** Turn off the filters that hide what the picked item names. The button that was pressed is gone with the rebuilt details, so the focus goes to them, as for a picked feedback item. */
   function revealHidden(){
     const view=currentView();
     for(const id of pickedScope())for(const f of hiddenBy(view,id)){
@@ -883,18 +862,15 @@ const RUNTIME_SCRIPT=`(function(){
   }
 
   const zoomEl=document.getElementById('arch-zoom');
-  /** 1 shows the whole width of the drawing; nothing is smaller than that. */
   let zoom=1,cardHeight=0;
   function maxZoom(){
     const svg=currentSvg(),shown=svg.getBoundingClientRect().width/zoom;
     return Math.max(2,${MAX_NAME_PX}*svg.viewBox.baseVal.width/(currentView().nameSize*shown));
   }
-  /** How far the open panel, docked under the drawing, reaches over the card; -1 when it is closed or beside the drawing. */
   function covered(){
     if(!inspectorEl||!inspectorEl.classList.contains('is-open')||inspectorEl.getBoundingClientRect().left>=canvasCard.getBoundingClientRect().right)return -1;
     return Math.max(0,canvasCard.getBoundingClientRect().bottom-visibleArea().floor);
   }
-  /** A zoomed drawing scrolls in its card both ways. The card may grow to three quarters of the window, or stay as tall as the whole drawing was. With a height to hold it keeps that, and can scroll its end clear of the docked panel, so the page and the zoom buttons stay where they are. */
   function sizeCard(held){
     const vb=currentSvg().viewBox.baseVal,whole=currentSvg().getBoundingClientRect().width/zoom*vb.height/vb.width+22;
     cardHeight=zoom>1?held:0;
@@ -902,7 +878,6 @@ const RUNTIME_SCRIPT=`(function(){
     canvasCard.style.maxHeight=zoom>1?Math.ceil(cardHeight||Math.max(whole,window.innerHeight*.75))+'px':'';
     if(cardHeight)canvasCard.style.paddingBottom=10+Math.max(0,covered())+'px';
   }
-  /** Zoom so that the point of the drawing at from ends up at to. A button press keeps the page where it is, so the button stays under the finger. */
   function zoomTo(next,from,to,keepPage){
     if(!zoomEl||!canvasCard)return;
     const svg=currentSvg(),max=maxZoom(),before=svg.getBoundingClientRect();
@@ -926,7 +901,6 @@ const RUNTIME_SCRIPT=`(function(){
     if(!zoomEl||!canvasCard)return;
     zoomEl.querySelectorAll('[data-zoom]').forEach(btn=>btn.addEventListener('click',()=>{
       const area=visibleArea(),kind=btn.getAttribute('data-zoom'),place=el=>el.getBoundingClientRect();
-      // what the reader picked stays in view, a label under 4 px tall too; once they have scrolled away from it, the middle of what they see counts
       const parts=pickedParts(),seen=parts.filter(el=>{const q=place(el);return Math.min(q.right,area.right)-Math.max(q.left,area.left)>=Math.min(4,q.width/2)&&Math.min(q.bottom,area.bottom)-Math.max(q.top,area.top)>=Math.min(4,q.height/2);});
       const q=seen.length?place(seen[0]):area,at={x:(q.left+q.right)/2,y:(q.top+q.bottom)/2};
       zoomTo(kind==='fit'?1:kind==='in'?zoom*1.5:zoom/1.5,at,at,true);
@@ -954,7 +928,6 @@ const RUNTIME_SCRIPT=`(function(){
       pinch.at=at;
     },{passive:false});
     for(const name of ['touchend','touchcancel'])canvasCard.addEventListener(name,()=>{pinch=null;});
-    // desktop Safari reports a trackpad pinch as gesture events, with the scale since the start, and zooms the whole page if they are let through
     let gesture=null;
     canvasCard.addEventListener('gesturestart',ev=>{
       ev.preventDefault();
@@ -968,11 +941,9 @@ const RUNTIME_SCRIPT=`(function(){
       gesture.at=at;
     });
     canvasCard.addEventListener('gestureend',ev=>{ev.preventDefault();gesture=null;});
-    // a turned phone or a resized window shows the whole drawing again; a browser bar that slides away changes only the height
     let width=document.documentElement.clientWidth;
     window.addEventListener('resize',()=>{const now=document.documentElement.clientWidth;if(now!==width){width=now;zoomTo(1);}});
   }
-  /** Beside the drawing the panel ends at the bottom of the window, wherever the page is scrolled to, and scrolls inside itself. */
   function sizePanel(){
     if(!inspectorEl||!canvasCard)return;
     const top=Math.max(8,canvasCard.getBoundingClientRect().top);
@@ -986,7 +957,6 @@ const RUNTIME_SCRIPT=`(function(){
   function facet(label,body){return '<div class="arch-facet"><div class="arch-facet-label">'+esc(label)+'</div>'+body+'</div>';}
   function facetText(text){return '<p class="arch-facet-val">'+esc(text)+'</p>';}
   function pathChips(paths){return '<div class="arch-chips">'+paths.map(a=>'<span class="arch-chip">'+esc(a)+'</span>').join('')+'</div>';}
-  /** Attributes and source paths on one flowing line, for the inline strip and the zone notes. */
   function moreText(item){
     return (item.attributes||[]).map(a=>'<div><strong>'+esc(a.label)+':</strong> '+esc(a.value)+'</div>').join('')+(item.artifacts?.length?pathChips(item.artifacts):'');
   }
@@ -1010,7 +980,6 @@ const RUNTIME_SCRIPT=`(function(){
 
   /** The default mark for each moment a step can name (CONTRACT-083); an authored tag replaces it. */
   const WHEN_MARK={throughout:'THROUGHOUT',before:'BEFORE',after:'AFTER',background:'IN THE BACKGROUND',scheduled:'SCHEDULED','on-failure':'ON FAILURE',optional:'IF NEEDED'};
-  /** The active walkthrough step, or the walkthrough itself before its first step, with the buttons that move along it. */
   function walkDetails(view){
     const fl=view.flows.find(f=>f.id===activeFlowId);
     if(!fl)return null;
@@ -1031,7 +1000,6 @@ const RUNTIME_SCRIPT=`(function(){
   }
 
   const FEEDBACK_LABEL=/*__FEEDBACK_LABEL__*/;
-  /** Each feedback item as a button that highlights what it is about, with its detail when full is set. */
   function feedbackList(feedback,full){
     return '<div class="arch-feedback-list">'+feedback.map(c=>'<button type="button" class="arch-feedback'+(c.id===activeFeedbackId?' is-active':'')+'" data-feedback-pick="'+esc(c.id)+'" aria-pressed="'+(c.id===activeFeedbackId)+'">'
       +'<span class="arch-feedback-kind"><span aria-hidden="true" class="arch-feedback-sign" data-kind="'+c.kind+'">'+(c.kind==='risk'?'!':'?')+'</span>'+FEEDBACK_LABEL[c.kind]+'</span> '
@@ -1042,7 +1010,6 @@ const RUNTIME_SCRIPT=`(function(){
     clearSelection();activeInvariantId=null;activeFlowId=null;activeStepId=null;
     renderInvariants();renderFlows();applyHighlight();syncQuery();
     reveal(...pickedParts());
-    // a picked item opens its details above a list that can be long, so the focus goes to them, to their Close button when there is one; closing it returns to the item in the list
     const host=MODE==='inline'?detailStripEl:inspectorEl;
     const target=activeFeedbackId?host.querySelector('[data-close-details]')||host:[...host.querySelectorAll('[data-feedback-pick]')].find(btn=>btn.getAttribute('data-feedback-pick')===id);
     if(!target)return;
@@ -1060,7 +1027,6 @@ const RUNTIME_SCRIPT=`(function(){
     const partLabel=(id,part)=>view.nodes[id]?.partLabels[part]||part;
     const endName=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+partLabel(id,part):'');
     const ownPart=(id,part)=>part?' ('+partLabel(id,part)+')':'';
-    // only a line with a direction is something a box uses or is used by; the others are connections, named by both ends as the line inspector does
     const oneWay=e=>e.directed&&!e.bidirectional;
     const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden&&oneWay(e)).map(e=>({target:endName(e.to,e.toPart)+ownPart(e.from,e.fromPart),label:e.label,implicit:e.implicit,edge:e})):[];
     const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden&&oneWay(e)).map(e=>({source:endName(e.from,e.fromPart)+ownPart(e.to,e.toPart),label:e.label,implicit:e.implicit,edge:e})):[];
@@ -1159,13 +1125,11 @@ const RUNTIME_SCRIPT=`(function(){
         }
         inspectorEl.innerHTML=html;
       }
-      // shorter details under a pointer must not shorten the page and move the drawing; the scroll reset below lays the page out, so this comes first
       if(canvasCard)inspectorEl.style.minHeight=n&&!inspectorEl.classList.contains('is-open')?tall+'px':'';
       if(inspectorEl.querySelector('.arch-insp-title')?.textContent!==shown)inspectorEl.scrollTop=0;
       sizePanel();
       if(cardHeight&&!inspectorEl.classList.contains('is-open'))sizeCard(0);
       inspectorEl.querySelectorAll('[data-close-details]').forEach(btn=>btn.addEventListener('click',()=>{
-        // closing a box or line opened during a walkthrough returns to its step
         if(selectedId||selectedEdgeId)clearSelection();
         else{activeInvariantId=null;activeFeedbackId=null;activeFlowId=null;activeStepId=null;}
         renderInvariants();renderFlows();applyHighlight();syncQuery();
@@ -1186,7 +1150,6 @@ const RUNTIME_SCRIPT=`(function(){
     });
   }
 
-  /** The button the reader is on in a list that is about to be rebuilt, as an attribute name and value to find it again by. */
   function heldIn(container,names){
     const on=document.activeElement;
     return on&&container.contains(on)?names.map(name=>[name,on.getAttribute(name)]).find(pair=>pair[1]!==null)||null:null;
@@ -1225,7 +1188,6 @@ const RUNTIME_SCRIPT=`(function(){
     const view=currentView();
     if(!view.flows.length){flowsContainer.hidden=true;flowsContainer.innerHTML='';return;}
     flowsContainer.hidden=false;
-    // the buttons are rebuilt below, so the one the reader is on is found again by its attribute and value
     const held=heldIn(flowsContainer,['data-flow-pick','data-step-pick']);
     const fl=view.flows.find(f=>f.id===activeFlowId)||null;
     let html='<div class="arch-flow-tabs"><span style="font-size:12px;font-weight:600;align-self:center;margin-right:4px">Flows:</span>';
@@ -1262,7 +1224,6 @@ const RUNTIME_SCRIPT=`(function(){
         renderFlows();applyHighlight();syncQuery();reveal(...pickedParts());
       });
     });
-    // keep the active card in sight when the row of steps is wider than the window
     const card=activeStepId&&flowsContainer.querySelector('.arch-step.is-active');
     if(card)card.parentElement.scrollLeft=card.offsetLeft-card.parentElement.offsetLeft;
   }
@@ -1274,7 +1235,6 @@ const RUNTIME_SCRIPT=`(function(){
   }
   function edgeElement(id){return [...(currentSvg()?.querySelectorAll('.uxb-edge')||[])].find(el=>el.dataset.id===id);}
   function labelElement(id){return [...(currentSvg()?.querySelectorAll('.uxb-label')||[])].find(el=>el.dataset.edge===id);}
-  /** Select a line. It may be off screen when picked from the details, and the panel it opens can cover it, so the drawing scrolls to it. */
   function pickEdge(id,fromDetails){
     selectedEdgeId=selectedEdgeId===id?null:id;selectedId=null;activeInvariantId=null;activeFeedbackId=null;
     if(fromDetails)hoveredId=null;
@@ -1289,7 +1249,6 @@ const RUNTIME_SCRIPT=`(function(){
     }
     reveal(...lineParts(id));
   }
-  /** Arrow keys walk the visible lines of one component and come back to it. Returns false when it has none. */
   function stepLine(svg,nodeId,edgeId,step){
     const view=currentView();
     const lines=view.edges.filter(e=>!e.implicit&&!edgeHidden(view,e)&&(e.from===nodeId||e.to===nodeId));
@@ -1301,7 +1260,6 @@ const RUNTIME_SCRIPT=`(function(){
     reveal(next?labelElement(next)||target:target);
     return true;
   }
-  /** Where the wide hit paths of several lines overlap, the line closest to the click. */
   function nearestEdge(at){
     const near=document.elementsFromPoint(at.clientX,at.clientY).filter(el=>el.classList.contains('uxb-edge-hit'));
     if(near.length<2)return null;
@@ -1313,7 +1271,6 @@ const RUNTIME_SCRIPT=`(function(){
     };
     return near.map(el=>[far(el),el.dataset.id]).sort((a,b)=>a[0]-b[0])[0][1];
   }
-  /** A browser may move a tap beside a line to the larger box next to it, so a tap that began on a line picks the line. */
   function bindTaps(){
     if(!canvasCard)return;
     let finger=null;
@@ -1325,13 +1282,11 @@ const RUNTIME_SCRIPT=`(function(){
       if(line){ev.stopPropagation();pickEdge(nearestEdge(at)||line.dataset.id);}
     },true);
   }
-  /** What a screen reader adds for the feedback item marks on a box or line. */
   function raisedOn(view,id){return [...new Set((view?.feedback||[]).filter(c=>c.scope?.includes(id)).map(c=>', '+FEEDBACK_LABEL[c.kind].toLowerCase()))].join('');}
   const ARROWS={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1};
   function bindEdges(svg,view){
     const edgeEls=[...svg.querySelectorAll('.uxb-edge')];
     if(!edgeEls.length||!view)return;
-    // Wide invisible copies sit under the lines, so a click near a line finds it and a click on one finds that one.
     const hits=document.createElementNS('http://www.w3.org/2000/svg','g');
     hits.setAttribute('class','uxb-edge-hits');
     for(const el of edgeEls){
@@ -1348,7 +1303,6 @@ const RUNTIME_SCRIPT=`(function(){
         const origin=lineOrigin||edge.from;
         if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pickEdge(id);}
         else if(ARROWS[ev.key]){if(stepLine(svg,origin,id,ARROWS[ev.key]))ev.preventDefault();}
-        // Lines are not tab stops: Tab goes on from the component they were reached from.
         else if(ev.key==='Tab')[...svg.querySelectorAll('.uxb-node')].find(n=>n.dataset.id===origin)?.focus({preventScroll:true});
       });
     }
@@ -1488,7 +1442,6 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
   showLegend:mode==='standalone'
  };
  const rendered:{doc:Document;visual:Visual;svg:string;summary:ArchitectureHtmlViewSummary;runtime:RuntimeView}[]=[];
- // ids a drilldown can open; an unreadable document is left for the renderer to report
  const peek=(doc:Document)=>{try{return getVisual(doc);}catch{return undefined;}};
  const bundleIds=new Set(docs.flatMap(doc=>{const v=peek(doc);return v?[v.id,doc.id]:[];}));
  for(const doc of docs){

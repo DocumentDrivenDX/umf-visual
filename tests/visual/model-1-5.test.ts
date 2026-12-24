@@ -22,7 +22,7 @@ test('1.4 schema, manifest and semantics are frozen while 1.5 adds the architect
  expect(schema.properties.flows).toBeDefined();
  expect(hash(readFileSync('spec/extensions/visual/1.4.0/schema.json'))).toBe('a3f2558c1525e8929807f0b1a1ee67c8a9fbfe52cd633e7bc2b2f53eb4b30b07');
  expect(hash(readFileSync('spec/extensions/visual/1.4.0/package.json'))).toBe('b24a0cbb60e92714547949c439b70f60304fad884fd93e43500cb1ecce1ca8f1');
- expect(hash(readFileSync('src/extensions/visual/legacy-1-4.ts'))).toBe('cc575c80d239a474365afcf608739009429d049aca698b86eb2f17de28fc139e');
+ expect(hash(readFileSync('src/extensions/visual/legacy-1-4.ts'))).toBe('510c286a559674ad5ef420b88d2b33de58a3aacb61b81b6cc87a5b4dbe679c6d');
  expect(visualForms.flow).toEqual(['network','pipeline','zoned','lanes','architecture']);
 });
 

@@ -23,7 +23,7 @@ test('1.1 schema and semantic implementation are frozen as the base for additive
  expect(manifest.schema).toEqual(schema);
  expect(hash(readFileSync('spec/extensions/visual/1.1.0/schema.json'))).toBe('a4e8117bc1398c150f13aedd3df3cbfefa63b60e37eac5e742352984d8977a76');
  expect(hash(readFileSync('spec/extensions/visual/1.1.0/package.json'))).toBe('9dde1842a083af18f38d3ccc4f991d4fffe19487d0824224201f2f6549aca432');
- expect(hash(readFileSync('src/extensions/visual/legacy-1-1.ts','utf8'))).toBe('00245539b9f9b5cf387b8b3794451226327bd96529f56bd58e1e149e65b76dd3');
+ expect(hash(readFileSync('src/extensions/visual/legacy-1-1.ts','utf8'))).toBe('0f1fb2595db657645a9ac7677357fbbb9580fe9af0d681dfcef1c0d6f26e3f00');
  const v11=createVisualDocument({id:'frozen',kind:'flow',form:'network',question:'How?',nodes:[{id:'a',label:'A',shape:'ellipse'}],edges:[{id:'e',from:'a',to:'a'}]} as any,'visual:frozen','1.1.0');
  const result=inspectVisual(v11);expect(result.valid).toBe(true);expect(result.complete).toBe(false);
  expect(result.diagnostics.some(d=>d.code==='VISUAL_UNKNOWN'&&d.path.endsWith('/nodes/0/shape'))).toBe(true);

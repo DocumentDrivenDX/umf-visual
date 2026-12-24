@@ -100,7 +100,6 @@ export async function verifyPresentationQuality(
  checks.push(pass('document-visual-present',sourceSha256,!!visual,'The supplied UMF document contains a readable umf.visual payload.'));
  if(!visual){return checks;}
 
- // Native SVG inspection is isolated in the page and uses object ownership / bounds.
  await page.setViewportSize({width:1600,height:900});
  await page.setContent('<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:1600px;height:900px;overflow:hidden;background:#fff}#frame{width:1600px;height:900px;display:flex;align-items:center;justify-content:center}#frame svg{display:block;max-width:1600px;max-height:900px;width:auto;height:auto}</style><div id="frame"></div>',{waitUntil:'domcontentloaded'});
  await page.locator('#frame').evaluate((el,markup)=>{el.innerHTML=markup;},svg);

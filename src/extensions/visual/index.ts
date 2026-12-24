@@ -13,7 +13,6 @@ import {Registry,validateDocument,copyJson,readDocument,writeDocument,UmfError,p
 import {admitDocument, admissionDiagnostic, checkDocument} from './document-check.js';
 import type {VisualDefs,VisualShape} from './generated';
 export const VISUAL_EXTENSION='umf.visual';
-// Preserve released authoring defaults; 1.1.0 is an explicit opt-in.
 export const VISUAL_VERSION='1.0.0';
 export const LATEST_VISUAL_VERSION='1.8.0';
 export type VisualVersion=typeof VISUAL_VERSION|'1.1.0'|'1.2.0'|'1.3.0'|'1.4.0'|'1.5.0'|'1.6.0'|'1.7.0'|typeof LATEST_VISUAL_VERSION;
@@ -159,7 +158,6 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
  if((v.nodes?.length??0)>MAX_NODES)add('VISUAL_SIZE','/nodes','More than '+MAX_NODES+' nodes, the resource limit');
  for(const[list,path]of [[v.edges,'/edges'],[v.structure?.references,'/structure/references'],[v.state?.transitions,'/state/transitions'],[v.sequence?.messages,'/sequence/messages']] as const)
   if((list?.length??0)>MAX_CONNECTIONS)add('VISUAL_SIZE',path,'More than '+MAX_CONNECTIONS+' connections, the resource limit');
- // One id namespace per visual: declare everything, then resolve references.
  const ids=new Map<string,string>();
  const declare=(id:string,sort:string,path:string)=>{const prior=ids.get(id);if(prior)add('VISUAL_ID',path+'/id','Id '+JSON.stringify(id)+' is already used by a '+prior);else ids.set(id,sort);};
  const resolve=(id:string|undefined,sorts:string[],path:string)=>{
@@ -298,7 +296,6 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
    else resolve(point.at,['category'],at+'/at');
   }));
  }
- // Nesting must terminate.
  const cycles=(items:{id:string;parent?:string}[]|undefined,path:string)=>{
   const parents=new Map((items??[]).map(item=>[item.id,item.parent]));
   each(items,path,(item,at)=>{
@@ -351,7 +348,6 @@ const complete=(v:Visual,problem:Problem)=>{
  const have=new Set(c.values.map(x=>JSON.stringify([x.item,x.criterion])));
  for(const item of c.items)for(const criterion of c.criteria)if(!have.has(JSON.stringify([item.id,criterion.id])))problem('/comparison/values','Item '+JSON.stringify(item.id)+' has no value for criterion '+JSON.stringify(criterion.id));
 };
-// Form rules: one entry per form that constrains more than its kind does.
 const formRules:Partial<Record<VisualForm,(v:Visual,problem:Problem)=>void>>={
  pipeline:(v,problem)=>{
   const next=new Map<string,string[]>();
@@ -438,8 +434,6 @@ export function visualRegistry():Registry{return visualRegistry17().register(lat
 // Registration compiles the payload schema; the API reuses one registry, which nothing mutates after registration.
 let shared:Registry|undefined;
 const registry=()=>shared??=visualRegistry();
-// Each frozen package is compiled again on every check. A 1.0 document only needs the 1.0 registry;
-// compiling 1.1 through 1.7 beside it made catalogue validation several times slower and changed no diagnostic.
 const versionRegistries=new Map<string,Registry>();
 function registryFor(version:string|undefined):Registry{
  if(version===LATEST_VISUAL_VERSION||version===undefined)return registry();
@@ -455,8 +449,6 @@ function frozenInspection(document:Document,inspect:(document:Document)=>VisualI
 }
 export function inspectVisual(document:Document):VisualInspection {
  const version=document.vocabularies[VISUAL_EXTENSION]?.version;
- // Each frozen package already validates with its own registry. Checking it again compiled that schema twice.
- // Those packages stay byte-for-byte frozen, so inadmissible JavaScript is refused through the shared copy before they run.
  try {
   if(version==='1.0.0')return frozenInspection(document,inspectLegacy);
   if(version==='1.1.0')return frozenInspection(document,inspectVisual11);

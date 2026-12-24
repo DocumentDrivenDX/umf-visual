@@ -24,7 +24,6 @@ export interface ArchPartLayout {
 export interface ArchBox {
  id:string;index:number;zone:string;band:number;x:number;y:number;w:number;h:number;
  nameLines:string[];detailLines:string[];parts:ArchPartLayout[];
- /** Extra space above the text, kept clear for node chips. */
  inset:number;
  provider?:ArchProvider;dashed:boolean;node:VisualNode;
 }
@@ -60,12 +59,9 @@ export interface ArchLayout {
  hasDashed:boolean;hasPlanned:boolean;hasForbidden:boolean;hasPrimary:boolean;hasUncoloured:boolean;
 }
 export interface ArchLegendItem {key:string;kind:'provider'|'role'|'other'|'dashed'|'planned'|'forbidden'|'primary'|'feedback';label:string;x:number;y:number}
-/** One mark on a box or line: every feedback item of one kind that names it. `x`,`y` is the centre. */
 export interface ArchFeedbackMark {on:'node'|'edge';target:string;kind:VisualFeedback['kind'];feedback:VisualFeedback[];x:number;y:number;r:number}
 export interface ArchOptions {width?:number;compact?:boolean}
 
-// ---- metrics ----------------------------------------------------------------------------------------------------
-/** Kinds of feedback item, worst first, with the words the legend and the page use. */
 export const FEEDBACK_KINDS=['risk','question'] as const;
 export const FEEDBACK_LABEL:Record<VisualFeedback['kind'],string>={risk:'Risk',question:'Open question'};
 export const NAME_SIZE=20,DETAIL_SIZE=16.5,LABEL_SIZE=16,HEADER_SIZE=15.5;
@@ -93,7 +89,6 @@ export function providerLabel(provider:string):string {
  const known=Object.hasOwn(PROVIDER_LABELS,provider)?PROVIDER_LABELS[provider]:undefined;
  return known??provider.split(/[_-]+/).filter(Boolean).map(w=>w[0]!.toUpperCase()+w.slice(1)).join(' ');
 }
-/** Estimated advance of `text` at `size` px in a Helvetica-like face; a budget with headroom, not a measurement. */
 export function textWidth(text:string,size:number,bold=false):number {
  let sum=0;
  for(const ch of text){
@@ -117,7 +112,6 @@ export function wrapText(text:string,limit:number,width:(text:string)=>number):s
 }
 const longestWord=(text:string,width:(text:string)=>number)=>Math.max(0,...text.split(/\s+/).map(width));
 
-// ---- model ------------------------------------------------------------------------------------------------------
 interface ZoneModel {
  id:string;label:string;role:VisualGroup['role'];tier:number;band:number;authored:number;boxes:BoxModel[];
  parent?:ZoneModel;children:ZoneModel[];order:'auto'|'preserve';gutter:number;
@@ -146,7 +140,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  const INNER_PAD=compact?8:10,INNER_H=compact?28:40,SUB_FOOT=compact?6:8,HEADER_CLEAR=compact?16:28;
  const headerWidth=(t:string)=>Math.ceil(textWidth(t,M.headerSize,true)+t.length*0.05*M.headerSize);
  const slidePad=compact?14:26;
- // The gutter holds the sub-zone header and is the clear window the parent header slides into. It stays left of the channel beside the first box, where upward stubs run.
  const gutterSlack=CHANNEL_PAD+8;
  const gutterFor=(label:string,parentLabel?:string)=>{
   const own=headerWidth(label.toUpperCase())+HEADER_CLEAR*2+gutterSlack;
@@ -222,7 +215,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  }
  const byId=new Map(models.map(m=>[m.box.id,m]));
 
- // Partition implicit (cross-cutting / foundation) edges from routed wires.
  const implicitEdges:ArchImplicitEdge[]=[];
  const wireSource:{edge:VisualEdge;index:number}[]=[];
  (visual.edges??[]).forEach((edge,index)=>{
@@ -234,7 +226,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
  });
 
- // a box with many lines is stretched wider so more of them can be straight verticals
  for(const m of models){
   const degree=wireSource.filter(({edge:e})=>nodeRef(e.from).node===m.box.id||nodeRef(e.to).node===m.box.id).length;
   const side=(dir:number)=>wireSource.flatMap(({edge:e})=>{const from=nodeRef(e.from).node,to=nodeRef(e.to).node;return from===m.box.id?[to]:to===m.box.id?[from]:[];}).map(id=>byId.get(id)!).filter(n=>n&&Math.sign(n.box.band-m.box.band)===dir).reduce((t,n)=>t+n.ideal,0);
@@ -257,13 +248,11 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   };
  });
 
- // ---- band x layout for one ordering ---------------------------------------------------------------------------
  let W=Math.max(640,Math.round(options.width??(compact?920:1500)));
  const occupied=(z:ZoneModel)=>z.boxes.length>0||z.children.some(c=>c.boxes.length>0);
  const bandZones:ZoneModel[][]=Array.from({length:bandCount},(_,b)=>zones.filter(z=>z.band===b&&occupied(z)));
  const boxesOf=(z:ZoneModel)=>[...z.children.flatMap(c=>c.boxes),...z.boxes];
  const seq=(zs:ZoneModel[])=>zs.flatMap(boxesOf);
- /** Extra gap between two neighbouring boxes so the pill of a line joining them fits between them. */
  const sideNeed=(a:BoxModel,b:BoxModel)=>Math.max(0,...edges.filter(e=>(e.from===a&&e.to===b)||(e.from===b&&e.to===a)).map(e=>e.pill+(compact?18:28)));
  const gapBetween=(a:BoxModel,b:BoxModel)=>{const base=a.zone===b.zone?BOX_GAP:2*ZONE_PAD+ZONE_GAP;return Math.max(base,sideNeed(a,b));};
  const zoneRect=new Map<string,{x:number;w:number}>();
@@ -291,7 +280,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
    const bs=seq(zs);if(!bs.length)return true;
    let fixed=2*MARGIN+zs.length*2*ZONE_PAD;for(let i=1;i<bs.length;i++)fixed+=gapBetween(bs[i-1]!,bs[i]!)-(bs[i-1]!.zone===bs[i]!.zone?0:2*ZONE_PAD);
    const avail=W-fixed;
-   // share the band's width out by weight, never below a box's minimum nor above its cap; foundation singletons fill full band width
    const widths:number[]=bs.map(()=>0),locked=new Set<number>();
    const cap=(b:BoxModel)=>b.zone.role==='foundation'&&bs.length===1?Math.max(avail,b.min):Math.max(b.ideal*3,b.weight*1.6);
    for(let round=0;round<=bs.length;round++){
@@ -308,7 +296,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
    if(widths.reduce((t,w)=>t+w,0)>avail+0.5)fits=false;
    for(let i=0;i<widths.length;i++)widths[i]=Math.floor(widths[i]!);
    const total=widths.reduce((s,w)=>s+w,0),leftover=Math.max(0,Math.floor(avail-total));
-   // distribute leftover across zones in proportion to their box widths, split left/right inside each zone
    const zoneBoxW=zs.map(z=>z.boxes.reduce((s,b)=>s+widths[bs.indexOf(b)]!,0)),zoneSum=zoneBoxW.reduce((s,w)=>s+w,0)||1;
    let cursor=MARGIN,spent=0;
    zs.forEach((z,zi)=>{
@@ -371,16 +358,13 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  for(let attempt=0;attempt<12;attempt++){const need=Math.max(0,...bandZones.map(bandNeed));if(need>W)W=Math.ceil(need/10)*10;if(placeBands())break;W+=40;}
  placeBands();
 
- // ---- ordering: barycentre sweeps, then swaps, so connected boxes overlap in x and lines do not cross ------------
  const centre=(b:BoxModel)=>b.box.x+b.box.w/2;
  const neighbours=new Map<BoxModel,BoxModel[]>(models.map(m=>[m,[]]));
  for(const e of edges){neighbours.get(e.from)!.push(e.to);neighbours.get(e.to)!.push(e.from);}
- /** What a bad order costs: a line that cannot be a straight vertical, lines that cross, boxes joined side to side that are not neighbours. */
  const cost=()=>{
   let total=0;
   const rankOf=new Map<BoxModel,number>();
   for(const zs of bandZones)seq(zs).forEach((m,i)=>rankOf.set(m,i));
-  // components declared `beside` one another want to be neighbours in one band
   for(const m of models)for(const id of m.box.node.beside??[]){
    const o=modelById.get(id);if(!o||o.box.id<m.box.id&&(o.box.node.beside??[]).includes(m.box.id))continue;
    if(o.box.band!==m.box.band){total+=2500;continue;}
@@ -395,13 +379,11 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
     c=(overlap>=2*PORT_EDGE+4?dist*0.02:300+(2*PORT_EDGE-overlap)*0.5+dist*0.05)+40*(Math.abs(a.band-b.band)-1);
    }
    if(a.band!==b.band&&Math.abs(a.band-b.band)>1){
-    // a line that skips a band should run between zones, not through one
     const lo=Math.max(a.x,b.x),hi=Math.min(a.x+a.w,b.x+b.w),mid=hi>lo?(lo+hi)/2:(centre(e.from)+centre(e.to))/2;
     for(let k=Math.min(a.band,b.band)+1;k<Math.max(a.band,b.band);k++)for(const z of bandZones[k]!){const r=zoneRect.get(z.id);if(r&&mid>r.x-6&&mid<r.x+r.w+6)c+=80;}
    }
    total+=c*weight;
   }
-  // crossings in every gap, for lines of any length (a line is taken straight between its end boxes' centres)
   const cross=edges.filter(e=>e.from.box.band!==e.to.box.band).map(e=>{const up=e.from.box.band<e.to.box.band?e.from:e.to,down=up===e.from?e.to:e.from;return {a:up.box.band,b:down.box.band,xu:centre(up),xd:centre(down),up,down};});
   for(let i=0;i<cross.length;i++)for(let j=i+1;j<cross.length;j++){
    const p=cross[i]!,q=cross[j]!;
@@ -455,7 +437,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
     }
     for(let i=0;i<zs.length;i++)for(let j=i+1;j<zs.length;j++){trySwap(zs,i,j);tryMove(zs,i,j);tryMove(zs,j,i);}
    }
-   // small bands: try every order of the zones and of the boxes in each zone
    for(let band=0;band<bandCount;band++){
     const zs=bandZones[band]!,count=zs.reduce((n,z)=>n+boxesOf(z).length,0);
     const fact=(n:number):number=>n<2?1:n*fact(n-1);
@@ -483,7 +464,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
   return current;
  };
- // deterministic pseudo-random restarts (mulberry32 with a fixed seed): the same document always gets the same order
  let seed=0x9e3779b9;
  const random=()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
  const shuffle=<T,>(list:T[])=>{for(let i=list.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[list[i],list[j]]=[list[j]!,list[i]!];}};
@@ -491,7 +471,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  sweeps();starts.push(snapshot());
  const restarts=Math.max(3,Math.min(14,Math.floor(2400/(models.length+1))));
  for(let r=0;r<restarts;r++){for(const zs of bandZones){shuffle(zs);for(const z of zs){if(z.order!=='preserve'){shuffle(z.boxes);shuffle(z.children);}for(const c of z.children)if(c.order!=='preserve')shuffle(c.boxes);}}placeBands();starts.push(snapshot());}
- // size boxes so that connected ones overlap: try a wider share of the band for each box, keep what straightens lines
  const refine=()=>{
   let current=cost();
   for(let round=0;round<2;round++){
@@ -517,10 +496,8 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  }
  for(const[m,w]of bestWeights)m.weight=w;
  restore(best);
- // Re-check canvas width after final ordering: moving side-connected boxes adjacent can widen their inter-box pill gaps.
  for(let attempt=0;attempt<6;attempt++){const need=Math.max(0,...bandZones.map(bandNeed));if(need>W)W=Math.ceil(need/10)*10;if(placeBands())break;W+=40;}
  placeBands();
- // `layout.order` is only a starting order; say so when the search moved away from it
  for(const z of zoneById.values()){
   const hint=groups.get(z.id)?.layout?.order;if(!hint)continue;
   const kept=(ids:string[])=>{const want=hint.filter(id=>ids.includes(id));return ids.filter(id=>hint.includes(id)).every((id,i)=>id===want[i]);};
@@ -529,7 +506,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   else if(!kept([...kids,...own]))warnings.push('Zone '+JSON.stringify(z.id)+' does not follow its layout.order; sub-zones are drawn before boxes');
  }
 
- // ---- heights & internal parts ----------------------------------------------------------------------------------
  const layoutParts=(box:ArchBox,parts:VisualPart[],headerBlockH:number):{parts:ArchPartLayout[];totalH:number}=>{
   const padX=compact?10:14,innerW=Math.max(80,box.w-2*padX);
   const horizontal=parts.length>=2&&(parts.some(p=>(p.items?.length??0)>0)||innerW>=parts.length*(compact?145:195));
@@ -579,7 +555,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
    const w=m.box.w-(compact?20:28);
    m.box.nameLines=wrapText(m.box.node.label,w,nameWidth);
    m.box.detailLines=m.box.node.detail?wrapText(m.box.node.detail,w,detailWidth):[];
-   // Maturity and evidence chips occupy separate rows in the top right corner.
    const staged=resolveArchitectureMaturity({maturity:m.box.node.maturity,status:m.box.node.status,statusLabel:m.box.node.statusLabel,role:'node'});
    m.box.inset=staged?(compact?7:5):0;
    if(m.box.node.evidenceState)m.box.inset+=staged?(compact?14:16):(compact?7:5);
@@ -598,14 +573,11 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  const boxes=models.map(m=>m.box);
  for(const m of models)m.box.h=bandBoxH[m.box.band]!;
 
- // ---- routing in ordinal rows: gap g is above band g, so band k spans rows 2k+1..2k+2 and gap g rows 2g..2g+1 ---
  interface VSeg {x:number;r0:number;r1:number;edge:number;label:number}
  const vsegs:VSeg[]=[];
  const bandBlocks=(band:number)=>{
   const bs=seq(bandZones[band]!),out=bs.map(m=>[m.box.x-CHANNEL_PAD,m.box.x+m.box.w+CHANNEL_PAD] as [number,number]);
-  // the gap between neighbours joined side to side carries a line and its pill: no column passes through it
   for(let i=1;i<bs.length;i++)if(sideNeed(bs[i-1]!,bs[i]!)>0)out.push([bs[i-1]!.box.x+bs[i-1]!.box.w,bs[i]!.box.x]);
-  // sub-zone header gutters stay free of vertical columns so inner and outer headers can sit there
   for(const z of bandZones[band]!)for(const c of z.children){const r=zoneRect.get(c.id);if(r)out.push([r.x-2,r.x+c.gutter+2]);}
   return out;
  };
@@ -614,8 +586,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   for(const[lo,hi]of bandBlocks(band))free=free.flatMap(([a,b])=>hi<a||lo>b?[[a,b]] as [number,number][]:[[a,Math.min(b,lo)],[Math.max(a,hi),b]] as [number,number][]).filter(([a,b])=>b>a);
   return free;
  };
- // ports keep clear of the corner badge on a box's top edge; a bottom edge has none
- /** x ranges of a band not covered by any zone (the gaps between zones and the margins) */
  const zoneFree=(band:number):[number,number][]=>{
   let free:[number,number][]=[[14,W-14]];
   for(const z of bandZones[band]!){const r=zoneRect.get(z.id)!,lo=r.x-6,hi=r.x+r.w+6;free=free.flatMap(([x0,x1])=>hi<x0||lo>x1?[[x0,x1]] as [number,number][]:[[x0,Math.min(x1,lo)],[Math.max(x0,hi),x1]] as [number,number][]).filter(([x0,x1])=>x1>x0);}
@@ -648,18 +618,14 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   const r0=2*a+2,r1=2*b+1,label=e.pill;
   const pref=(()=>{const lo=Math.max(up.box.x,down.box.x),hi=Math.min(up.box.x+up.box.w,down.box.x+down.box.w);return hi>lo?(lo+hi)/2:centre(down);})();
   const attempt=(free:[number,number][]):boolean=>{
-  // 1. straight
   const both=intersect(intersect(span(up.box,'bottom',upPart),span(down.box,'top',downPart)),free);
   const sx=both.length?scan(both,pref,x=>vfree(x,r0,r1,e.index,label,true))??scan(both,pref,x=>vfree(x,r0,r1,e.index,label,false)):undefined;
   if(sx!==undefined){vsegs.push({x:sx,r0,r1,edge:e.index,label});plans.push({edge:e,kind:'straight',up,down,xs:sx,xt:sx,flip});return true;}
-  // 2. one jog: next to the lower end (straight over the upper) or next to the upper end
   const options:{kind:'jog';xs:number;xt:number;lane:number;dist:number;mine:VSeg[]}[]=[];
-  // jog next to the upper end: stub down from `up`, lane in gap a+1, then straight down a free column inside `down`
   {
    const iv=intersect(span(down.box,'top',downPart),free),xt0=iv.length?scan(iv,centre(up),x=>vfree(x,2*a+2,r1,e.index,0,false)):undefined;
    if(xt0!==undefined){const xs0=pickColumn(span(up.box,'bottom',upPart),xt0,2*a+2,2*a+3,e.index,0);if(xs0!==undefined)options.push({kind:'jog',xs:xs0,xt:xt0,lane:a+1,dist:Math.abs(xs0-xt0),mine:[{x:xs0,r0:2*a+2,r1:2*a+3,edge:e.index,label:0},{x:xt0,r0:2*a+2,r1:r1,edge:e.index,label:0}]});}
   }
-  // jog next to the lower end: straight down a free column inside `up`, lane in gap b, stub into `down`
   {
    const iv=intersect(span(up.box,'bottom',upPart),free),xs0=iv.length?scan(iv,centre(down),x=>vfree(x,r0,2*b+1,e.index,0,false)):undefined;
    if(xs0!==undefined){const xt0=pickColumn(span(down.box,'top',downPart),xs0,2*b,2*b+1,e.index,0);if(xt0!==undefined)options.push({kind:'jog',xs:xs0,xt:xt0,lane:b,dist:Math.abs(xs0-xt0),mine:[{x:xs0,r0,r1:2*b+1,edge:e.index,label:0},{x:xt0,r0:2*b,r1:2*b+1,edge:e.index,label:0}]});}
@@ -669,17 +635,14 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   if(pick){vsegs.push(...pick.mine);plans.push({edge:e,kind:'jog',up,down,xs:pick.xs,xt:pick.xt,lane1:pick.lane,flip});return true;}
   return false;
   };
-  // a line that skips bands keeps to the gaps between zones where it can, and only then crosses a zone
   const outside=skipped.reduce((acc,k)=>intersect(acc,zoneFree(k)),free);
   if(skipped.length&&(attempt(outside)))continue;
   if(attempt(free))continue;
-  // 3. two jogs around a free column through the bands between
   const xc=scan(outside,(centre(up)+centre(down))/2,x=>vfree(x,2*a+2,2*b+1,e.index,0,false))??scan(free,(centre(up)+centre(down))/2,x=>vfree(x,2*a+2,2*b+1,e.index,0,false))??scan(free,(centre(up)+centre(down))/2,()=>true)??W-22;
   const xs1=pickColumn(span(up.box,'bottom',upPart),xc,2*a+2,2*a+3,e.index,0)??centre(up),xt1=pickColumn(span(down.box,'top',downPart),xc,2*b,2*b+1,e.index,0)??centre(down);
   vsegs.push({x:xs1,r0:2*a+2,r1:2*a+3,edge:e.index,label:0},{x:xc,r0:2*a+2,r1:2*b+1,edge:e.index,label:0},{x:xt1,r0:2*b,r1:2*b+1,edge:e.index,label:0});
   plans.push({edge:e,kind:'jog2',up,down,xs:xs1,xt:xt1,xc,lane1:a+1,lane2:b,flip});
  }
- // side routes: neighbours in the band join side to side; others go over the band in a lane in the gap above
  for(const p of plans.filter(p=>p.kind==='side')){
   const e=p.edge,bs=seq(bandZones[e.from.box.band]!);
   const i=bs.indexOf(e.from),j=bs.indexOf(e.to);
@@ -690,7 +653,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   p.kind='over';p.xs=xa;p.xt=xb;p.lane1=band;
  }
 
- // ---- lanes: order the horizontal runs in each gap to minimise crossings, then size the gaps ------------------
  interface Lane {plan:Plan;part:1|2;gap:number;x0:number;x1:number;top:number[];bottom:number[];y:number}
  const lanes:Lane[]=[];
  for(const p of plans){
@@ -714,7 +676,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   gapLanes[g]=sorted;
  });
 
- // ---- legend items ---------------------------------------------------------------------------------------------
  const rawProviders=models.map(m=>m.box.provider).filter((p):p is string=>p!==undefined);
  const colorMode:'provider'|'role'=rawProviders.length>0?'provider':'role';
  const seenProviders=[...new Set([...KNOWN_PROVIDERS.filter(p=>rawProviders.includes(p)),...rawProviders])];
@@ -750,7 +711,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  const gapStep=compact?20:26;
  const gapH=gapLanes.map((ls,g)=>g===bandCount?0:(g===0?(ls.length?(compact?34:54)+gapStep*ls.length:(compact?18:34)):(compact?46:84)+gapStep*ls.length));
 
- // ---- absolute y -----------------------------------------------------------------------------------------------
  const bands:{y:number;h:number}[]=[],gaps:{y:number;h:number}[]=[];
  let y=compact?10:18;
  for(let b=0;b<=bandCount;b++){
@@ -768,7 +728,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  gapLanes.forEach((ls,g)=>ls.forEach((l,k)=>{l.y=gaps[g]!.y+(k+1)*gaps[g]!.h/(ls.length+1);}));
  const laneY=(p:Plan,part:1|2)=>lanes.find(l=>l.plan===p&&l.part===part)!.y;
 
- // ---- polylines ---------------------------------------------------------------------------------------------------
  const routes:ArchRoute[]=[];
  const sideAt=new Map<string,number[]>();
  const sidePortY=(left:ArchBox,right:ArchBox)=>{
@@ -800,7 +759,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  }
  routes.sort((a,b)=>a.index-b.index);
 
- // ---- hops: a horizontal run steps over any other line it crosses ---------------------------------------------
  const segs=(r:ArchRoute)=>r.points.slice(1).map((q,i)=>[r.points[i]!,q] as [ArchPoint,ArchPoint]);
  for(const r of routes){
   for(const[a,b]of segs(r)){
@@ -811,13 +769,11 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
  }
 
- // ---- part anchors: say so when the drawn end does not single out the part the edge names ---------------------
  for(const r of routes){
   for(const[nodeId,partId,end]of [[r.from,r.fromPart,r.points[0]!],[r.to,r.toPart,r.points.at(-1)!]] as const){
    if(partId===undefined)continue;
    const box=modelById.get(nodeId)!.box,part=box.parts.find(p=>p.id===partId)!,[x,y]=end;
    const over=(p:ArchPartLayout)=>x>=p.x&&x<=p.x+p.w,level=(p:ArchPartLayout)=>y>=p.y&&y<=p.y+p.h;
-   // On a top or bottom edge only this part may lie under the end; on a side edge it must be the part nearest that edge at the line's height.
    const shown=y===box.y||y===box.y+box.h
     ?over(part)&&!box.parts.some(p=>p!==part&&over(p))
     :level(part)&&!box.parts.some(p=>p!==part&&level(p)&&(x===box.x?p.x<part.x:p.x>part.x));
@@ -825,7 +781,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
  }
 
- // ---- zones, then pills, then headers -------------------------------------------------------------------------------
  const tintBoxes=(z:ZoneModel)=>z.boxes.length?z.boxes:z.children.flatMap(c=>c.boxes);
  const tintOf=(z:ZoneModel):string=>{
   if(z.role==='foundation')return 'foundation';
@@ -907,7 +862,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
   if(chosen){r.label={text:e.displayLabel,x:chosen.x,y:chosen.y,w,h};placed.push(rect(chosen.x-w/2,chosen.y-h/2,w,h));}
  }
- // zone headers slide right until clear of every line that crosses the zone; failing that they take two lines
  for(const z of zoneOut){
   const nested=z.parent!==undefined;
   const clear=(x:number,w:number,rows:number,pad=compact?14:26)=>{
@@ -925,7 +879,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
   variants.sort((a,b)=>a.lines.length-b.lines.length||a.w-b.w);
   let done=false;
-  // a generous clearance first; a tighter one (still never touching) before the header is haloed
   for(const pad of [compact?14:26,compact?9:16,compact?6:9]){
    for(const v of variants){
     for(let x=x0;x+v.w<=xMax+1;x+=4)if(clear(x,v.w,v.lines.length,pad)){z.header={...z.header,lines:v.lines,x,w:v.w};done=true;break;}
@@ -935,7 +888,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
   if(!done){warnings.push('Zone header '+JSON.stringify(z.label)+' could not clear every line');z.header={...z.header,haloed:true};}
  }
- // ---- feedback item marks: the corner of a box, or beside a line's pill, clear of everything else when there is room ------
  const feedbackMarks:ArchFeedbackMark[]=[];
  {
   const r=compact?7.5:10,around=(x:number,y:number,pad=0)=>rect(x-r-pad,y-r-pad,2*r+2*pad,2*r+2*pad);
@@ -947,12 +899,10 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
    if(route){
     const l=route.label;
     if(l)for(const n of [1,3])spots.push([l.x-l.w/2-n*r,l.y],[l.x+l.w/2+n*r,l.y]);
-    // then along the line itself, nearest its pill or its middle first, short of the arrowheads
     const along:ArchPoint[]=[],mid:ArchPoint=l?[l.x,l.y]:[route.points.reduce((s,p)=>s+p[0],0)/route.points.length,route.points.reduce((s,p)=>s+p[1],0)/route.points.length];
     for(const[a,b]of segs(route)){const len=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let d=r+12;d<=len-r-12;d+=6)along.push([a[0]+(b[0]-a[0])*d/len,a[1]+(b[1]-a[1])*d/len]);}
     spots.push(...along.sort((p,q)=>Math.hypot(p[0]-mid[0],p[1]-mid[1])-Math.hypot(q[0]-mid[0],q[1]-mid[1])));
     if(!spots.length)spots.push(mid);
-    // a short line has no room along it for a second mark: beside it, on either side and as near as it will go, is where a mark stays clear of the line and its arrowhead
     for(const[a,b]of segs(route)){
      const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
      if(len)for(const k of [1,2,3])for(const side of [-1,1])beside.push([(a[0]+b[0])/2-side*k*(2*r+2)*(b[1]-a[1])/len,(a[1]+b[1])/2+side*k*(2*r+2)*(b[0]-a[0])/len]);
@@ -965,7 +915,6 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
     return at.x0>=0&&at.x1<=W&&!others.some(o=>hit(at,o,0))&&!boxes.some(b=>b!==box&&hit(at,rect(b.x,b.y,b.w,b.h),0))
      &&!routes.some(o=>o!==route&&segs(o).some(([a,b])=>segHit(at,a,b,0)));
    };
-   // a mark never lies on another: with no clear spot, the nearest one that is off the other marks, and a warning
    const apart=([x,y]:ArchPoint)=>{
     const at=around(x,y,-1);
     return at.x0>=0&&at.x1<=W&&at.y0>=0&&at.y1<=height&&!feedbackMarks.some(m=>hit(at,around(m.x,m.y),0));
