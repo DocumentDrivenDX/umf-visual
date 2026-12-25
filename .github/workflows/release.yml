@@ -31,7 +31,8 @@ jobs:
         if: github.ref_type == 'tag'
         run: test "$(node -p "require('./package.json').private === true")" = false
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: sudo apt-get update && sudo apt-get install -y graphviz
+      - name: Install Graphviz without the image's unused Microsoft apt source
+        run: sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete && sudo apt-get update && sudo apt-get install -y graphviz
       - run: bun run fetch:lini && mkdir -p .cache
       - run: bun run build
       - run: mkdir dist-release && npm pack --pack-destination dist-release
