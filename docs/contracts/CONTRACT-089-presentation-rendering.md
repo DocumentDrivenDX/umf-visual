@@ -21,9 +21,16 @@ file. This is a known step back
 from 0.11.0. A small document-only engine from umf is the planned way back.
 This is not solved.
 
-Initial presentation views cover flow/network, including grouped dependency
-views, plus structure/stack and entities. Other forms MUST refuse until
-implemented. Ordered stack membership and directed dependencies remain separate
+`compilePresentation` draws the kind/form pairs qualified in the sections below:
+flow network (including grouped dependency views), pipeline, zoned and lanes;
+structure stack, entities, tree and nested; sequence lifelines and ladder; state
+machine and lifecycle; timeline history, milestones and roadmap; comparison
+quadrant, before-after and matrix; metric meter, stat, bar and line. The
+qualification in `src/presentation/compile.ts` is the authority for this list.
+A pair whose section qualifies only the Lini backend refuses other backends with
+`PRESENTATION_BACKEND_SUBSET`. `flow/architecture` is drawn by
+`renderArchitectureSvg` and `renderArchitectureHtml` instead. Every other form
+MUST refuse with `PRESENTATION_FORM` until implemented. Ordered stack membership and directed dependencies remain separate
 authored views; the renderer MUST NOT invent arrows in a structure stack.
 
 ## Normative Surface
@@ -959,7 +966,10 @@ walkthrough step, and detail level. Light, Dark, and System set or clear
 `--umf-arch-*` and do not change layout. A Download menu in `.arch-controls` saves
 the active view as SVG, with theme colors inlined from the active `body` and hidden
 parts, maturity-filtered elements, and compacted detail text removed, or as a PNG drawn from that
-SVG on an offscreen canvas at twice the diagram resolution, or as an editable `.pptx`. The PPTX action
+SVG on an offscreen canvas at twice the diagram resolution, or as an editable `.pptx`. `/presentation` also exports the two pure functions behind that
+action: `architecturePptxPayload(layout, view)` returns the theme-free geometry and copy
+of one rendered view, and `buildArchitecturePptx(model)` takes that payload plus a
+`theme` and returns the `.pptx` bytes. The PPTX action
 writes the active view's rendered layout to a `.pptx` in the browser with a stored-ZIP
 writer and no network or runtime library. Zones, boxes, composite parts, orthogonal
 edge segments, arrowheads, edge pills, and the legend become editable DrawingML shapes, following the maturity filter and compact canvas.
