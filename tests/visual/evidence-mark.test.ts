@@ -6,7 +6,7 @@ import watershed from '../../fixtures/visual/architecture/watershed-monitoring.j
 const visual=getVisual(readVisualDocument(JSON.stringify(watershed),'json'));
 const withMark=(mark:string)=>({...visual,evidenceStates:visual.evidenceStates!.map((state,i)=>i===0?{...state,mark}:state)});
 
-// CONTRACT-083: an evidence state's mark is visible text of at most eight characters.
+// CONTRACT-083
 test('an evidence mark of eight characters is accepted and nine is refused',()=>{
  expect(()=>createVisualDocument(withMark('12345678'),'test:mark-8','1.7.0')).not.toThrow();
  expect(()=>createVisualDocument(withMark('123456789'),'test:mark-9','1.7.0')).toThrow('/evidenceStates/0/mark');
