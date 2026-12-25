@@ -1,9 +1,16 @@
 {
-  "profile": "umf.diagram.lini.runtime/1",
+  "profile": "umf.diagram.lini.runtime/2",
   "version": "1.1.0",
+  "source": {
+    "package": "lini-wasm@1.1.0",
+    "url": "https://registry.npmjs.org/lini-wasm/-/lini-wasm-1.1.0.tgz",
+    "sha256": "76c4c1a9bebb0d551d4ab73e291edc98959163a75a86ac1549d01b7444a40994",
+    "repository": "https://github.com/monfa-red/lini/tree/0502d381dbd779d72b2ac4329a19b64201422a21",
+    "tag": "v1.1.0"
+  },
   "assets": [
-    {"name":"lini_wasm.js","url":"https://lini.rs/assets/lini_wasm.js","sha256":"0dd52206dd4bbb398560b522b4e0650ee1f3c5a94682a846102f33ded3938d46"},
-    {"name":"lini_wasm_bg.wasm","url":"https://lini.rs/assets/lini_wasm_bg.wasm","sha256":"e42530f8cffe6b37171f80fe809829528696ab05bb076601b2efed2418941180"},
-    {"name":"LICENSE","url":"https://raw.githubusercontent.com/monfa-red/lini/main/LICENSE","sha256":"271c78d507725e309182c4fa3b8af42c1d3bf2822b227dce268bf71cc2f0c6a5"}
+    {"name":"lini_wasm.js","path":"package/web/lini_wasm.js","sha256":"0dd52206dd4bbb398560b522b4e0650ee1f3c5a94682a846102f33ded3938d46"},
+    {"name":"lini_wasm_bg.wasm","path":"package/web/lini_wasm_bg.wasm","sha256":"e42530f8cffe6b37171f80fe809829528696ab05bb076601b2efed2418941180"},
+    {"name":"LICENSE","path":"package/LICENSE","sha256":"271c78d507725e309182c4fa3b8af42c1d3bf2822b227dce268bf71cc2f0c6a5"}
   ]
 }
