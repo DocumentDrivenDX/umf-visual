@@ -135,7 +135,7 @@ losses remain current until that profile actually maps the omitted meaning.
 CONTRACT-087 governs separately selected metadata carriers; CONTRACT-085 governs
 their distinct catalog and ledger presentation.
 
-The current profiles Mermaid 1.2.0, DOT 0.3.0 and Lini 0.2.0 map existing visual
+The current profiles Mermaid 1.2.0, DOT 0.3.0 and Lini 0.3.0 map existing visual
 fields; the visual vocabulary remains 1.0.0. Public capability records MUST name
 the implemented adapter profile version; these numbers do not name native engines.
 

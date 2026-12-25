@@ -12,9 +12,9 @@ native constructs still carry graph, state, timeline and chart meaning.
 
 ## Scope and Boundaries
 
-Start with two explicit profiles: `umf.visual.dot.annotated/1` and
-`umf.visual.lini.annotated/1`; their initial implementation capability records
-declare mapping version 0.1.0. They target the frozen
+Three explicit profiles: `umf.visual.dot.annotated/1`,
+`umf.visual.lini.annotated/1` and `umf.visual.mermaid.annotated/1`; their initial
+implementation capability records declared mapping version 0.1.0. They target the frozen
 visual 1.0.0 model first. Both model versions are registered on merged main:
 1.0.0 remains default; generated 1.1.0 is explicit opt-in. A profile must declare
 1.1.0 support before claiming stable field IDs/exact multiplicities; neither
@@ -117,24 +117,19 @@ interface ProjectionCoverage {
   representation:'native-concept'|'profile-annotation';
   native:NativeLocator[];
 }
-interface AnnotationReadback {
-  entries:AnnotationEntry[];
-  carriers:Record<string,NativeLocator[]>; // keyed by entry id
-  diagnostics:InterchangeDiagnostic[];
-}
 // Shared portable helpers; do not depend on native engines or facade globals.
 declare function compileAnnotations(document:Document, modelVersion:string,
-  registeredPaths:readonly string[]):AnnotationEntry[];
-// Format modules own emit/read, and must preserve all entries or refuse.
-declare function emitAnnotations(entries:readonly AnnotationEntry[]): NativeCarrierStatements;
-declare function readAnnotations(parsedNative:BoundedNativeAst): AnnotationReadback;
+  registeredPaths:readonly string[], limits?:AnnotationLimits):AnnotationEntry[];
+// Format modules own emit/read (parseAnnotated<Format>, serializeAnnotated<Format>
+// in src/interchange/<format>/annotated.ts) and must preserve all entries or refuse.
 // Root owns comparison/coverage admission; adapter claims alone are insufficient.
-declare function verifyCoverage(document:Document, parsed:AdapterParseResult,
-  readback:AnnotationReadback): ProjectionCoverage[];
+declare function verifyAnnotationReadback(expected:readonly AnnotationEntry[],
+  actual:readonly AnnotationEntry[],
+  locators:Readonly<Record<string, readonly NativeLocator[]>>): ProjectionCoverage[];
 ```
 
-`NativeCarrierStatements` and `BoundedNativeAst` are format-local, not new public
-generic ASTs. Existing result objects may add optional `profile` and `coverage`.
+Native carrier statements and parsed native structures are format-local, not new
+public generic ASTs. Existing result objects may add optional `profile` and `coverage`.
 `coverage` is recomputed from admitted source/output, never trusted from caller
 receipts. Add `annotation` identity kind only through the reviewed shared types;
 do not disguise property carriers as semantic nodes, messages or groups.
