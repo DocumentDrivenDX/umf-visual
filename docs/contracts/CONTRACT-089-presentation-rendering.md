@@ -24,11 +24,13 @@ This is not solved.
 `compilePresentation` draws the kind/form pairs qualified in the sections below:
 flow network (including grouped dependency views), pipeline, zoned and lanes;
 structure stack, entities, tree and nested; sequence lifelines and ladder; state
-machine and lifecycle; timeline history, milestones and roadmap (roadmap on the
-Lini backend only); comparison quadrant, before-after and matrix; metric meter,
-stat, bar and line. `flow/architecture` is drawn by `renderArchitectureSvg` and
-`renderArchitectureHtml` instead. Every other form MUST refuse with
-`PRESENTATION_FORM` until implemented. Ordered stack membership and directed dependencies remain separate
+machine and lifecycle; timeline history, milestones and roadmap; comparison
+quadrant, before-after and matrix; metric meter, stat, bar and line. The
+qualification in `src/presentation/compile.ts` is the authority for this list.
+A pair whose section qualifies only the Lini backend refuses other backends with
+`PRESENTATION_BACKEND_SUBSET`. `flow/architecture` is drawn by
+`renderArchitectureSvg` and `renderArchitectureHtml` instead. Every other form
+MUST refuse with `PRESENTATION_FORM` until implemented. Ordered stack membership and directed dependencies remain separate
 authored views; the renderer MUST NOT invent arrows in a structure stack.
 
 ## Normative Surface
