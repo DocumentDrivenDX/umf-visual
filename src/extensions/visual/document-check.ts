@@ -82,6 +82,29 @@ function cyclePointer(input: unknown): string | undefined {
   return visit(input, '');
 }
 
+const NUMBER_MESSAGE = 'Number outside the core interoperable numeric profile';
+
+function outsideNumberProfile(value: number): boolean {
+  return !Number.isFinite(value) || Object.is(value, -0) || (Number.isInteger(value) && !Number.isSafeInteger(value));
+}
+
+function numberPointer(value: unknown, path: string): string | undefined {
+  if (typeof value === 'number') return outsideNumberProfile(value) ? path : undefined;
+  if (value === null || typeof value !== 'object') return undefined;
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index++) {
+      const found = numberPointer(value[index], path + '/' + index);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  for (const key of Object.keys(value)) {
+    const found = numberPointer((value as Record<string, unknown>)[key], path + '/' + pointer(key));
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 export function admissionDiagnostic(error: unknown): Validation | undefined {
   const failure = failureOf(error);
   if (!failure) return undefined;
@@ -95,8 +118,8 @@ export function admissionDiagnostic(error: unknown): Validation | undefined {
 /** Run the public JSON copy before native validation. A returned validation is a refusal. */
 export function admitDocument(document: unknown): Validation | undefined {
   try {
-    copyJson(document);
-    return undefined;
+    const path = numberPointer(copyJson(document), '');
+    return path === undefined ? undefined : located('NUMBER', path, NUMBER_MESSAGE);
   } catch (error) {
     const failure = failureOf(error);
     if (failure?.code === 'RESOURCE_LIMIT') {

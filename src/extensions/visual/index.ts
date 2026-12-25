@@ -475,11 +475,11 @@ export function createVisualDocument(visual:Visual,id='visual:'+visual.id,versio
 export function getVisual(doc:Document):Visual{requireProfile(doc);return copyJson(doc.extensions![VISUAL_EXTENSION]!) as unknown as Visual;}
 export function editVisual(doc:Document,update:(visual:Visual)=>Visual):Document{
  requireProfile(doc);
- const initial=validateDocument(doc,registryFor(doc.vocabularies[VISUAL_EXTENSION]?.version));
+ const initial=admitDocument(doc)??validateDocument(doc,registryFor(doc.vocabularies[VISUAL_EXTENSION]?.version));
  if(!initial.valid||!initial.complete)throw new UmfError('UNSAFE_EDIT','All present semantics must be validated before editing');
  const result=copyJson(doc) as unknown as Document;
  result.extensions![VISUAL_EXTENSION]=copyJson(update(getVisual(doc)) as unknown as Json);
- const checked=validateDocument(result,registryFor(result.vocabularies[VISUAL_EXTENSION]?.version));
+ const checked=admitDocument(result)??validateDocument(result,registryFor(result.vocabularies[VISUAL_EXTENSION]?.version));
  if(!checked.valid||!checked.complete)throw new UmfError('INVALID_EDIT',JSON.stringify(checked.diagnostics));
  return result;
 }
