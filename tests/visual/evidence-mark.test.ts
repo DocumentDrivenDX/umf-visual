@@ -1,18 +1,29 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {expect,test} from 'bun:test';
-import {createVisualDocument,getVisual,readVisualDocument} from '../../src/extensions/visual';
+import {createVisualDocument,getVisual,inspectVisual,readVisualDocument} from '../../src/extensions/visual';
 import watershed from '../../fixtures/visual/architecture/watershed-monitoring.json';
 
 const visual=getVisual(readVisualDocument(JSON.stringify(watershed),'json'));
-const withMark=(mark:string)=>({...visual,evidenceStates:visual.evidenceStates!.map((state,i)=>i===0?{...state,mark}:state)});
+const versions=['1.7.0','1.8.0'] as const;
+const path='/extensions/umf.visual/evidenceStates/0/mark';
+const inspectMark=(version:typeof versions[number],mark:string)=>{
+ const document=createVisualDocument(visual,'test:mark',version) as any;
+ document.extensions['umf.visual'].evidenceStates[0].mark=mark;
+ return inspectVisual(document);
+};
+const refusal=(code:string)=>expect.arrayContaining([expect.objectContaining({code,path,severity:'error'})]);
 
 // CONTRACT-083
-test('an evidence mark of eight characters is accepted and nine is refused',()=>{
- expect(()=>createVisualDocument(withMark('12345678'),'test:mark-8','1.7.0')).not.toThrow();
- expect(()=>createVisualDocument(withMark('123456789'),'test:mark-9','1.7.0')).toThrow('/evidenceStates/0/mark');
-});
+for(const version of versions){
+ test(`${version}: an evidence mark of eight code points is accepted and nine is refused`,()=>{
+  expect(inspectMark(version,'12345678')).toMatchObject({valid:true});
+  expect(inspectMark(version,'\u{1F600}'.repeat(8))).toMatchObject({valid:true});
+  expect(inspectMark(version,'123456789').diagnostics).toEqual(refusal('EXTENSION_STRUCTURE'));
+  expect(inspectMark(version,'\u{1F600}'.repeat(9)).diagnostics).toEqual(refusal('EXTENSION_STRUCTURE'));
+ });
 
-test('an empty or blank evidence mark is refused',()=>{
- expect(()=>createVisualDocument(withMark(''),'test:mark-empty','1.7.0')).toThrow('/evidenceStates/0/mark');
- expect(()=>createVisualDocument(withMark('  '),'test:mark-blank','1.7.0')).toThrow('An evidence state needs a visible mark');
-});
+ test(`${version}: an empty or blank evidence mark is refused`,()=>{
+  expect(inspectMark(version,'').diagnostics).toEqual(refusal('EXTENSION_STRUCTURE'));
+  expect(inspectMark(version,'  ').diagnostics).toEqual(refusal('VISUAL_FORM_RULE'));
+ });
+}
