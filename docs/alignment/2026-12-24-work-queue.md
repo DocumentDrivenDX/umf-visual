@@ -137,8 +137,10 @@ CI, updates a stale pin, or adds tests for specified behaviour, and needs no own
 | N2 | CONTRACT-084 names `SUBSET` for an unsupported node count, but the validator refuses 0 or 16 nodes first with `VISUAL_INVALID`; the `SUBSET` size path in `planMiroExport` is unreachable | PR #57 |
 | N3 | CONTRACT-084 error table still omits `EXPORT_ID` | `src/adapters/miro/web-sdk.ts:58` |
 | N4 | `LINI_STATIC` is reachable only through the browser renderer; it needs a Playwright test | PR #55 |
+| N5 | Mermaid export accepts a valid 16-node 1.1.0 network that DOT and Lini refuse; CONTRACT-086:247 lists more than 15 nodes as an error | PR #62; `fixtures/integrations/complex-miro/common/network-16x24.json` |
+| N6 | Bun 1.4.3 ignores `timeout` under `[test]` in `bunfig.toml`; only `--timeout` or a preload `setDefaultTimeout` work | PR #61 |
 
-Pull requests from this queue: #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 (slice 5), #58 (slice 3, blocked by N1).
+Pull requests from this queue: #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 (slice 5), #58 (slice 3, blocked by N1), #60 (slice 6), #61 (slice 12), #62 (slice 8), #63 (slice 9).
 
 ## Owner questions
 
@@ -167,5 +169,8 @@ Pull requests from this queue: #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 
   `NaN` cannot survive JSON, and keep this package on 0.10.19 until it is fixed.
 - **Q11.** For N2, should CONTRACT-084 name `VISUAL_INVALID` for node counts outside 1 to 15, or should the adapter
   report `SUBSET`? Recommendation: change the contract and delete the unreachable check.
+- **Q12.** For N5, should Mermaid export refuse more than 15 nodes like DOT and Lini, or should CONTRACT-086 allow
+  larger 1.1.0+ graphs on Mermaid? Recommendation: allow it for 1.1.0+ in the contract, since 1.1.0 lifted the
+  vocabulary cap, and make DOT and Lini follow later.
 - **Q9.** Add a `.helix.yml` and HELIX artifacts (vision, PRD, ADRs from the decision table, test plan)?
   Recommendation: yes. Start with ADRs extracted from `docs/architecture.md` and a one-page vision.
