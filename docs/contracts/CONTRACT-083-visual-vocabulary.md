@@ -349,7 +349,7 @@ source alone MUST NOT qualify it as interpreted. Released interchange profiles
 retain their declared model-version scope until their mappings are qualified.
 
 The authored latest schema and generated shapes describe 1.8.0. Explicit
-1.0.0 through 1.7.0 schema/manifest exports point to frozen snapshots;
+1.1.0 through 1.7.0 schema/manifest exports point to frozen snapshots;
 1.8.0 has its own exports. Default authoring and unversioned schema/manifest
 exports remain 1.0.0. `upgradeVisualDocument(document)` still selects 1.1.0;
 `upgradeVisualDocument(document, '1.2.0')` explicitly selects the new model.

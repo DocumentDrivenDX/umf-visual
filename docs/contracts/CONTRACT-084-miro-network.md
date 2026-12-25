@@ -104,6 +104,7 @@ two equal observations reduce races but cannot exclude every concurrent edit.
 | Incomplete receipt or unknown semantic edit | `INCOMPLETE`, `UNSAFE_EDIT` | Recover partial writes or supply understood semantics |
 | Rich text or multiple captions | `RICH_TEXT`, `CAPTION` | Use supported plain text; original capture remains available |
 | Changing board observations | `CONCURRENT_EDIT` | Retry capture after edits settle |
+| Export ID missing, not a string, or longer than 128 characters | `EXPORT_ID` | Supply a unique export ID of 1–128 characters |
 | Export ID already recorded on the board by this profile | `EXPORT_EXISTS` | Supply a new export ID |
 | Mode other than `strict` or `report` | `MODE` | Pass `strict` or `report` |
 | SDK/checkpoint failure after export begins | `WRITE_INTERRUPTED` | Save attached receipt; investigate remote outcomes |

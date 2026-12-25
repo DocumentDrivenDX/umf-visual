@@ -238,7 +238,7 @@ explicit qualification blocker, not a successful native round trip.
 
 ## Schema Basis
 
-Inspected public `@umf/core` SDK (as pinned in `package.json`) Document/Json and the core envelope 0.10.0,
+Inspected the public Document/Json boundary of the `@umf/core` SDK pinned in `package.json`, the core envelope 0.10.0,
 frozen visual 1.0.0 schema under spec/extensions/visual/1.0.0/, and explicit
 visual 1.1.0 frozen schema under spec/extensions/visual/1.1.0/ (the root
 spec/extensions/visual/schema.json is the latest, 1.8.0). Reuse those semantic
