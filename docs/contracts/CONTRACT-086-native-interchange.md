@@ -267,8 +267,8 @@ if (imported.ok && imported.document) {
 
 ## Schema Basis
 
-Inspected and reused `umf.visual` 1.0.0 and released `@umf/core` 0.5.7's public
-Document/validation/copying boundary. Core's generic elements do not encode a
+Inspected and reused `umf.visual` 1.0.0 and the public
+Document/validation/copying boundary of the `@umf/core` SDK pinned in `package.json`. Core's generic elements do not encode a
 picture's nodes, fields and links with this visual vocabulary's exact semantics;
 no new core/domain model is introduced. The local structured addition is the
 operation result, identity map and retained native companion, whose TypeScript

@@ -33,7 +33,7 @@ example counts. Its gallery leads with one example for every declared form. CAT-
 on the primary homepage; the complete reference and conformance interface lives
 at `evidence.html`. Existing example/profile links retain their intent there.
 
-The primary schema reference currently exposes explicit latest version 1.1.0;
+The primary schema reference currently exposes explicit latest version 1.8.0;
 the original example documents and public default aliases remain frozen 1.0.0.
 The UI must show that distinction. Generating latest TypeScript shapes does not
 upgrade example documents or establish a native profile's 1.1.0 interpretation.

@@ -10,7 +10,7 @@ This contract implements the owner's 2026-10-29 round-trip request.
 ## Scope and Boundaries
 
 Profile `umf.visual.miro.network/1` targets Web SDK v2, `umf.visual` 1.0.0,
-core envelope 0.10.0 and released core SDK 0.5.7. It accepts 1–15 nodes in
+core envelope 0.10.0 and the `@umf/core` SDK pinned in `package.json`. It accepts 1–15 nodes in
 `flow/network`, with no nonempty groups. It does not infer arbitrary boards,
 adopt item creation/deletion, synchronize continuously or reconstruct native
 boards. Unsupported topology changes MUST refuse, not discard items.
@@ -104,6 +104,8 @@ two equal observations reduce races but cannot exclude every concurrent edit.
 | Incomplete receipt or unknown semantic edit | `INCOMPLETE`, `UNSAFE_EDIT` | Recover partial writes or supply understood semantics |
 | Rich text or multiple captions | `RICH_TEXT`, `CAPTION` | Use supported plain text; original capture remains available |
 | Changing board observations | `CONCURRENT_EDIT` | Retry capture after edits settle |
+| Export ID already recorded on the board by this profile | `EXPORT_EXISTS` | Supply a new export ID |
+| Mode other than `strict` or `report` | `MODE` | Pass `strict` or `report` |
 | SDK/checkpoint failure after export begins | `WRITE_INTERRUPTED` | Save attached receipt; investigate remote outcomes |
 | Malformed companion/capture/non-JSON values | `BUNDLE`, `CAPTURE`, `JSON`, `LIMIT` | Reject input without side effects |
 
