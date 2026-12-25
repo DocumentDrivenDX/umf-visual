@@ -71,8 +71,8 @@ support desk's reply drafter: its architecture model, migrations, CI workflows, 
 and estate) that stands in for the inventory's pilot system (source path and digest recorded).
 Rows whose target is "embed X" reuse X and have no document of their own; rows that stay
 tables have none. `forms/`: one document per form the inventory does not exercise. Both sets
-are built by `~/Documents/visuals/build-umf-visual-fixtures.py` (outside this repository,
-because it reads the HELIX checkout) and checked in as data.
+are built by a maintainer's fixture build script kept outside this repository (it reads the
+HELIX checkout) and checked in as data.
 
 ## API/Interface Design
 
