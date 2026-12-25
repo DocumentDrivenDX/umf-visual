@@ -128,16 +128,22 @@ CI, updates a stale pin, or adds tests for specified behaviour, and needs no own
 | 21 | Mermaid 13 | B5 | native evidence and catalog rebuilt | M | Opus | Q5 | `package.json`, catalog | needs decision |
 | 22 | Pin Lini runtime to immutable URLs | B8 | `fetch:lini` | S | Sonnet | Q6 | `spec/interchange/lini-runtime.json` | needs decision |
 | 23 | Node on WASM core; HELIX artifacts (vision, PRD, ADRs, test plan) | T1, T2, missing artifacts | – | L | Opus | Q1, Q7 | – | needs decision |
+| 24 | Remove personal home-directory paths: `docs/design/TD-093-visual-vocabulary.md:74` (a home-directory build script) and `fixtures/visual/sources/helix/ADR-002-tracker-write-safety-model.md:91-92` (absolute home paths). The fixture's recorded source digest must be updated with the repo's own command, never by hand | F14 | `grep` finds no home paths; fixture digests and `check:source` pass | S | Sonnet | – | TD-093, the ADR-002 fixture and its digest record | ready |
+| 25 | Miro profile model versions: CONTRACT-084:12 targets 1.0.0, but `planMiroExport` accepts any registered version. Either name the accepted versions in the contract or call `requireQualifiedInterchangeModel` in the plan | new | test for an unqualified version | S | Opus | – | `src/adapters/miro/plan.ts`, CONTRACT-084 | ready |
+| 26 | CONTRACT-084 error table: add `SDK_MODE` (`web-sdk.ts:40`), `METADATA` (`web-sdk.ts:102`) and `RECOVERY` (`recovery.ts`) | F9 | each row cited to code | S | Sonnet | PR #56 | CONTRACT-084 | ready |
+| 27 | After #61: remove the redundant 30 s overrides, the three 20 s overrides now shorter than the default (`tests/visual/vocabulary.test.ts:40,125`, `tests/catalog/full-integration-profiles.test.ts:44`), and add the SPDX header to `tests/default-timeout.ts` | B3 | suite green | S | Sonnet | #61, #58 | about 50 test files | after #61 |
+| 28 | A zero-width space passes the evidence-mark blank check (`trim()` keeps U+200B) | U6 | test | S | Sonnet | – | `src/extensions/visual/index.ts:142` | needs check against CONTRACT-083 |
+| 29 | The Miro capture cap is checked twice (`web-sdk.ts:46`, `bundle.ts:17`); keep one | U1 | Miro suites | S | Sonnet | #57 | `src/adapters/miro/*` | ready |
 
 ## Found while building
 
 | ID | Finding | Evidence |
 | --- | --- | --- |
 | N1 | `@umf/core` 0.10.24 `copyJson` admits `NaN`, `Infinity`, `-0` and unsafe integers. This is a deliberate core contract change, not a regression: core plain JSON and YAML writers still refuse non-finite numbers. Resolved in PR #58: visual admission refuses them itself with the 0.10.19 diagnostic | PR #58 |
-| N2 | CONTRACT-084 names `SUBSET` for an unsupported node count, but the validator refuses 0 or 16 nodes first with `VISUAL_INVALID`; the `SUBSET` size path in `planMiroExport` is unreachable | PR #57 |
+| N2 | Withdrawn. At 1.1.0 and later a valid 16-node network reaches `SUBSET` in `planMiroExport`; `VISUAL_INVALID` covers invalid documents (1.0.0 at 16 nodes, 0 nodes). Both codes are right. PR #57 now tests `SUBSET` at 1.1.0 and 1.8.0 | PR #57 |
 | N3 | CONTRACT-084 error table still omits `EXPORT_ID` | `src/adapters/miro/web-sdk.ts:58` |
 | N4 | `LINI_STATIC` is reachable only through the browser renderer; it needs a Playwright test | PR #55 |
-| N5 | Mermaid export accepts a valid 16-node 1.1.0 network that DOT and Lini refuse; CONTRACT-086:247 lists more than 15 nodes as an error | PR #62; `fixtures/integrations/complex-miro/common/network-16x24.json` |
+| N5 | Mermaid export accepted a valid 16-node 1.1.0 network that DOT and Lini refuse, against CONTRACT-086:108,247 and its own importer. The contract is right: fixed in PR #64 (`MERMAID_SIZE`) | PR #64 |
 | N6 | Bun 1.4.3 ignores `timeout` under `[test]` in `bunfig.toml`; only `--timeout` or a preload `setDefaultTimeout` work | PR #61 |
 
 Pull requests from this queue: #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 (slice 5), #58 (slice 3, blocked by N1), #60 (slice 6), #61 (slice 12), #62 (slice 8), #63 (slice 9).
@@ -165,10 +171,7 @@ Pull requests from this queue: #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 
 - **Q8.** Delete the 30 merged or abandoned remote branches? Recommendation: yes for the 8 fully merged ones; review
   the codex spike branches first.
 - **Q10.** Answered, not an owner question: the core change is deliberate. Visual admission keeps refusing these numbers (PR #58).
-- **Q11.** For N2, should CONTRACT-084 name `VISUAL_INVALID` for node counts outside 1 to 15, or should the adapter
-  report `SUBSET`? Recommendation: change the contract and delete the unreachable check.
-- **Q12.** For N5, should Mermaid export refuse more than 15 nodes like DOT and Lini, or should CONTRACT-086 allow
-  larger 1.1.0+ graphs on Mermaid? Recommendation: allow it for 1.1.0+ in the contract, since 1.1.0 lifted the
-  vocabulary cap, and make DOT and Lini follow later.
+- **Q11.** Answered, not an owner question: keep both codes and the check (see N2).
+- **Q12.** Answered, not an owner question: the contract holds; Mermaid export now refuses more than 15 nodes (PR #64).
 - **Q9.** Add a `.helix.yml` and HELIX artifacts (vision, PRD, ADRs from the decision table, test plan)?
   Recommendation: yes. Start with ADRs extracted from `docs/architecture.md` and a one-page vision.
