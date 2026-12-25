@@ -167,3 +167,18 @@ test('input mutation during SDK reads cannot overwrite a newer source', async ()
   board.get = async () => {if (++reads === 2) (source.extensions!['umf.visual'] as any).question = 'Changed locally'; return get();};
   await expect(importMiroVisual(board, bundle, source)).rejects.toMatchObject({code: 'STALE_SOURCE'});
 });
+
+test('planning and reconciling refuse getters without calling them', async () => {
+  const {board, source, bundle} = await fixture(), capture = await captureMiroBoard(board);
+  let calls = 0;
+  const withGetter = (select: (value: any) => any, key: string) => {
+    const copy = structuredClone(source), owner = select(copy), value = owner[key];
+    Object.defineProperty(owner, key, {enumerable: true, get() {calls++; return value;}});
+    return copy;
+  };
+  for (const refused of [withGetter(value => value, 'umf'), withGetter(value => value.extensions['umf.visual'].nodes, '0')]) {
+    expect(() => planMiroExport(refused)).toThrow(expect.objectContaining({code: 'JSON'}));
+    expect(() => reconcileMiroVisual(bundle, refused, capture)).toThrow(expect.objectContaining({code: 'JSON'}));
+  }
+  expect(calls).toBe(0);
+});
