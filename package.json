@@ -104,7 +104,7 @@
     "build:reviews": "bun scripts/reviews/build.ts"
   },
   "dependencies": {
-    "@umf/core": "npm:@documentdrivendx/umf-core@0.10.19",
+    "@umf/core": "npm:@documentdrivendx/umf-core@0.10.24",
     "fflate": "0.8.2",
     "saxes": "6.0.0"
   },

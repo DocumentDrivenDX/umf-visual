@@ -105,7 +105,7 @@ const PREVIOUS_WORDING: Record<string, string> = {
 test('every content code from the 0.10.19 admission step has a diagnostic', () => {
   const root = new URL('../../node_modules/@umf/core/', import.meta.url);
   const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8')) as {version: string};
-  expect(pkg.version).toBe('0.10.19');
+  expect(pkg.version).toBe('0.10.24');
   const source = readFileSync(new URL('dist/runtime/node/src/wire.js', root), 'utf8');
   const start = source.indexOf('function objectKeys');
   const end = source.indexOf('export function encodeWire');
