@@ -1,0 +1,155 @@
+# Alignment and work queue, 2026-12-24
+
+Baseline: `main` at 2584c50. Mode: HELIX `align`, desired state against implementation.
+
+## Governing artifacts
+
+The repository has no HELIX marker (`.helix.yml`) and no `docs/helix/` tree. Desired state was read from what
+exists: README, ROADMAP, CHANGELOG, `docs/architecture.md`, CONTRACT-083 to CONTRACT-090, SD-094, SD-095,
+TD-093 to TD-096, `docs/releasing.md`, `docs/editable-integrations.md`, `docs/excalidraw.md`, UPSTREAM.json.
+
+Missing governing artifacts: a product vision, a PRD, feature specifications (FEAT-035 is cited by
+`docs/architecture.md` but lives in the UMF repository, not here), ADRs (decisions live as a table in
+`docs/architecture.md`), a test plan, and a technical design for the presentation renderer (`src/presentation`;
+CONTRACT-089 is its only document) and for the 1.8.0 `feedback` field.
+
+In flight at the time of writing: PR #53 (refuse getters in visual and Miro input; touches
+`src/extensions/visual/document-check.ts`, `src/adapters/miro/{json,editable/json}.ts`, `tests/miro/roundtrip.test.ts`,
+`tests/miro-editable/adapter.test.ts`, `tests/visual/admission.test.ts`). The queue avoids those files.
+
+## Summary
+
+1. CI is green on `main` and nightly. Two nightly failures in the last 15 runs: an image apt source returned 403
+   (2026-12-13), and a since-fixed form count (2026-12-10).
+2. The contracts are behind the code, not the reverse. Version facts (latest vocabulary 1.1.0 vs 1.8.0, 22 vs 23
+   forms, core SDK 0.5.7 vs 0.10.19) and the "full profiles not implemented" status are stale.
+3. Several specified limits and error codes have no test: the Miro capture bounds, the Excalidraw profile limits,
+   architecture width, `LINI_STATIC`, the Slides error codes and the host resource ceilings.
+4. Pins are stale: `@umf/core` 0.10.19 against 0.10.24, plus Mermaid 13 (major), Playwright, bun 1.5 and the
+   GitHub Actions on deprecated Node 20.
+5. The stack decision that TypeScript reaches the Rust core through WebAssembly does not hold on Node and Bun
+   here: `@umf/core` loads a native addon there, and the visual vocabulary itself is TypeScript, not Rust.
+
+## Findings
+
+Classes: INCOMPLETE (spec ahead of code), DIVERGENT (they disagree), STALE (document behind code),
+UNTESTED (specified, implemented, no test), BROKEN (CI or tooling), TENSION (conflicts with a stack decision).
+
+### Specs behind the code
+
+| ID | Finding | Class | Evidence |
+| --- | --- | --- | --- |
+| F1 | CONTRACT-083 says latest is 1.1.0 and read/create accept 1.0.0–1.4.0; code is 1.8.0 | STALE | CONTRACT-083:259-284; `src/extensions/visual/index.ts:17` |
+| F2 | CONTRACT-083 says fixtures cover 22 forms; the language has 23 | STALE | CONTRACT-083:313; `tests/visual/vocabulary.test.ts:37` |
+| F3 | CONTRACT-084, 086, 088 cite core SDK 0.5.7 | STALE | CONTRACT-084:13, 086:270, 088:241; `package.json` |
+| F4 | CONTRACT-086 calls the `.full/1` profiles "not implemented"; they ship with tests and a nightly native check | DIVERGENT | CONTRACT-086:31-35; `src/interchange/index.ts:22`; `tests/interchange/*full*` |
+| F5 | CONTRACT-086 says Lini adapter 0.2.0; code is 0.3.0 | STALE | CONTRACT-086:138; `src/interchange/lini/index.ts:8` |
+| F6 | CONTRACT-085 and 088 point the latest schema at 1.1.0 | STALE | CONTRACT-085:3,36-39; 088:241-244 |
+| F7 | CONTRACT-089 scope says only three forms have views and others "MUST refuse"; later sections and code qualify many more | DIVERGENT | CONTRACT-089:24-27 vs 430-830; `src/presentation/compile.ts:132` |
+| F8 | CONTRACT-087 declares `emitAnnotations`, `readAnnotations`, `verifyCoverage` seams that do not exist, says two profiles (three exist), cites TD-094 for the wrong subject | DIVERGENT | CONTRACT-087:15,126-133,341 |
+| F9 | CONTRACT-084 error table omits `EXPORT_EXISTS` and `MODE` | STALE | `src/adapters/miro/web-sdk.ts:62`, `plan.ts:8` |
+| F10 | CONTRACT-089 omits the public `buildArchitecturePptx` and `architecturePptxPayload` exports | STALE | `src/presentation/index.ts:7` |
+| F11 | ROADMAP says npm publishing "needs a decision"; 0.12.1 publishes through `publish-npm.yml` | STALE | ROADMAP.md:3; `docs/releasing.md` |
+| F12 | TD-093 cites `test:schemas` and `scripts/acceptance-traceability.ts`, neither exists | STALE | TD-093:79 |
+| F13 | `docs/architecture.md` cites a `docs/helix/00-discover/` path not in the tree | STALE | `docs/architecture.md:168` |
+| F14 | Person and agent names in governed docs instead of roles | STALE | `docs/architecture.md:193`; CONTRACT-087:88,393; 088:27 |
+| F15 | UPSTREAM.json `vocabularyVersion` 1.0.0 and `knownIssues` predate 1.1.0–1.8.0; it ships in the tarball | STALE | UPSTREAM.json |
+| F16 | README carries release-note prose ("since this version", "step back from 0.11.0", 47 MB engine) as current state | STALE | README.md:60-63 |
+| F17 | `docs/editable-integrations.md` says the host adapters accept 1.0.0 and 1.1.0 only; not reconfirmed against 1.8.0 | STALE (unverified) | `docs/editable-integrations.md:9-26` |
+| F18 | TD-096 has no files or tests section; 1.8.0 `feedback` has no design at all | INCOMPLETE | TD-096; CONTRACT-083:467 |
+
+### Specified and untested
+
+| ID | Finding | Evidence |
+| --- | --- | --- |
+| U1 | Miro capture and companion bounds and codes `SUBSET`, `INCOMPLETE`, `BUNDLE`, `CAPTURE`, `LIMIT`, `EXPORT_ID` | CONTRACT-084:79-108; `src/adapters/miro/{web-sdk,bundle,json,reconcile}.ts` |
+| U2 | Excalidraw limits: 1,024-unit text, CR/TAB, 64 nodes/256 edges, 4,096 elements, 8 MiB | CONTRACT-090:7-10,40-41; `src/adapters/excalidraw/profile.ts` |
+| U3 | `PRESENTATION_ARCHITECTURE_WIDTH` and `LINI_STATIC` | CONTRACT-089:844-869; `architecture-svg.ts:133`; `renderers/lini.ts:163` |
+| U4 | Slides refusals assert messages, not codes; `INPUT` never asserted | CONTRACT-088:184-193; `tests/google-slides/adapter.test.ts:89-143` |
+| U5 | Host resource ceilings tested for PowerPoint only | CONTRACT-088:19-24; `src/adapters/{google-slides,miro/editable}/plan.ts` |
+| U6 | Evidence-state `mark` length 8 has no negative test | CONTRACT-083:217-224; schema `maxLength: 8` |
+| U7 | 15-node cap tested for DOT only, not Mermaid or Lini | CONTRACT-086:108,247; `tests/interchange/dot.test.ts:147` |
+| U8 | Architecture `hide`, `details`, `internals` URL parameters untested | CONTRACT-089:954-956; `architecture-html.ts:537-544` |
+| U9 | Catalog "Qualified annotation profile" label untested | CONTRACT-085:119,367 |
+| U10 | README quickstart runs only at release time; other README snippets never run | `.github/run_quickstart.mjs`; `release.yml` |
+
+### Broken, stale or drifted tooling
+
+| ID | Finding | Evidence |
+| --- | --- | --- |
+| B1 | `apt-get update` fails when the runner image's Microsoft apt source returns 403 | nightly run 49148329996; `ci.yml:31,62`, `pages.yml:21`, `release.yml:34` |
+| B2 | `check:comments` is a stated contract in AGENTS.md but no workflow runs it, and `uv` is not installed in CI | `.github/workflows/*`; `package.json` |
+| B3 | Default 5 s test timeout: slow tests time out under load; per-test overrides scattered | PR #53 notes; `bunfig.toml`; local run on `main`: 941 pass, 36 fail, all Playwright closures or timeouts |
+| B4 | `@umf/core` 0.10.19, upstream 0.10.24 | `package.json`; UMF releases |
+| B5 | Mermaid 12.2.0 vs 13.0.0 (major; changes native evidence) | `package.json` |
+| B6 | Playwright 1.63 vs 1.66, fflate 0.8.2 vs 0.8.4, TypeScript 7.0.2 vs 7.1.2, bun 1.4.3 vs 1.5.0 (4 places) | `package.json`, workflows |
+| B7 | Actions on Node 20 majors (checkout, setup-node, upload-artifact v4) emit deprecation warnings | run logs |
+| B8 | Lini runtime fetched from mutable URLs (`lini.rs/assets`, `raw.githubusercontent.com/.../main/LICENSE`); hash-checked, so an upstream edit breaks CI loudly | `spec/interchange/lini-runtime.json` |
+| B9 | Many checks run only nightly (`test:native:*`, `test:site*`, `build:catalog`, `build:site`, five cohort scripts) | `ci.yml` |
+| B10 | `publish-npm.yml` has never run; first publish and trusted-publisher setup are owner steps | `docs/releasing.md` |
+| B11 | 30 remote branches merged or abandoned (codex spikes, old release branches) | `git branch -r` |
+
+### Tensions with stack decisions
+
+| ID | Finding | Evidence |
+| --- | --- | --- |
+| T1 | Node and Bun load a native addon of `@umf/core`, not WebAssembly; Windows and Intel Macs fail at import. Upstream also ships `@umf/core/runtime/wasm` with a Node entry, unused here | `node_modules/@umf/core/package.json`; README.md:26-40 |
+| T2 | The visual vocabulary (validation, interchange, presentation) is TypeScript. If visual semantics belong in the shared Rust core, this library is a parallel code base for anything Python or Go would need | `src/extensions/visual`, `src/interchange` |
+| T3 | `src/renderers/lini` executes a WASM runtime inside the library. It is opt-in and browser-only, which fits "execution belongs to the host" loosely; no document states the rule | `src/renderers/lini.ts`; `docs/architecture.md:46` |
+| T4 | Browser bundle loads the full 47 MB core engine; README names a document-only engine as the planned fix | README.md:62 |
+
+## Queue
+
+Ranked. Size S under a day, M one to two days. "Ready" means it closes a gap against an accepted document, fixes
+CI, updates a stale pin, or adds tests for specified behaviour, and needs no owner decision.
+
+| # | Slice | Closes | Proof | Size | Model | Depends | Files | Ready |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Sync contract version facts | F1–F3, F6, F9 | docs only; `check:source`, typecheck, CI | S | Sonnet | – | `docs/contracts/CONTRACT-08{3,4,5,6,8}*.md` | building |
+| 2 | Stale roadmap and design refs; roles not names | F11–F14 | grep shows no names; CI | S | Sonnet | – | `ROADMAP.md`, `docs/architecture.md`, TD-093, CONTRACT-087, CONTRACT-088 | building |
+| 3 | Update `@umf/core` to 0.10.24 | B4 | full suite, `test:native`, `test:package`, CI | S | Sonnet | – | `package.json`, `bun.lock`, README, `docs/architecture.md`, UPSTREAM.json `sdk`, CHANGELOG | building |
+| 4 | Excalidraw limits, architecture width, `LINI_STATIC` tests | U2, U3 | each test fails with its check removed | S | Sonnet | – | `tests/excalidraw/*`, `tests/presentation/*`, `tests/renderers/*` | building |
+| 5 | Miro capture and companion limit tests | U1 | each test fails with its check removed | M | Sonnet | – (new file, avoids PR #53) | `tests/miro/limits.test.ts` | building |
+| 6 | Harden apt in CI: drop the unused Microsoft source or retry | B1 | green nightly; a step that survives a 403 source | S | Sonnet | – | `.github/workflows/{ci,pages,release}.yml` | ready |
+| 7 | Slides code assertions and Slides/editable-Miro resource ceilings | U4, U5 | tests assert `.code` | M | Sonnet | after PR #53 for `tests/miro-editable` | `tests/google-slides/*`, `tests/miro-editable/limits.test.ts` | ready |
+| 8 | Small vocabulary and interchange gaps: mark length, 15-node cap for Mermaid and Lini | U6, U7 | new tests | S | Sonnet | – | `tests/visual/*`, `tests/interchange/{mermaid,lini}*.test.ts` | ready |
+| 9 | Contract clean-up that needs judgment: 089 scope paragraph, 087 seam names, 089 PPTX exports, Lini 0.3.0 | F5, F7, F8, F10 | docs; each claim cited to code | S | Opus | 1 | CONTRACT-087, CONTRACT-089, CONTRACT-086:138 | ready |
+| 10 | Bump GitHub Actions to Node 24 majors | B7 | CI green, no deprecation warning | S | Sonnet | 6 (same files) | `.github/workflows/*` | ready |
+| 11 | Safe dependency bumps: Playwright, fflate, TypeScript 7.1 | B6 | full suite, site tests, CI | S | Sonnet | 3 (lockfile) | `package.json`, `bun.lock` | ready |
+| 12 | One test timeout in `bunfig.toml`; remove redundant per-test overrides | B3 | full suite on a loaded host | S | Sonnet | – | `bunfig.toml`, a few tests | ready |
+| 13 | Run the README quickstart in the `fast` job | U10 | CI step | S | Sonnet | 6 | `.github/workflows/ci.yml` | ready |
+| 14 | Architecture URL parameter browser test; catalog label assertion | U8, U9 | browser tests | M | Sonnet | – | `tests/presentation/architecture-followups.test.ts`, `tests/catalog/profile-ui.test.ts` | ready |
+| 15 | UPSTREAM.json as extraction provenance; README release prose into CHANGELOG | F15, F16 | docs | S | Sonnet | 3 | UPSTREAM.json, README, CHANGELOG | ready |
+| 16 | Re-check editable adapters' accepted versions and fix the doc | F17 | test or doc | S | Sonnet | – | `docs/editable-integrations.md` | ready |
+| 17 | TD for presentation; TD-096 files and tests; TD for `feedback` | F18 | docs | M | Opus | 1 | `docs/design/*` | ready |
+| 18 | Run `check:comments` in CI | B2 | PR step | S | Sonnet | Q3 | `.github/workflows/ci.yml` | needs decision |
+| 19 | CONTRACT-086 full-profile status | F4 | doc reflects nightly evidence | S | Opus | Q2 | CONTRACT-086 | needs decision |
+| 20 | Move cheap nightly checks to the PR job | B9 | CI time | M | Sonnet | Q4 | `ci.yml` | needs decision |
+| 21 | Mermaid 13 | B5 | native evidence and catalog rebuilt | M | Opus | Q5 | `package.json`, catalog | needs decision |
+| 22 | Pin Lini runtime to immutable URLs | B8 | `fetch:lini` | S | Sonnet | Q6 | `spec/interchange/lini-runtime.json` | needs decision |
+| 23 | Node on WASM core; HELIX artifacts (vision, PRD, ADRs, test plan) | T1, T2, missing artifacts | – | L | Opus | Q1, Q7 | – | needs decision |
+
+## Owner questions
+
+- **Q1.** Node and Bun load `@umf/core` as a native addon, not WebAssembly, so Windows and Intel Macs cannot import
+  this package. Should this library switch to `@umf/core/runtime/wasm` on Node (or ask UMF to make WASM the Node
+  default)? Recommendation: yes, ask UMF to make WASM the default Node entry, so this repository keeps one import
+  path.
+- **Q2.** CONTRACT-086 says the `.full/1` profiles are not implemented until evidence qualifies them. They ship,
+  and the nightly native check exercises them. Do you accept the nightly evidence as qualification? Recommendation:
+  yes. Mark them implemented with the nightly job named as the evidence.
+- **Q3.** Should `check:comments` gate pull requests in CI (adds `uv` to the job)? Recommendation: yes, PR-only and
+  diff-scoped, as AGENTS.md already states it.
+- **Q4.** Should `build:catalog` and `test:site` move from nightly to the PR job, adding about 3 to 5 minutes?
+  Recommendation: yes for those two; keep the native cohorts nightly.
+- **Q5.** Take Mermaid 13? It changes native evidence and catalog output. Recommendation: yes, as one dedicated
+  slice after the current batch merges.
+- **Q6.** Lini assets come from mutable URLs, guarded by hashes. Should the repository vendor them, or point at an
+  immutable release? Recommendation: point at a tagged release or commit; do not vendor.
+- **Q7.** Should the visual vocabulary eventually move into the shared Rust core, so Python and Go get it too, or
+  is TypeScript-only the intended scope of this library? Recommendation: decide before any Python or Go consumer
+  needs visuals. Until then, state in `docs/architecture.md` that the scope is TypeScript-only.
+- **Q8.** Delete the 30 merged or abandoned remote branches? Recommendation: yes for the 8 fully merged ones; review
+  the codex spike branches first.
+- **Q9.** Add a `.helix.yml` and HELIX artifacts (vision, PRD, ADRs from the decision table, test plan)?
+  Recommendation: yes. Start with ADRs extracted from `docs/architecture.md` and a one-page vision.
