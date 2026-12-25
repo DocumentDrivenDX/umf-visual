@@ -31,8 +31,15 @@ must not claim all syntax of these languages or acceptance by an untested versio
 The active owner requirement is zero semantic loss for meaningful output in
 each format, not merely zero loss in one selected target. New explicit profiles
 `umf.visual.dot.full/1`, `umf.visual.mermaid.full/1` and
-`umf.visual.lini.full/1` govern this direction. These profiles are required work,
-not implemented capabilities until native/browser/readback evidence qualifies them.
+`umf.visual.lini.full/1` govern this direction. They are implemented
+(`src/interchange/full/`, `hasFullProfile` in `src/interchange/index.ts`) and qualified by
+evidence. The evidence is the nightly CI job's `bun run test:native:full` step
+(`scripts/native-full.ts`). For each of the 53 catalogue examples and the five common integration
+examples, in each format, that step exports with the full profile and refuses any loss or error
+diagnostic. It requires exact source readback, renders the output natively in Graphviz, Mermaid
+in Chromium, or the pinned Lini runtime, and checks the visible primary values and the native witness. The unit tests in
+`tests/interchange/*full*` cover the same profiles in the `fast` CI job. A format, example or
+native engine version outside that evidence is not qualified by it.
 
 Full output MUST use available native concepts and otherwise draw meaningful
 labelled primitives, relationships, groups or tables. Missing adapter support or
