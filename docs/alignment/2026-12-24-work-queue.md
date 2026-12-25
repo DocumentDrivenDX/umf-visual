@@ -133,7 +133,7 @@ CI, updates a stale pin, or adds tests for specified behaviour, and needs no own
 
 | ID | Finding | Evidence |
 | --- | --- | --- |
-| N1 | `@umf/core` 0.10.24 `copyJson` admits `NaN`, `Infinity`, `-0` and unsafe integers that 0.10.19 refused with `NUMBER`; a nested `NaN` serializes to `null`. Upstream regression; blocks slice 3 | PR #58 CI; three tests in `tests/visual`, `tests/interchange`, `tests/presentation` |
+| N1 | `@umf/core` 0.10.24 `copyJson` admits `NaN`, `Infinity`, `-0` and unsafe integers. This is a deliberate core contract change, not a regression: core plain JSON and YAML writers still refuse non-finite numbers. Resolved in PR #58: visual admission refuses them itself with the 0.10.19 diagnostic | PR #58 |
 | N2 | CONTRACT-084 names `SUBSET` for an unsupported node count, but the validator refuses 0 or 16 nodes first with `VISUAL_INVALID`; the `SUBSET` size path in `planMiroExport` is unreachable | PR #57 |
 | N3 | CONTRACT-084 error table still omits `EXPORT_ID` | `src/adapters/miro/web-sdk.ts:58` |
 | N4 | `LINI_STATIC` is reachable only through the browser renderer; it needs a Playwright test | PR #55 |
@@ -164,9 +164,7 @@ Pull requests from this queue: #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 
   needs visuals. Until then, state in `docs/architecture.md` that the scope is TypeScript-only.
 - **Q8.** Delete the 30 merged or abandoned remote branches? Recommendation: yes for the 8 fully merged ones; review
   the codex spike branches first.
-- **Q10.** The core SDK 0.10.24 admits (the 0.10.22 notes describe the number change; earlier versions not checked) non-finite numbers and `-0` (N1). Should this package refuse them
-  itself, or wait for the core to refuse them again? Recommendation: report it to the core as a regression, since
-  `NaN` cannot survive JSON, and keep this package on 0.10.19 until it is fixed.
+- **Q10.** Answered, not an owner question: the core change is deliberate. Visual admission keeps refusing these numbers (PR #58).
 - **Q11.** For N2, should CONTRACT-084 name `VISUAL_INVALID` for node counts outside 1 to 15, or should the adapter
   report `SUBSET`? Recommendation: change the contract and delete the unreachable check.
 - **Q12.** For N5, should Mermaid export refuse more than 15 nodes like DOT and Lini, or should CONTRACT-086 allow
