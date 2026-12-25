@@ -238,9 +238,10 @@ explicit qualification blocker, not a successful native round trip.
 
 ## Schema Basis
 
-Inspected public core SDK 0.5.7 Document/Json and the core envelope 0.10.0,
+Inspected the public Document/Json boundary of the `@umf/core` SDK pinned in `package.json`, the core envelope 0.10.0,
 frozen visual 1.0.0 schema under spec/extensions/visual/1.0.0/, and explicit
-visual 1.1.0 authored schema under spec/extensions/visual/. Reuse those semantic
+visual 1.1.0 frozen schema under spec/extensions/visual/1.1.0/ (the root
+spec/extensions/visual/schema.json is the latest, 1.8.0). Reuse those semantic
 authorities unchanged. Bindings/captures are adapter-owned companion data, not
 a new common visual vocabulary or an inferred graph model. Unknown document
 extensions survive through the copied source, with retained-only loss where

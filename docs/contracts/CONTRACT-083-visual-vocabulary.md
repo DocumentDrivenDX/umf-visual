@@ -258,7 +258,8 @@ metamodel's data, not the compiler.
 
 ## Released compatibility
 
-The rules above describe 1.1.0. Version 1.0.0 shipped with package v0.1.0 and remains
+The rules above describe the vocabulary as of 1.1.0, and the sections that follow add the
+concepts of 1.2.0 through 1.8.0. Version 1.0.0 shipped with package v0.1.0 and remains
 registered with its exact released schema and semantic validator. Its fifteen-node
 limit and early-year date behavior remain unchanged, and fields added in 1.1.0 are
 retained as unknown content, never interpreted under 1.0.0. Existing fixture bytes,
@@ -266,10 +267,11 @@ native import defaults and retained-source receipts remain 1.0.0.
 
 `visualPackage`, `VISUAL_VERSION`, `./schema`, `./manifest` and default creation
 continue to designate 1.0.0. `latestVisualPackage`, `LATEST_VISUAL_VERSION`,
-`./schema/1.1.0` and `./manifest/1.1.0` designate 1.1.0. Generated TypeScript shapes
-include 1.1.0 additions; runtime validation follows the document's declared version.
-`upgradeVisualDocument(document)` copies, changes the declaration to 1.1.0 and
-validates the target; it may refuse and never mutates the input. `visualDateValue`
+`./schema/1.8.0` and `./manifest/1.8.0` designate 1.8.0; 1.1.0 through 1.7.0 each keep a
+frozen `./schema/<version>` and `./manifest/<version>` export. Generated TypeScript shapes
+include the latest additions; runtime validation follows the document's declared version.
+`upgradeVisualDocument(document)` copies, changes the declaration to the target version (1.1.0 unless
+a later one is passed, up to 1.8.0) and validates the target; it may refuse and never mutates the input. `visualDateValue`
 uses the corrected date calculation; declared 1.0.0 validation uses the frozen helper.
 Native adapter subset limits and loss policies are independent of vocabulary size.
 
@@ -279,9 +281,9 @@ Native adapter subset limits and loss policies are independent of vocabulary siz
 |---|---|
 | `visualRegistry()` | Registry with structural and semantic validation |
 | `inspectVisual(document)` | `{valid, complete, diagnostics, advice}` |
-| `readVisualDocument(text, format)` | Requires declared vocabulary 1.0.0, 1.1.0, 1.2.0, 1.3.0 or 1.4.0 and a payload (`VISUAL_PROFILE`); rejects invalid visuals (`VISUAL_DOCUMENT`) |
+| `readVisualDocument(text, format)` | Requires declared vocabulary 1.0.0 through 1.8.0 and a payload (`VISUAL_PROFILE`); rejects invalid visuals (`VISUAL_DOCUMENT`) |
 | `writeVisualDocument(document, format)` | Same checks, then serializes |
-| `createVisualDocument(visual, id?, version?)` | Wraps a payload in a document (`id` defaults to `visual:<visual id>`); version defaults to frozen 1.0.0, with explicit 1.1.0/1.2.0/1.3.0/1.4.0 opt-in; rejects an invalid result |
+| `createVisualDocument(visual, id?, version?)` | Wraps a payload in a document (`id` defaults to `visual:<visual id>`); version defaults to frozen 1.0.0, with explicit opt-in to 1.1.0 through 1.8.0; rejects an invalid result |
 | `getVisual(document)` | A copy of the payload |
 | `editVisual(document, update)` | Requires complete interpretation before and after (`UNSAFE_EDIT`, `INVALID_EDIT`); input unchanged |
 | `visualForms` | The kind-to-forms table |
@@ -310,7 +312,8 @@ outside a git repository (`SOURCE_PATH_REPOSITORY`).
 `fixtures/visual/inventory/` holds one document per visuals-inventory row with a target kind,
 and `index.json` gives every inventory row a disposition: its documents, the row it embeds, or
 `table`/`reference` when no visual is drawn. `fixtures/visual/forms/` adds one document for each
-form the inventory does not exercise, so the two sets cover all 22 forms. Every document records
+form the inventory does not exercise, so the two sets cover the forms of every kind except `flow/architecture`, whose documents are in
+`fixtures/visual/architecture/` and bring the total to 23 forms. Every document records
 the source and digest it was read from, and every one is valid and complete.
 
 ### Additive visual 1.2.0 concepts
@@ -345,9 +348,9 @@ approximation, or refuse the affected mapping. A metadata appendix or retained
 source alone MUST NOT qualify it as interpreted. Released interchange profiles
 retain their declared model-version scope until their mappings are qualified.
 
-The authored latest schema and generated shapes describe 1.4.0. Explicit
-1.0.0, 1.1.0, 1.2.0 and 1.3.0 schema/manifest exports point to frozen snapshots;
-1.4.0 has its own exports. Default authoring and unversioned schema/manifest
+The authored latest schema and generated shapes describe 1.8.0. Explicit
+1.1.0 through 1.7.0 schema/manifest exports point to frozen snapshots;
+1.8.0 has its own exports. Default authoring and unversioned schema/manifest
 exports remain 1.0.0. `upgradeVisualDocument(document)` still selects 1.1.0;
 `upgradeVisualDocument(document, '1.2.0')` explicitly selects the new model.
 Downgrading through that operation MUST refuse.
