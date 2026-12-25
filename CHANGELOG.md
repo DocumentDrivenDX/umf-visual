@@ -4,6 +4,7 @@ Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA25
 tarball is published to npm; see [releasing](docs/releasing.md).
 
 ## Unreleased
+- Mermaid export refuses a flowchart or ER visual with more than 15 nodes (`MERMAID_SIZE`, no text), as DOT and Lini export and Mermaid import already did.
 - On the architecture page, a walkthrough step outside the numbering shows the default mark of its moment from CONTRACT-083 (IF NEEDED, IN THE BACKGROUND, ON FAILURE, and the rest); an authored tag still replaces it, in the step card and the inspector badge.
 - The hidden scope notice escapes the evidence-state filter label before drawing it, as the maturity menu does.
 - `inspectVisual` admits the document before it reads any field, so a property defined by a getter is refused without running the getter, for every vocabulary version.
