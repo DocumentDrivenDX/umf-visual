@@ -49,6 +49,24 @@ test('a nesting limit, a value-count limit, and an indexed accessor are located 
   expect(calls).toBe(0);
 });
 
+test('a getter on a field inspection reads is refused without being called for every vocabulary', () => {
+  for (const version of versions) {
+    for (const [container, key] of [['vocabularies', 'version'], ['extensions', 'kind']] as const) {
+      const document = createVisualDocument(visual, 'visual:admission', version);
+      const owner = document[container]!['umf.visual'] as Record<string, unknown>;
+      const value = owner[key];
+      let calls = 0;
+      Object.defineProperty(owner, key, {enumerable: true, get() { calls += 1; return value; }});
+      const found = inspectVisual(document);
+      expect(found.valid, version).toBe(false);
+      expect(found.diagnostics, version).toEqual([
+        {code: 'NON_JSON', path: `/${container}/umf.visual/${key}`, message: 'Hidden fields and accessors cannot be serialized faithfully', severity: 'error'},
+      ]);
+      expect(calls, version).toBe(0);
+    }
+  }
+}, 30_000);
+
 test('an array that is not a plain array is NON_JSON at its path', () => {
   class Boxes extends Array {}
   const boxes = new Boxes();
