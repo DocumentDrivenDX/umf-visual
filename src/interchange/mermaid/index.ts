@@ -231,6 +231,7 @@ function serializeMermaid(visual:Visual,context:{id:string;question:string}):Ada
  if(has(visual,'title')&&(typeof visual.title!=='string'||!validTitle(visual.title))){diagnostics.push(diagnostic('MERMAID_TITLE',visualPath('/title'),'Mermaid frontmatter requires a nonempty title with supported Unicode scalar values and excludes controls, carriage returns, angle brackets, and ampersands altered by rendering.',undefined,'error'));return{text:undefined,diagnostics,identityMap};}
  if(visual.kind==='sequence'&&(visual.form==='lifelines'||visual.form==='ladder'))return serializeSequence(visual,diagnostics,identityMap);
  if(visual.kind==='flow'&&(visual.form==='network'||visual.form==='pipeline')){
+  if((visual.nodes?.length??0)>15){diagnostics.push(diagnostic('MERMAID_SIZE',visualPath('/nodes'),'The visual exceeds the Mermaid profile’s 15-node bound.',undefined,'error'));return{diagnostics,identityMap};}
   const out=frontmatter(visual.title);out.push('flowchart TD');const nodes=visual.nodes??[];const nodeIds=new Set(nodes.map(n=>n.id));const nativeIds=new Map<string,string>();const used=new Set<string>();
   for(const [index,node]of nodes.entries()){let candidate=node.id==='end'?'umf_end':node.id;while(used.has(candidate))candidate='umf_'+candidate;used.add(candidate);nativeIds.set(node.id,candidate);}
   for(const [i,node]of nodes.entries()){
@@ -247,6 +248,7 @@ function serializeMermaid(visual:Visual,context:{id:string;question:string}):Ada
   return{ text:diagnostics.some(d=>d.severity==='error')?undefined:out.join('\n')+'\n',diagnostics,identityMap};
  }
  if(visual.kind==='structure'&&visual.form==='entities'){
+  if((visual.nodes?.length??0)>15){diagnostics.push(diagnostic('MERMAID_SIZE',visualPath('/nodes'),'The visual exceeds the Mermaid profile’s 15-node bound.',undefined,'error'));return{diagnostics,identityMap};}
   const nodes=visual.nodes??[], entityByNode=new Map((visual.structure?.entities??[]).map(e=>[e.node,e]));
   if(nodes.some(n=>!entityByNode.has(n.id))){diagnostics.push(diagnostic('MERMAID_ENTITY',visualPath('/structure/entities'),'Every Mermaid entity node needs a Visual entity field block.',undefined,'error'));return{diagnostics,identityMap};}
   const out=frontmatter(visual.title);out.push('erDiagram');const nativeIds=new Map(nodes.map(node=>[node.id,safeName(node.label)]));
