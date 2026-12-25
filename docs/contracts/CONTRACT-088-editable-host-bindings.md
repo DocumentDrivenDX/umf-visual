@@ -24,7 +24,7 @@ admitted capture/receipt text. Narrower host limits MUST be declared. PPTX also
 needs separate compressed/expanded ZIP, entry-count and relationship bounds.
 
 Root owns shared types/helpers, public exports, package/browser and catalog
-wiring. Luna owners implement isolated PowerPoint, Slides and Miro modules.
+wiring. Adapter owners implement isolated PowerPoint, Slides and Miro modules.
 Native I/O, authorization and credentials stay in injected hosts/runners outside
 portable source. No common vocabulary changes are authorized by this contract.
 

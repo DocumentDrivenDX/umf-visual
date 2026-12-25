@@ -165,7 +165,7 @@ model changes; no completed common-model or producer-generator claim is implied.
 
 ## Common Model, View Profiles and Application Annotations
 
-The source inventory (in git history under `docs/helix/00-discover/`)
+The source inventory (in git history under `docs/helix/00-discover/`, last present at commit `8153867`)
 finds that current 1.0.0 mixes reusable elements with architectural-communication
 choices: required question, built/placeholder/decided statuses, own/platform/
 external roles and a hard 15-node validity cap. Its seven mutually exclusive
@@ -190,7 +190,7 @@ its secondary example gallery demonstrates current mappings and their limits.
 
 ## Versioned review fixes
 
-David's #62 review fixes are introduced as `umf.visual` 1.1.0 because package
+The review fixes from UMF PR #62 are introduced as `umf.visual` 1.1.0 because package
 v0.1.0 already published the 1.0.0 contract. The released schema, manifest,
 validator and fixture bytes remain available unchanged. Both versions register
 together; default authoring/public manifest aliases retain 1.0.0. Use the third

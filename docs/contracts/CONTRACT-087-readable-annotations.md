@@ -85,7 +85,7 @@ The full-format strict gate is 159 successful zero-loss pairs, not merely 53
 selected successes. No new support is established by this contract amendment alone.
 
 Additions are owned by root; portable source types own their exact implemented
-shape. Luna helpers and native adapters use this seam:
+shape. Annotation helpers and native adapters use this seam:
 
 ```ts
 type AnnotatedProfile = 'umf.visual.dot.annotated/1'
@@ -390,7 +390,7 @@ admission; no dynamic path evaluation, native code or config execution.
 ## Verification Handoff
 
 1. Root finalizes profile/options/receipt/coverage types and path ownership.
-2. Luna annotation package owns new src/interchange/annotations/ plus unit tests.
+2. The annotation package owner owns new src/interchange/annotations/ plus unit tests.
 3. DOT and Lini owners implement their carriers and new isolated tests; root
    alone changes facade allowlists, public entry points and catalog selection.
 4. Prove ordinary native defaults and historical receipts unchanged. Add exact
@@ -401,5 +401,5 @@ admission; no dynamic path evaluation, native code or config execution.
    text/identity/order, not merely successful compilation. Then compare complete
    reconstructed documents through public APIs and serialized retained replay.
 6. No loss is cleared until per-field readback and native evidence pass. Root
-   records selected-profile strict coverage for every unchanged example; Sol
-   reviews intrinsic semantics and annotation claims separately.
+   records selected-profile strict coverage for every unchanged example; a
+   reviewer checks intrinsic semantics and annotation claims separately.
