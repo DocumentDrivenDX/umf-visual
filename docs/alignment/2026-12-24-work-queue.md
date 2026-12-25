@@ -129,6 +129,17 @@ CI, updates a stale pin, or adds tests for specified behaviour, and needs no own
 | 22 | Pin Lini runtime to immutable URLs | B8 | `fetch:lini` | S | Sonnet | Q6 | `spec/interchange/lini-runtime.json` | needs decision |
 | 23 | Node on WASM core; HELIX artifacts (vision, PRD, ADRs, test plan) | T1, T2, missing artifacts | – | L | Opus | Q1, Q7 | – | needs decision |
 
+## Found while building
+
+| ID | Finding | Evidence |
+| --- | --- | --- |
+| N1 | `@umf/core` 0.10.24 `copyJson` admits `NaN`, `Infinity`, `-0` and unsafe integers that 0.10.19 refused with `NUMBER`; a nested `NaN` serializes to `null`. Upstream regression; blocks slice 3 | PR #58 CI; three tests in `tests/visual`, `tests/interchange`, `tests/presentation` |
+| N2 | CONTRACT-084 names `SUBSET` for an unsupported node count, but the validator refuses 0 or 16 nodes first with `VISUAL_INVALID`; the `SUBSET` size path in `planMiroExport` is unreachable | PR #57 |
+| N3 | CONTRACT-084 error table still omits `EXPORT_ID` | `src/adapters/miro/web-sdk.ts:58` |
+| N4 | `LINI_STATIC` is reachable only through the browser renderer; it needs a Playwright test | PR #55 |
+
+Pull requests from this queue: #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 (slice 5), #58 (slice 3, blocked by N1).
+
 ## Owner questions
 
 - **Q1.** Node and Bun load `@umf/core` as a native addon, not WebAssembly, so Windows and Intel Macs cannot import
@@ -151,5 +162,10 @@ CI, updates a stale pin, or adds tests for specified behaviour, and needs no own
   needs visuals. Until then, state in `docs/architecture.md` that the scope is TypeScript-only.
 - **Q8.** Delete the 30 merged or abandoned remote branches? Recommendation: yes for the 8 fully merged ones; review
   the codex spike branches first.
+- **Q10.** The core SDK from 0.10.22 on admits non-finite numbers and `-0` (N1). Should this package refuse them
+  itself, or wait for the core to refuse them again? Recommendation: report it to the core as a regression, since
+  `NaN` cannot survive JSON, and keep this package on 0.10.19 until it is fixed.
+- **Q11.** For N2, should CONTRACT-084 name `VISUAL_INVALID` for node counts outside 1 to 15, or should the adapter
+  report `SUBSET`? Recommendation: change the contract and delete the unreachable check.
 - **Q9.** Add a `.helix.yml` and HELIX artifacts (vision, PRD, ADRs from the decision table, test plan)?
   Recommendation: yes. Start with ADRs extracted from `docs/architecture.md` and a one-page vision.
