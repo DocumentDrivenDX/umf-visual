@@ -2,6 +2,7 @@
 import {readDocument, writeDocument, validateDocument, type Document, type Json} from '@umf/core';
 import {attachMiroCapture, getMiroCapture, MIRO_NATIVE_EXTENSION, sharedMiroRegistry} from './native-extension.js';
 import {requireMiro} from './json.js';
+import {admitJson} from '../../extensions/visual/document-check.js';
 import type {MiroCapture} from './types.js';
 import {validateMiroClipboard, type MiroNativeClipboard} from './clipboard-payload.js';
 export {MIRO_CLIPBOARD_PROFILE, validateMiroClipboard, type MiroNativeClipboard} from './clipboard-payload.js';
@@ -25,12 +26,14 @@ export function getMiroClipboard(document: Document): MiroNativeClipboard {
 }
 export function readMiroDocument(text: string, format: 'json' | 'yaml' = 'json'): Document {
   const document = readDocument(text, format);
+  admitJson(document);
   const checked = validateDocument(document, sharedMiroRegistry());
   requireMiro(checked.valid, 'NATIVE_DOCUMENT', JSON.stringify(checked.diagnostics));
   getMiroCapture(document);
   return document;
 }
 export function writeMiroDocument(document: Document, format: 'json' | 'yaml' = 'json'): string {
+  admitJson(document, '/document');
   const checked = validateDocument(document, sharedMiroRegistry());
   requireMiro(checked.valid, 'NATIVE_DOCUMENT', JSON.stringify(checked.diagnostics));
   getMiroCapture(document);
