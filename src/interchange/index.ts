@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson,type Document} from '@umf/core';
+import type {Document} from '@umf/core';
+import {admitJson} from '../extensions/visual/document-check.js';
 import {VISUAL_EXTENSION,createVisualDocument,getVisual,inspectVisual} from '../extensions/visual';
 import {dotAdapter} from './dot';
 import {liniAdapter} from './lini';
@@ -31,7 +32,7 @@ function canonical(value:unknown):string{
  const sort=(v:any):any=>Array.isArray(v)?v.map(sort):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sort(v[k])])):v;
  return JSON.stringify(sort(value));
 }
-function admitted<T>(value:unknown):T{return copyJson(value) as T;}
+function admitted<T>(value:unknown):T{return admitJson(value) as T;}
 function policyRefusal(diagnostics:InterchangeDiagnostic[],mode:InterchangeMode):boolean{return diagnostics.some(d=>d.severity==='error'||(mode==='strict'&&d.loss));}
 function adapterFor(format:unknown):VisualInterchangeAdapter|undefined{return typeof format==='string'&&Object.hasOwn(adapters,format)?adapters[format as InterchangeFormat]:undefined;}
 function canonicalDoc(doc:Document):string{return canonical(doc);}

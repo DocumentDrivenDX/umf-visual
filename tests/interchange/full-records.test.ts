@@ -9,7 +9,7 @@ import meter from '../../fixtures/visual/forms/umf-ac-coverage.json';
 test('complete visible record codec preserves unknown data, empty containers and exact scalars',()=>{
  const source={text:'  quote " · 東京\nline\tend  ',empty:'',negative:-42,a:[],o:{},unknown:{'a/b':{'~':[false,null,42]}},'':true};
  const records=compileFullRecords(source),recovered=recoverFullRecords(records) as any;
- expect(recovered).toEqual(source);
+ expect(recovered).toEqual(source);expect(()=>compileFullRecords({negativeZero:-0})).toThrow('Number outside the core interoperable numeric profile');
  expect(records.some(record=>record.path==='/unknown/a~1b/~0/0')).toBe(true);
  expect(()=>recoverFullRecords(records.slice(1))).toThrow();
  expect(()=>recoverFullRecords([...records,records[0]!])).toThrow();

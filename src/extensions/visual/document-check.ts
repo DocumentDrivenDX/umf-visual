@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson, pointer, UmfError, type Diagnostic, type Validation} from '@umf/core';
+import {copyJson, pointer, UmfError, type Diagnostic, type Json, type Validation} from '@umf/core';
 
 /**
  * Public `copyJson` admits a value before native validation. umf-v0.10.19 names
@@ -103,6 +103,13 @@ function numberPointer(value: unknown, path: string): string | undefined {
     if (found !== undefined) return found;
   }
   return undefined;
+}
+
+export function admitJson(value: unknown, root = ''): Json {
+  const copy = copyJson(value);
+  const path = numberPointer(copy, '');
+  if (path !== undefined) throw new UmfError('NUMBER', NUMBER_MESSAGE, root + path);
+  return copy;
 }
 
 export function admissionDiagnostic(error: unknown): Validation | undefined {

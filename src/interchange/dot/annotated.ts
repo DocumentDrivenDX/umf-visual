@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson,type Document} from '@umf/core';
+import type {Document} from '@umf/core';
+import {admitJson} from '../../extensions/visual/document-check.js';
 import {createVisualDocument,getVisual,inspectVisual,type Visual} from '../../extensions/visual';
 import {annotationIdForPath,candidateAnnotationPaths,compileAnnotations,decodeAnnotationValue,encodeAnnotationValue,readJsonPointer,verifyAnnotationReadback,type AnnotationEntry,type AnnotationValue,type ProjectionCoverage} from '../annotations';
 import type {IdentityMapping,InterchangeDiagnostic} from '../types';
@@ -98,7 +99,7 @@ export function parseAnnotatedDot(source:string):AnnotatedDotResult {
 
 function emitAnnotatedDot(input:Document):AnnotatedDotResult {
  try{
-  const document=copyJson(input) as Document,checked=inspectVisual(document);if(!checked.valid||!checked.complete)throw new Error('A complete valid source document is required');
+  const document=admitJson(input) as Document,checked=inspectVisual(document);if(!checked.valid||!checked.complete)throw new Error('A complete valid source document is required');
   if(canonical((document as any).vocabularies)!==canonical({'umf.visual':{version:'1.0.0'}}))throw new Error('This profile qualifies only frozen visual model 1.0.0 and its canonical vocabulary declaration');
   const visual=getVisual(document),native=supportedIntrinsic(visual);if(native.diagnostics.some(d=>d.severity==='error'))return {identityMap:[],coverage:[],diagnostics:native.diagnostics};
   const represented=new Set(native.coverage.filter(c=>c.aspect==='value'||c.aspect==='identity').map(c=>c.path));
