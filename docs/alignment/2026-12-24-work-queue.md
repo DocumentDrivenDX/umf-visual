@@ -162,7 +162,7 @@ Pull requests from this queue: #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 
   needs visuals. Until then, state in `docs/architecture.md` that the scope is TypeScript-only.
 - **Q8.** Delete the 30 merged or abandoned remote branches? Recommendation: yes for the 8 fully merged ones; review
   the codex spike branches first.
-- **Q10.** The core SDK from 0.10.22 on admits non-finite numbers and `-0` (N1). Should this package refuse them
+- **Q10.** The core SDK 0.10.24 admits (the 0.10.22 notes describe the number change; earlier versions not checked) non-finite numbers and `-0` (N1). Should this package refuse them
   itself, or wait for the core to refuse them again? Recommendation: report it to the core as a regression, since
   `NaN` cannot survive JSON, and keep this package on 0.10.19 until it is fixed.
 - **Q11.** For N2, should CONTRACT-084 name `VISUAL_INVALID` for node counts outside 1 to 15, or should the adapter
