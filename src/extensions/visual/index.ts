@@ -109,6 +109,7 @@ export function visualDateValue(text:string):number|undefined {
  if(m[7]&&m[7]!=='Z'){const h=Number(m[8]),mm=Number(m[9]);if(h>23||mm>59)return;offset=(m[7][0]==='-'?-1:1)*(h*60+mm);}
  return utc(year,month-1,day,hour,minute,second)-offset*60000;
 }
+const visibleText=(text:string)=>/[^\p{White_Space}\p{Default_Ignorable_Code_Point}]/u.test(text);
 function semantics(value:Json,context:{document:Document;path:string;scope:string},schema:{$defs:object;properties:object}=manifest.schema):Diagnostic[]{
  const v=value as unknown as Visual;const out:Diagnostic[]=[];
  const add=(code:string,path:string,message:string,severity:'error'|'warning'='error')=>out.push({code,path:context.path+path,message,severity});
@@ -138,8 +139,8 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
   each(v.evidenceStates,'/evidenceStates',(state,path)=>{
    if(evidenceIds.has(state.id))add('VISUAL_ID',path+'/id','Evidence state '+JSON.stringify(state.id)+' is already declared');
    evidenceIds.add(state.id);
-   if(!state.label.trim())add('VISUAL_FORM_RULE',path+'/label','An evidence state needs a visible label');
-   if(!state.mark.trim())add('VISUAL_FORM_RULE',path+'/mark','An evidence state needs a visible mark');
+   if(!visibleText(state.label))add('VISUAL_FORM_RULE',path+'/label','An evidence state needs a visible label');
+   if(!visibleText(state.mark))add('VISUAL_FORM_RULE',path+'/mark','An evidence state needs a visible mark');
   });
  }
  each(v.nodes,'/nodes',(node,path)=>{
