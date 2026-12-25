@@ -14,6 +14,13 @@ change. The desired model is a typed
 authoring target for common native visual concepts as well as an interchange
 representation; the current schema and adapters are an initial bounded subset.
 
+The visual vocabulary is TypeScript-only for now, by owner decision. This library
+implements visual validation, admission, interchange and presentation in TypeScript, and
+it uses the shared Rust core only through `@umf/core` for the envelope, registry,
+serialization and generic validation. Python, Go and other runtimes get no visual
+semantics from the core. Revisit this before any Python or Go consumer needs visuals:
+moving the vocabulary into the shared core, or porting it, is a governed change.
+
 ## Level 1: System Context
 
 | Element | Type | Purpose | Protocol |
