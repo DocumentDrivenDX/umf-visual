@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson,type Document} from '@umf/core';
+import type {Document} from '@umf/core';
+import {admitJson} from '../../extensions/visual/document-check.js';
 import {getVisual} from '../../extensions/visual';
 import {exportAnnotatedVisual,importAnnotatedVisual} from '../annotated';
 import {DOT_ANNOTATED_PROFILE,parseAnnotatedDot} from '../dot/annotated';
@@ -30,7 +31,7 @@ const representation=(format:InterchangeFormat):NativeFirstRepresentation=>({tie
  * native-first subset. Keep direct annotated serializers and receipts unchanged;
  * only umbrella dispatch uses these fences to select primitive fallback. */
 function nativeFirstEligible(document:unknown,format:InterchangeFormat):boolean {
- let visual:any;try{visual=getVisual(copyJson(document) as Document);}catch{return false;}
+ let visual:any;try{visual=getVisual(admitJson(document) as Document);}catch{return false;}
  if(format==='dot'&&(visual.kind==='flow'||visual.kind==='structure'&&visual.form==='entities')){
   const labels=visual.kind==='flow'
    ?(visual.edges??[]).map((edge:any)=>edge.label)

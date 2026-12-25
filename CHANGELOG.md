@@ -5,6 +5,8 @@ tarball is published to npm; see [releasing](docs/releasing.md).
 
 ## Unreleased
 - Mermaid export refuses a flowchart or ER visual with more than 15 nodes (`MERMAID_SIZE`, no text), as DOT and Lini export and Mermaid import already did.
+- `@umf/core` is updated from 0.10.19 to 0.10.24 (UMF release `umf-v0.10.24`). The visual vocabulary and public API are unchanged.
+- 0.10.24's `copyJson` admits every binary64 value. umf-visual now applies its own number rule (CONTRACT-083, Error Semantics): NaN, Infinity, negative zero and integers outside the safe range are refused with `NUMBER` at the same path as before. This covers `inspectVisual`, create, read, write, edit, upgrade, `getVisual`, the interchange entries, and the Miro native-document entries (`createMiroDocument`, `attachMiroCapture`, `readMiroDocument`, `writeMiroDocument`); `exportVisual` still reports `INTERCHANGE_INPUT`, and the Miro capture copy still refuses NaN and Infinity first with `JSON`. Two differences remain: the core's message for a JSON token such as `1e400` changed, and a value that holds both such a number and a non-JSON value now reports the non-JSON value first.
 - On the architecture page, a walkthrough step outside the numbering shows the default mark of its moment from CONTRACT-083 (IF NEEDED, IN THE BACKGROUND, ON FAILURE, and the rest); an authored tag still replaces it, in the step card and the inspector badge.
 - The hidden scope notice escapes the evidence-state filter label before drawing it, as the maturity menu does.
 - `inspectVisual` admits the document before it reads any field, so a property defined by a getter is refused without running the getter, for every vocabulary version.

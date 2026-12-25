@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson,type Document} from '@umf/core';
+import type {Document} from '@umf/core';
+import {admitJson} from '../../extensions/visual/document-check.js';
 import {getVisual} from '../../extensions/visual';
 import {dotFullAdapter} from '../dot/full';
 import {mermaidFullAdapter} from '../mermaid/full';
@@ -19,14 +20,14 @@ const error=(reason:unknown)=>({code:'INTERCHANGE_FULL_PROFILE',path:'/source',m
 const plain=(value:any):value is Record<string,any>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const canonical=(input:unknown):string=>JSON.stringify(input,(_,value)=>plain(value)?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
 function options(input:unknown,allowed:string[]):Record<string,any>{
- const safe:any=copyJson(input);
+ const safe:any=admitJson(input);
  if(!plain(safe)||Object.keys(safe).some(key=>!allowed.includes(key))||!Object.hasOwn(adapters,safe.format)||safe.profile!=='umf.visual.'+safe.format+'.full/1')throw new TypeError('Unknown or mismatched full profile options');
  if(safe.mode!==undefined&&safe.mode!=='strict'&&safe.mode!=='allow-reported-loss')throw new TypeError('Unknown interchange policy');
  return safe;
 }
 function documentFrom(scene:FullScene):Document {
  if(scene.version!=='1'||scene.profile!=='umf.visual.'+scene.format+'.full/1')throw new TypeError('Unqualified native full profile or version');
- const document=copyJson(recoverFullRecords(scene.records)) as unknown as Document;
+ const document=admitJson(recoverFullRecords(scene.records)) as unknown as Document;
  requireQualifiedInterchangeModel(document);
  const expected=compileFullScene(document,scene.format);
  const visual=getVisual(document);
@@ -79,7 +80,7 @@ function receipt(text:string,format:InterchangeFormat,parsed:FullReadback):Retai
  const visual=getVisual(parsed.document);return {format,text,importOptions:{id:visual.id,question:visual.question,profile:('umf.visual.'+format+'.full/1') as FullInterchangeProfile},baseline:canonical(parsed.document),identityMap:parsed.identityMap};
 }
 function retained(input:unknown):{source:RetainedVisualSource;parsed:FullReadback}{
- const safe:any=copyJson(input);
+ const safe:any=admitJson(input);
  if(!plain(safe)||Object.keys(safe).some(key=>!['format','text','importOptions','baseline','identityMap'].includes(key))||!plain(safe.importOptions)||Object.keys(safe.importOptions).some(key=>!['id','question','profile'].includes(key))||typeof safe.text!=='string'||!bounded(safe.text))throw new TypeError('Malformed full profile receipt');
  const selected=options({format:safe.format,profile:safe.importOptions.profile},['format','profile']),parsed=readFullSource(safe.text,selected.format);
  if(canonical(receipt(safe.text,selected.format,parsed))!==canonical(safe))throw new TypeError('Full receipt differs from independent native readback');
@@ -108,7 +109,7 @@ export function exportFullVisual(input:unknown,requested:unknown):ExportVisualRe
   if(plain(requested)){const descriptor=Object.getOwnPropertyDescriptor(requested,'source');if(descriptor&&Object.hasOwn(descriptor,'value'))source=retained(descriptor.value).source;}
  }catch{/* Invalid companions are not trusted. */}
  try{
-  const safe=options(requested,['format','profile','mode','source','original']),document=copyJson(input) as unknown as Document;
+  const safe=options(requested,['format','profile','mode','source','original']),document=admitJson(input) as unknown as Document;
   requireQualifiedInterchangeModel(document);
   if(safe.original!==undefined&&typeof safe.original!=='boolean')throw new TypeError('Original selector must be boolean');
   const prior=safe.source===undefined?undefined:retained(safe.source);source=prior?.source??source;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson, type Document, type Json} from '@umf/core';
+import type {Document, Json} from '@umf/core';
+import {admitJson} from '../../extensions/visual/document-check.js';
 
 /** A visible, typed annotation value. Containers never carry nested JSON blobs. */
 export type AnnotationValue =
@@ -96,7 +97,7 @@ function readPointerSnapshot(root:Json,path:string,limits:AnnotationLimits={}):J
 }
 export function readJsonPointer(root:unknown,path:string,limits:AnnotationLimits={}):JsonPointerRead {
  pointerSegments(path,limits);
- return readPointerSnapshot(copyJson(root),path,limits);
+ return readPointerSnapshot(admitJson(root),path,limits);
 }
 
 function isRecord(value:unknown):value is Record<string,unknown> {
@@ -109,7 +110,7 @@ function candidateMatches(path:string,patterns:readonly string[]):boolean {
  });
 }
 
-function safeSnapshot(document:Document):Json {return copyJson(document);}
+function safeSnapshot(document:Document):Json {return admitJson(document);}
 
 /** Return present paths eligible for opt-in annotation, without claiming coverage. */
 export function candidateAnnotationPaths(document:Document,modelVersion:string):string[] {

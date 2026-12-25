@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson,type Document} from '@umf/core';
+import type {Document} from '@umf/core';
+import {admitJson} from '../extensions/visual/document-check.js';
 import {getVisual} from '../extensions/visual';
 import {requireQualifiedInterchangeModel} from './model-version';
 import {DOT_ANNOTATED_PROFILE,parseAnnotatedDot,serializeAnnotatedDot} from './dot/annotated';
@@ -19,12 +20,12 @@ function adapter(format:unknown,profile:unknown){
  throw new Error('Unknown, mismatched or unqualified interchange profile');
 }
 function admittedOptions(value:unknown,keys:string[]):Record<string,any>{
- const safe:any=copyJson(value);if(!plain(safe)||Object.keys(safe).some(key=>!keys.includes(key)))throw new Error('Unknown or malformed profile options');
+ const safe:any=admitJson(value);if(!plain(safe)||Object.keys(safe).some(key=>!keys.includes(key)))throw new Error('Unknown or malformed profile options');
  adapter(safe.format,safe.profile);
  if(safe.mode!==undefined&&safe.mode!=='strict'&&safe.mode!=='allow-reported-loss')throw new Error('Unknown interchange policy');return safe;
 }
 function readReceipt(value:unknown):RetainedVisualSource {
- const safe:any=copyJson(value);if(!plain(safe)||Object.keys(safe).some(k=>!['format','text','importOptions','baseline','identityMap'].includes(k))||typeof safe.text!=='string'||!bounded(safe.text)||typeof safe.baseline!=='string'||!Array.isArray(safe.identityMap)||!plain(safe.importOptions))throw new Error('Malformed retained profile source');
+ const safe:any=admitJson(value);if(!plain(safe)||Object.keys(safe).some(k=>!['format','text','importOptions','baseline','identityMap'].includes(k))||typeof safe.text!=='string'||!bounded(safe.text)||typeof safe.baseline!=='string'||!Array.isArray(safe.identityMap)||!plain(safe.importOptions))throw new Error('Malformed retained profile source');
  const options=safe.importOptions;if(Object.keys(options).some(k=>!['id','question','profile'].includes(k))||typeof options.id!=='string'||typeof options.question!=='string')throw new Error('Retained profile interpretation is missing or invalid');
  const selected=adapter(safe.format,options.profile),parsed=selected.parse(safe.text);if(!parsed.document||parsed.diagnostics.some(d=>d.severity==='error')||canonical(parsed.document)!==safe.baseline||canonical(parsed.identityMap)!==canonical(safe.identityMap))throw new Error('Retained profile baseline or identity map differs from independent source readback');
  const visual=getVisual(parsed.document);if(options.id!==visual.id||options.question!==visual.question)throw new Error('Retained interpretation context differs from native meaning');return safe as unknown as RetainedVisualSource;
@@ -39,7 +40,7 @@ export function importAnnotatedVisual(source:unknown,options:unknown):ImportVisu
   empty.format=selected.format;empty.importOptions.profile=selected.profile;
   if(typeof safe.id!=='string'||!safe.id.trim()||typeof safe.question!=='string'||!safe.question.trim())throw new Error('Import context must contain nonempty id and question strings');
   if(typeof source!=='string'||!bounded(source))return {ok:false,source:empty,diagnostics:[error('INTERCHANGE_SOURCE_SIZE','Profile source must be a string of at most 256 KiB UTF-8.','/source')],identityMap:[]};
-  const parsed=selected.parse(copyJson(source) as string),visual=parsed.document?getVisual(parsed.document):undefined;
+  const parsed=selected.parse(admitJson(source) as string),visual=parsed.document?getVisual(parsed.document):undefined;
   const receipt:RetainedVisualSource={...empty,importOptions:{id:visual?.id??safe.id,question:visual?.question??safe.question,profile:selected.profile},baseline:parsed.document?canonical(parsed.document):'',identityMap:parsed.identityMap};
   if(!parsed.document||parsed.diagnostics.some(d=>d.severity==='error'||(safe.mode!=='allow-reported-loss'&&d.loss)))return {ok:false,source:receipt,diagnostics:parsed.diagnostics,identityMap:[]};
   return {ok:true,document:parsed.document,source:receipt,diagnostics:parsed.diagnostics,identityMap:parsed.identityMap,profile:selected.profile,coverage:parsed.coverage};
@@ -54,7 +55,7 @@ export function exportAnnotatedVisual(input:unknown,options:unknown):ExportVisua
  try{
   const safe=admittedOptions(options,['format','profile','mode','source','original']) as unknown as ExportVisualOptions,selected=adapter(safe.format,safe.profile);
   if(safe.original!==undefined&&typeof safe.original!=='boolean')throw new Error('Original source selector must be boolean');
-  const document=copyJson(input) as Document,source=safe.source===undefined?undefined:readReceipt(safe.source);
+  const document=admitJson(input) as Document,source=safe.source===undefined?undefined:readReceipt(safe.source);
   requireQualifiedInterchangeModel(document);
   retained=source??retained;
   if(source&&(source.format!==selected.format||source.importOptions.profile!==selected.profile))throw new Error('Retained source profile does not match the requested interpretation');

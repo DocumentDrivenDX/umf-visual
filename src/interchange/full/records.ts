@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson,type Json} from '@umf/core';
+import type {Json} from '@umf/core';
+import {admitJson} from '../../extensions/visual/document-check.js';
 import {decodeAnnotationValue,encodeAnnotationValue,type AnnotationValue} from '../annotations';
 import type {FullRecord,FullScene} from './types';
 
@@ -11,7 +12,7 @@ export function fullRecordId(path:string):string {
 }
 /** Complete own-data traversal, including the root and empty containers. */
 export function compileFullRecords(input:unknown):FullRecord[] {
- const source=copyJson(input),records:FullRecord[]=[],ids=new Set<string>();
+ const source=admitJson(input),records:FullRecord[]=[],ids=new Set<string>();
  const visit=(value:Json,path:string,name:string,depth:number):void=>{
   if(depth>64||records.length>=10_000||path.length>32_768)throw new RangeError('Full projection exceeds record bounds');
   const entry:AnnotationValue=value===null?{kind:'null'}:Array.isArray(value)?{kind:'array',length:value.length}:

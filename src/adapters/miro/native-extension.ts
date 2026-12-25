@@ -3,6 +3,7 @@ import {validateDocument, type Document, type ExtensionPackage, type Json, type 
 import {getVisual, visualRegistry} from '../../extensions/visual/index.js';
 import {validateCapture} from './bundle.js';
 import {jsonCopy, record, requireMiro} from './json.js';
+import {admitJson} from '../../extensions/visual/document-check.js';
 import {validateMiroClipboard, type MiroNativeClipboard} from './clipboard-payload.js';
 import type {MiroCapture, MiroMapping} from './types.js';
 
@@ -69,6 +70,7 @@ export function attachMiroCapture(document: Document, capture: MiroCapture, mapp
   validateNative(payload);
   result.vocabularies[MIRO_NATIVE_EXTENSION] = {...declaration, version: MIRO_NATIVE_VERSION};
   (result.extensions ??= {})[MIRO_NATIVE_EXTENSION] = payload as unknown as Json;
+  admitJson(result, '/document');
   const checked = validateDocument(result, sharedMiroRegistry());
   requireMiro(checked.valid, 'NATIVE_EXTENSION', JSON.stringify(checked.diagnostics));
   return result;

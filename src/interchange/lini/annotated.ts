@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson,type Document} from '@umf/core';
+import type {Document} from '@umf/core';
+import {admitJson} from '../../extensions/visual/document-check.js';
 import {createVisualDocument,getVisual,inspectVisual,type Visual} from '../../extensions/visual';
 import {annotationIdForPath,candidateAnnotationPaths,compileAnnotations,decodeAnnotationValue,encodeAnnotationValue,verifyAnnotationReadback,type AnnotationEntry,type AnnotationValue,type ProjectionCoverage} from '../annotations';
 import {annotationOwnerName,applyAnnotationEntries} from '../annotations/projection';
@@ -100,7 +101,7 @@ function header(visual:Visual,documentId:string):string {
 const trimLini=(value:string)=>value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu,'');
 function emitAnnotatedLini(input:Document):AnnotatedLiniResult {
  try{
-  const document=copyJson(input) as Document,checked=inspectVisual(document);if(!checked.valid||!checked.complete)throw new Error('A complete valid source document is required');
+  const document=admitJson(input) as Document,checked=inspectVisual(document);if(!checked.valid||!checked.complete)throw new Error('A complete valid source document is required');
   if(canonical(document.vocabularies)!==canonical({'umf.visual':{version:'1.0.0'}}))throw new Error('This profile qualifies only frozen visual 1.0.0 and its canonical vocabulary declaration');
   const visual=getVisual(document),native=intrinsic(visual);if(native.diagnostics.some(d=>d.severity==='error'))return {identityMap:[],coverage:[],diagnostics:native.diagnostics};
   if(visual.title!==undefined&&trimLini(visual.title)!==visual.title)throw new Error('Boundary whitespace in visible titles is outside the pinned native profile');

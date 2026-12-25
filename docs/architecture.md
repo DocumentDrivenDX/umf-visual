@@ -121,8 +121,8 @@ compares its derived document with the current input.
 | Decision | Status | Rationale | Follow-up |
 | --- | --- | --- | --- |
 | Independent repository/package | User-authorized | Separate lifecycle from core and rendering | Consumer migrations |
-| Use SDK 0.5.7 public release | Superseded | Avoid private source dependency | Moved to the 0.10.19 Rust SDK |
-| Use SDK 0.10.19 public release | Adopted | `@umf/core` is `@documentdrivendx/umf-core` 0.10.19, one package for Linux x64, Linux arm64 and macOS arm64 | Browser callers serve `umf_core_wasm_bg.wasm` beside the bundle |
+| Use SDK 0.5.7 public release | Superseded | Avoid private source dependency | Moved to the 0.10.24 Rust SDK |
+| Use SDK 0.10.24 public release | Adopted | `@umf/core` is `@documentdrivendx/umf-core` 0.10.24, one package for Linux x64, Linux arm64 and macOS arm64 | Browser callers serve `umf_core_wasm_bg.wasm` beside the bundle |
 | Retain released 1.0.0 semantic baseline | Compatibility | Make movement reviewable | Explicit 1.1.0 fixes; no silent default change |
 | Schema as authored definition | Adopted for 1.1.0 | Generate embedded schema and TypeScript shapes; check freshness | Await published UMF metamodel compiler |
 | Bounded native adapters | CONTRACT-086 | Explicit native scope and preservation | US-094 and native/browser evidence |

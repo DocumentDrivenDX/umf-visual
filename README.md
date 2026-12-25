@@ -23,7 +23,7 @@ payload, native source and rendered output for each target.
 
 Native interchange is bounded: unsupported content produces located diagnostics instead of silent loss, and
 retained native source is kept alongside the document. Core comes from the UMF SDK (`@umf/core`, which is
-`@documentdrivendx/umf-core` 0.10.19 from the `umf-v0.10.19` release) through its public API only. Node and Bun
+`@documentdrivendx/umf-core` 0.10.24 from the `umf-v0.10.24` release) through its public API only. Node and Bun
 load that package's native addon. Windows and Intel Macs fail at that import. Browsers use the WASM build.
 
 ## Install
@@ -34,7 +34,7 @@ npm install @documentdrivendx/umf-visual
 npm install "./documentdrivendx-umf-visual-<version>.tgz"
 ```
 
-That install also fetches `@umf/core` from `@documentdrivendx/umf-core` 0.10.19. Node and Bun load a native addon
+That install also fetches `@umf/core` from `@documentdrivendx/umf-core` 0.10.24. Node and Bun load a native addon
 built for Linux x64, Linux arm64, and Apple silicon (macOS arm64). Every other Node or Bun platform fails at
 import, including Windows and Intel Macs (`darwin-x64`). The 0.5.7 SDK was one JavaScript file, `dist/umf.js`,
 with no operating-system list, so those computers could import it. Browsers use the WASM build.

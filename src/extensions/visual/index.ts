@@ -10,7 +10,7 @@ import manifest16 from '../../../spec/extensions/visual/1.6.0/package.json';
 import manifest17 from '../../../spec/extensions/visual/1.7.0/package.json';
 import manifest from '../../../spec/extensions/visual/package.json';
 import {Registry,validateDocument,copyJson,readDocument,writeDocument,UmfError,pointer,type Document,type Json,type Diagnostic,type ExtensionPackage,type Validation} from '@umf/core';
-import {admitDocument, admissionDiagnostic} from './document-check.js';
+import {admitDocument, admissionDiagnostic, admitJson} from './document-check.js';
 import type {VisualDefs,VisualShape} from './generated';
 export const VISUAL_EXTENSION='umf.visual';
 export const VISUAL_VERSION='1.0.0';
@@ -466,19 +466,19 @@ function requireProfile(doc:Document):void {
  if(![VISUAL_VERSION,'1.1.0','1.2.0','1.3.0','1.4.0','1.5.0','1.6.0','1.7.0',LATEST_VISUAL_VERSION].includes(doc.vocabularies[VISUAL_EXTENSION]?.version??'')||!payload||typeof payload!=='object'||Array.isArray(payload))throw new UmfError('VISUAL_PROFILE','Expected umf.visual 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0 or 1.8.0 and a document-level visual');
 }
 function requireValid(doc:Document):void {const result=inspectVisual(doc);if(!result.valid)throw new UmfError('VISUAL_DOCUMENT',JSON.stringify(result.diagnostics));}
-export function readVisualDocument(text:string,format:'json'|'yaml'='yaml'):Document{const doc=readDocument(text,format);requireProfile(doc);requireValid(doc);return doc;}
+export function readVisualDocument(text:string,format:'json'|'yaml'='yaml'):Document{const doc=readDocument(text,format);admitJson(doc);requireProfile(doc);requireValid(doc);return doc;}
 export function writeVisualDocument(doc:Document,format:'json'|'yaml'='yaml'):string{requireProfile(doc);requireValid(doc);return writeDocument(doc,format);}
 export function createVisualDocument(visual:Visual,id='visual:'+visual.id,version:VisualVersion=VISUAL_VERSION):Document{
- const doc={umf:visualPackage.coreVersion,id,vocabularies:{[VISUAL_EXTENSION]:{version}},extensions:{[VISUAL_EXTENSION]:copyJson(visual as unknown as Json)},modules:[]} as unknown as Document;
+ const doc={umf:visualPackage.coreVersion,id,vocabularies:{[VISUAL_EXTENSION]:{version}},extensions:{[VISUAL_EXTENSION]:admitJson(visual as unknown as Json)},modules:[]} as unknown as Document;
  requireProfile(doc);requireValid(doc);return doc;
 }
-export function getVisual(doc:Document):Visual{requireProfile(doc);return copyJson(doc.extensions![VISUAL_EXTENSION]!) as unknown as Visual;}
+export function getVisual(doc:Document):Visual{requireProfile(doc);return admitJson(doc.extensions![VISUAL_EXTENSION]!) as unknown as Visual;}
 export function editVisual(doc:Document,update:(visual:Visual)=>Visual):Document{
  requireProfile(doc);
- const initial=validateDocument(doc,registryFor(doc.vocabularies[VISUAL_EXTENSION]?.version));
+ const initial=validateDocument(admitJson(doc,'/document'),registryFor(doc.vocabularies[VISUAL_EXTENSION]?.version));
  if(!initial.valid||!initial.complete)throw new UmfError('UNSAFE_EDIT','All present semantics must be validated before editing');
  const result=copyJson(doc) as unknown as Document;
- result.extensions![VISUAL_EXTENSION]=copyJson(update(getVisual(doc)) as unknown as Json);
+ result.extensions![VISUAL_EXTENSION]=admitJson(update(getVisual(doc)) as unknown as Json);
  const checked=validateDocument(result,registryFor(result.vocabularies[VISUAL_EXTENSION]?.version));
  if(!checked.valid||!checked.complete)throw new UmfError('INVALID_EDIT',JSON.stringify(checked.diagnostics));
  return result;
@@ -491,7 +491,7 @@ export function upgradeVisualDocument(document:Document,targetVersion:'1.1.0'|'1
  const currentVersion=document.vocabularies[VISUAL_EXTENSION]?.version;
  const rank:Record<string,number>={'1.0.0':0,'1.1.0':1,'1.2.0':2,'1.3.0':3,'1.4.0':4,'1.5.0':5,'1.6.0':6,'1.7.0':7,'1.8.0':8};
  if((rank[currentVersion??'']??-1)>(rank[targetVersion]??-1))throw new UmfError('VISUAL_DOWNGRADE','A visual document cannot be downgraded by upgradeVisualDocument');
- const result=copyJson(document) as unknown as Document;
+ const result=admitJson(document) as unknown as Document;
  result.vocabularies[VISUAL_EXTENSION]={...result.vocabularies[VISUAL_EXTENSION],version:targetVersion};
  requireValid(result);return result;
 }

@@ -238,8 +238,12 @@ read.
 ## Error Semantics
 
 All codes above are errors except `VISUAL_UNKNOWN`. Paths are JSON Pointers from the document
-root. Composition advice is not a diagnostic: `inspectVisual` returns it as `advice` with code
-`VISUAL_DENSITY` for eight to fifteen nodes in a graph kind or more than eight participants, or
+root. umf-visual admits only numbers in the safe finite profile, whatever the core SDK accepts: NaN,
+Infinity, negative zero and integers outside ±(2^53−1) are refused with `NUMBER` at the offending
+value, by `inspectVisual` and by every public operation and interchange entry that copies caller
+input, including the Miro native-document entries. The Miro capture copy refuses NaN and Infinity
+earlier, with the Miro code `JSON`. Composition advice is not a diagnostic: `inspectVisual` returns
+it as `advice` with code `VISUAL_DENSITY` for eight to fifteen nodes in a graph kind or more than eight participants, or
 `VISUAL_SPLIT` for more than fifteen nodes, and it changes neither `valid` nor `complete`. A
 profile may enforce advice as its own rule: HELIX's explanatory visuals hold at most fifteen
 parts, so a HELIX producer splits a visual that draws `VISUAL_SPLIT`.

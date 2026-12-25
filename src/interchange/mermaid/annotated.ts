@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson,type Document} from '@umf/core';
+import type {Document} from '@umf/core';
+import {admitJson} from '../../extensions/visual/document-check.js';
 import {createVisualDocument,getVisual,inspectVisual,type Visual} from '../../extensions/visual';
 import {annotationIdForPath,candidateAnnotationPaths,compileAnnotations,decodeAnnotationValue,encodeAnnotationValue,verifyAnnotationReadback,type AnnotationEntry,type AnnotationValue,type ProjectionCoverage} from '../annotations';
 import {applyAnnotationEntries} from '../annotations/projection';
@@ -124,7 +125,7 @@ function dropAnnotationLosses(diagnostics:InterchangeDiagnostic[],entries:readon
 }
 function emit(documentInput:Document):AnnotatedMermaidResult {
  try{
-  const document=copyJson(documentInput) as Document,checked=inspectVisual(document);
+  const document=admitJson(documentInput) as Document,checked=inspectVisual(document);
   if(!checked.valid||!checked.complete)throw new Error('A complete valid source document is required');
   if(canonical((document as any).vocabularies)!==canonical({'umf.visual':{version:'1.0.0'}}))throw new Error('This profile qualifies only frozen visual model 1.0.0 and its canonical vocabulary declaration');
   const visual=getVisual(document);
