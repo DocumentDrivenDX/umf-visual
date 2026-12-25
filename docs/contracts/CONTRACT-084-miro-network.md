@@ -108,6 +108,9 @@ two equal observations reduce races but cannot exclude every concurrent edit.
 | Export ID already recorded on the board by this profile | `EXPORT_EXISTS` | Supply a new export ID |
 | Mode other than `strict` or `report` | `MODE` | Pass `strict` or `report` |
 | SDK/checkpoint failure after export begins | `WRITE_INTERRUPTED` | Save attached receipt; investigate remote outcomes |
+| A created item has no `setMetadata`; raised inside the write, so it reaches the caller as the `cause` of `WRITE_INTERRUPTED` | `METADATA` | Save the attached receipt; the item type cannot carry export identity |
+| Experimental shape capture requested but the board has no experimental API | `SDK_MODE` | Capture without `experimentalShapes`, or use an SDK that offers it |
+| Recovery of a receipt that is not interrupted, a mapped item missing from the capture, or semantic edits found on the board | `RECOVERY` | Reconcile manually; recovery never writes or retries |
 | Malformed companion/capture/non-JSON values | `BUNDLE`, `CAPTURE`, `JSON`, `LIMIT` | Reject input without side effects |
 
 ## Examples
