@@ -11,6 +11,10 @@ export function record(value: unknown): value is Record<string, unknown> {return
 export function pointerSegment(value: string): string {return value.replace(/~/g, '~0').replace(/\//g, '~1');}
 export function copyJson<T>(input: T, maxBytes = 16_000_000): T {
   const seen = new Set<object>();
+  function read(descriptor: PropertyDescriptor | undefined, depth: number): Json {
+    requireEditable(descriptor && 'value' in descriptor, 'INPUT', 'Getters and array holes are not JSON');
+    return visit(descriptor.value, depth);
+  }
   function visit(value: unknown, depth: number): Json {
     requireEditable(depth <= 64, 'LIMIT', 'JSON nesting exceeds depth 64');
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
@@ -19,12 +23,13 @@ export function copyJson<T>(input: T, maxBytes = 16_000_000): T {
     requireEditable(Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null, 'INPUT', 'Expected plain JSON objects');
     requireEditable(!seen.has(value), 'INPUT', 'Cyclic JSON input'); seen.add(value);
     let result: Json;
-    if (Array.isArray(value)) result = value.map(child => visit(child, depth + 1));
+    if (Array.isArray(value)) result = Array.from({length: value.length}, (_, index) => read(Object.getOwnPropertyDescriptor(value, index), depth + 1));
     else {
       const out: Record<string, Json> = Object.create(null);
-      for (const [key, child] of Object.entries(value)) {
+      for (const [key, child] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+        if (!child.enumerable) continue;
         requireEditable(key !== '__proto__' && key !== 'constructor' && key !== 'prototype', 'INPUT', 'Unsafe JSON property');
-        out[key] = visit(child, depth + 1);
+        out[key] = read(child, depth + 1);
       }
       result = out;
     }

@@ -12,6 +12,10 @@ export function requireMiro(value: unknown, code: string, message: string): asse
 /** JSON only, no toJSON invocation, no prototype setters, no lossy coercion. */
 export function jsonCopy<T>(input: T): T {
   const ancestors = new Set<object>();
+  function read(descriptor: PropertyDescriptor | undefined, depth: number): Json {
+    requireMiro(descriptor && 'value' in descriptor, 'JSON', 'Getters and array holes are not JSON');
+    return visit(descriptor.value, depth);
+  }
   function visit(value: unknown, depth: number): Json {
     requireMiro(depth < 128, 'JSON', 'Maximum JSON depth exceeded');
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
@@ -23,8 +27,8 @@ export function jsonCopy<T>(input: T): T {
     requireMiro(Array.isArray(value) || [Object.prototype, null].includes(Object.getPrototypeOf(value)), 'JSON', 'Expected plain JSON object');
     ancestors.add(value);
     const result = Array.isArray(value)
-      ? Array.from(value, entry => visit(entry, depth + 1))
-      : Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, visit(entry, depth + 1)]));
+      ? Array.from({length: value.length}, (_, index) => read(Object.getOwnPropertyDescriptor(value, index), depth + 1))
+      : Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(value)).filter(([, entry]) => entry.enumerable).map(([key, entry]) => [key, read(entry, depth + 1)]));
     ancestors.delete(value);
     return result;
   }

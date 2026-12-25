@@ -10,7 +10,7 @@ import manifest16 from '../../../spec/extensions/visual/1.6.0/package.json';
 import manifest17 from '../../../spec/extensions/visual/1.7.0/package.json';
 import manifest from '../../../spec/extensions/visual/package.json';
 import {Registry,validateDocument,copyJson,readDocument,writeDocument,UmfError,pointer,type Document,type Json,type Diagnostic,type ExtensionPackage,type Validation} from '@umf/core';
-import {admitDocument, admissionDiagnostic, checkDocument} from './document-check.js';
+import {admitDocument, admissionDiagnostic} from './document-check.js';
 import type {VisualDefs,VisualShape} from './generated';
 export const VISUAL_EXTENSION='umf.visual';
 export const VISUAL_VERSION='1.0.0';
@@ -444,20 +444,18 @@ function registryFor(version:string|undefined):Registry{
  versionRegistries.set(version,created);
  return created;
 }
-function frozenInspection(document:Document,inspect:(document:Document)=>VisualInspection):VisualInspection {
- const rejected=admitDocument(document);if(rejected)return {...rejected,advice:[]};return inspect(document);
-}
 export function inspectVisual(document:Document):VisualInspection {
+ const refused=admitDocument(document);if(refused)return {...refused,advice:[]};
  const version=document.vocabularies[VISUAL_EXTENSION]?.version;
  try {
-  if(version==='1.0.0')return frozenInspection(document,inspectLegacy);
-  if(version==='1.1.0')return frozenInspection(document,inspectVisual11);
-  if(version==='1.2.0')return frozenInspection(document,inspectVisual12);
-  if(version==='1.3.0')return frozenInspection(document,inspectVisual13);
-  if(version==='1.4.0')return frozenInspection(document,inspectVisual14);
-  if(version==='1.5.0')return frozenInspection(document,inspectVisual15);
+  if(version==='1.0.0')return inspectLegacy(document);
+  if(version==='1.1.0')return inspectVisual11(document);
+  if(version==='1.2.0')return inspectVisual12(document);
+  if(version==='1.3.0')return inspectVisual13(document);
+  if(version==='1.4.0')return inspectVisual14(document);
+  if(version==='1.5.0')return inspectVisual15(document);
   const advice=advise(document.extensions?.[VISUAL_EXTENSION]);
-  return {...checkDocument(document,registryFor(version)),advice};
+  return {...validateDocument(document,registryFor(version)),advice};
  } catch(error) {
   const rejected=admissionDiagnostic(error);if(!rejected)throw error;
   return {...rejected,advice:[]};

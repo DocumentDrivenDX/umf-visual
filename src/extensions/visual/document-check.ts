@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {copyJson, pointer, UmfError, validateDocument, type Diagnostic, type Registry, type Validation} from '@umf/core';
+import {copyJson, pointer, UmfError, type Diagnostic, type Validation} from '@umf/core';
 
 /**
  * Public `copyJson` admits a value before native validation. umf-v0.10.19 names
@@ -103,18 +103,6 @@ export function admitDocument(document: unknown): Validation | undefined {
       const path = cyclePointer(document);
       if (path) return located('CYCLE', path, 'Cyclic value');
     }
-    const diagnostic = admissionDiagnostic(error);
-    if (diagnostic) return diagnostic;
-    throw error;
-  }
-}
-
-export function checkDocument(document: unknown, registry: Registry): Validation {
-  const rejected = admitDocument(document);
-  if (rejected) return rejected;
-  try {
-    return validateDocument(document, registry);
-  } catch (error) {
     const diagnostic = admissionDiagnostic(error);
     if (diagnostic) return diagnostic;
     throw error;

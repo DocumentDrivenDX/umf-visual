@@ -272,3 +272,18 @@ test('input truncation and strict source gaps fail before native mutation', asyn
   const reported = await exportEditableMiroVisual(board, source, {bindingId: 'report-loss', mode: 'report'});
   expect(reported.losses.some(loss => loss.path.endsWith('/role') && loss.family === 'semantic')).toBe(true);
 });
+
+test('planning refuses getters without calling them and refuses array holes', async () => {
+  let calls = 0;
+  const withGetter = (select: (value: any) => any, key: string) => {
+    const copy = flow(), owner = select(copy), value = owner[key];
+    Object.defineProperty(owner, key, {enumerable: true, get() {calls++; return value;}});
+    return copy;
+  };
+  const hole = flow();
+  delete mutableVisual(hole).nodes![0];
+  for (const refused of [withGetter(value => value, 'umf'), withGetter(value => value.extensions['umf.visual'].nodes, '0'), hole]) {
+    await expect(planEditableMiroExport(refused)).rejects.toMatchObject({code: 'INPUT'});
+  }
+  expect(calls).toBe(0);
+});
