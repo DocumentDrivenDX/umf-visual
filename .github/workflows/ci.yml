@@ -33,7 +33,7 @@ jobs:
   fast:
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,6 +55,11 @@ jobs:
       - run: bun run test:native
       - run: bun run test:browser
       - run: bun run test:excalidraw
+      - run: bun run build:showcase
+      - run: bun run build:reviews
+      - run: bun run build:catalog
+      - run: bun run build:site
+      - run: bun run test:site
       - run: TREE_BUDGET_MB=10 python3 .github/size_guard.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -94,7 +99,6 @@ jobs:
       - run: bun run build:reviews
       - run: bun run build:catalog
       - run: bun run build:site
-      - run: bun run test:site
       - run: bun run test:site:showcase
       - run: bun run test:site:profiles
       - uses: actions/upload-artifact@v4
