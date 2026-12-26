@@ -125,17 +125,17 @@ CI, updates a stale pin, or adds tests for specified behaviour, and needs no own
 | 18 | Run `check:comments` in CI | B2 | PR step | S | Sonnet | Q3 | `.github/workflows/ci.yml` | needs decision |
 | 19 | CONTRACT-086 full-profile status | F4 | doc reflects nightly evidence | S | Opus | Q2 (answered) | CONTRACT-086 | PR #66 |
 | 20 | Move cheap nightly checks to the PR job | B9 | CI time | M | Sonnet | Q4 | `ci.yml` | needs decision |
-| 21 | Mermaid 13 | B5 | native evidence and catalog rebuilt | M | Opus | Q5 (answered) | `package.json`, catalog | building |
-| 22 | Pin Lini runtime to a tagged release or commit; do not vendor | B8 | `fetch:lini` | S | Sonnet | Q6 (answered) | `spec/interchange/lini-runtime.json` | building |
+| 21 | Mermaid 13 | B5 | native evidence and catalog rebuilt | M | Opus | Q5 (answered), Q14 | `package.json`, catalog | needs decision: 13.0.0 is a rewrite (see N8) |
+| 22 | Pin Lini runtime to a tagged release or commit; do not vendor | B8 | `fetch:lini` | S | Sonnet | Q6 (answered) | `spec/interchange/lini-runtime.json` | PR #70 |
 | 23 | Node on the WebAssembly core: keep the README platform line until a UMF release makes WebAssembly the Node default, then drop it and add a Windows and Intel Mac import test | T1 | import test | S | Sonnet | UMF ADR-011 | README, tests | waits on DocumentDrivenDX/umf |
 | 24 | (TD-093 part: PR #68; the fixture part is 24b, see Q13) Remove personal home-directory paths: `docs/design/TD-093-visual-vocabulary.md:74` (a home-directory build script) and `fixtures/visual/sources/helix/ADR-002-tracker-write-safety-model.md:91-92` (absolute home paths). The fixture's recorded source digest must be updated with the repo's own command, never by hand | F14 | `grep` finds no home paths; fixture digests and `check:source` pass | S | Sonnet | – | TD-093, the ADR-002 fixture and its digest record | ready |
 | 25 | Miro profile model versions: CONTRACT-084:12 targets 1.0.0, but `planMiroExport` accepts any registered version. Either name the accepted versions in the contract or call `requireQualifiedInterchangeModel` in the plan | new | test for an unqualified version | S | Opus | – | `src/adapters/miro/plan.ts`, CONTRACT-084 | ready |
 | 26 | (PR #69) CONTRACT-084 error table: add `SDK_MODE` (`web-sdk.ts:40`), `METADATA` (`web-sdk.ts:102`) and `RECOVERY` (`recovery.ts`) | F9 | each row cited to code | S | Sonnet | PR #56 | CONTRACT-084 | ready |
 | 27 | (#61 merged) After #61: remove the redundant 30 s overrides, the three 20 s overrides now shorter than the default (`tests/visual/vocabulary.test.ts:40,125`, `tests/catalog/full-integration-profiles.test.ts:44`), and add the SPDX header to `tests/default-timeout.ts` | B3 | suite green | S | Sonnet | #61, #58 | about 50 test files | after #61 |
-| 28 | A zero-width space passes the evidence-mark blank check (`trim()` keeps U+200B) | U6 | test | S | Sonnet | – | `src/extensions/visual/index.ts:142` | needs check against CONTRACT-083 |
+| 28 | (PR #71) A zero-width space passes the evidence-mark blank check (`trim()` keeps U+200B) | U6 | test | S | Sonnet | – | `src/extensions/visual/index.ts:142` | needs check against CONTRACT-083 |
 | 29 | The Miro capture cap is checked twice (`web-sdk.ts:46`, `bundle.ts:17`); keep one | U1 | Miro suites | S | Sonnet | #57 | `src/adapters/miro/*` | ready |
 | 30 | State in `docs/architecture.md` that the vocabulary is TypeScript-only for now | T2 | docs | S | Opus | Q7 (answered) | `docs/architecture.md` | PR #67 |
-| 31 | HELIX decision records from the architecture decision table, and a one-page vision | missing artifacts | docs | M | Opus | Q9 (answered) | `docs/helix/*`, `docs/architecture.md` decision table | building |
+| 31 | HELIX decision records from the architecture decision table, and a one-page vision | missing artifacts | docs | M | Opus | Q9 (answered) | `docs/helix/*`, `docs/architecture.md` decision table | PR #72 |
 | 32 | Delete merged or abandoned remote branches | B11 | – | S | – | Q8 | – | needs decision |
 | 33 | State the rule that the Lini renderer runs its WebAssembly only on opt-in, in the browser | T3 | docs | S | Opus | – | `docs/architecture.md` | ready |
 | 34 | Playwright test for `LINI_STATIC` | N4, U3 | browser test | S | Sonnet | – | `tests/renderers/*` | ready |
@@ -153,9 +153,10 @@ CI, updates a stale pin, or adds tests for specified behaviour, and needs no own
 | N4 | `LINI_STATIC` is reachable only through the browser renderer; it needs a Playwright test | PR #55 |
 | N5 | Mermaid export accepted a valid 16-node 1.1.0 network that DOT and Lini refuse, against CONTRACT-086:108,247 and its own importer. The contract is right: fixed in PR #64 (`MERMAID_SIZE`) | PR #64 |
 | N7 | Under a load average near 40, browser and presentation tests still fail at 5,000 ms in the whole unit run although the preload sets a 30 s default; each file passes alone. Check whether `setDefaultTimeout` reaches every file | slice 27 runs, PRs #66–#69 |
+| N8 | Mermaid 13.0.0 removes `mermaidAPI` (used by `scripts/native-wave-2.ts`, `native-mermaid-annotated.ts`, `native-mermaid-er-probe.ts`), changes SVG carriers to `data-id` (read by `scripts/presentation/quality.ts`), and `scripts/catalog/renderer-evidence.ts:75` gates evidence to 12.2.0; a bare bump fails about 40 tests | slice 21 attempt, not pushed |
 | N6 | Bun 1.4.3 ignores `timeout` under `[test]` in `bunfig.toml`; only `--timeout` or a preload `setDefaultTimeout` work | PR #61 |
 
-Pull requests from this queue: merged #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 (slice 5), #58 (slice 3), #60 (slice 6), #61 (slice 12), #62 (slice 8), #63 (slice 9), #64 (N5); open #66 (slice 19), #67 (slice 30), #68 (slice 24), #69 (slice 26).
+Pull requests from this queue: merged #54 (slice 2), #55 (slice 4), #56 (slice 1), #57 (slice 5), #58 (slice 3), #60 (slice 6), #61 (slice 12), #62 (slice 8), #63 (slice 9), #64 (N5); open #66 (slice 19), #67 (slice 30), #68 (slice 24), #69 (slice 26), #70 (slice 22), #71 (slice 28), #72 (slice 31).
 
 ## Owner questions
 
@@ -187,3 +188,6 @@ Pull requests from this queue: merged #54 (slice 2), #55 (slice 4), #56 (slice 1
 - **Q13.** The ADR-002 fixture is a verbatim upstream copy with two home-directory links; its hash is pinned by
   frozen baselines and no repository command regenerates them. Fix upstream and recopy, hand-update the hashes, or
   accept the verbatim copy? Recommendation: fix upstream and recopy; accept the copy until then.
+- **Q14.** Mermaid 13.0.0 is a rewrite (N8). Stay on 12.2.0 and record that 13 needs re-qualification, or take
+  13 as several slices (carrier checks, native checks on the 13 parse model, regenerated evidence, version text)?
+  Recommendation: stay on 12.2.0 now; re-qualify when Mermaid output matters for a consumer.
