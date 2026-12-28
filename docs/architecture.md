@@ -118,15 +118,16 @@ compares its derived document with the current input.
 
 ## Decisions and Tradeoffs
 
-| Decision | Status | Rationale | Follow-up |
-| --- | --- | --- | --- |
-| Independent repository/package | User-authorized | Separate lifecycle from core and rendering | Consumer migrations |
-| Use SDK 0.5.7 public release | Superseded | Avoid private source dependency | Moved to the 0.10.24 Rust SDK |
-| Use SDK 0.10.24 public release | Adopted | `@umf/core` is `@documentdrivendx/umf-core` 0.10.24, one package for Linux x64, Linux arm64 and macOS arm64 | Browser callers serve `umf_core_wasm_bg.wasm` beside the bundle |
-| Retain released 1.0.0 semantic baseline | Compatibility | Make movement reviewable | Explicit 1.1.0 fixes; no silent default change |
-| Schema as authored definition | Adopted for 1.1.0 | Generate embedded schema and TypeScript shapes; check freshness | Await published UMF metamodel compiler |
-| Bounded native adapters | CONTRACT-086 | Explicit native scope and preservation | US-094 and native/browser evidence |
-| UMF-authored model | Planned | Single authority | Separate model-generation change |
+Each decision is recorded as an ADR in `docs/helix/02-design/adr/`:
+
+- [ADR-001](helix/02-design/adr/ADR-001-independent-repository-and-package.md): independent repository and package (accepted)
+- [ADR-002](helix/02-design/adr/ADR-002-umf-sdk-0-5-7.md): UMF SDK 0.5.7 public release (superseded by ADR-003)
+- [ADR-003](helix/02-design/adr/ADR-003-umf-sdk-0-10-24.md): UMF SDK 0.10.24 public release (accepted)
+- [ADR-004](helix/02-design/adr/ADR-004-retain-1-0-0-baseline.md): retain the released 1.0.0 semantic baseline (accepted)
+- [ADR-005](helix/02-design/adr/ADR-005-schema-as-authored-definition.md): the schema is the authored definition (accepted)
+- [ADR-006](helix/02-design/adr/ADR-006-bounded-native-adapters.md): bounded native adapters (accepted)
+- [ADR-007](helix/02-design/adr/ADR-007-umf-authored-model.md): author the visual model in UMF (proposed)
+- [ADR-008](helix/02-design/adr/ADR-008-typescript-only-vocabulary.md): the visual vocabulary stays TypeScript-only for now (accepted)
 
 
 ## Catalog Publication Boundary
