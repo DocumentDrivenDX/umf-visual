@@ -21,7 +21,10 @@ Native syntax documentation is [DOT](https://graphviz.org/doc/info/lang.html),
 [Mermaid ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html),
 [Mermaid sequences](https://mermaid.js.org/syntax/sequenceDiagram.html), and
 [Lini](https://lini.rs/). Mermaid documentation inspected on 2026-10-29 identified
-12.2.0; the planned Lini oracle is the pinned 1.1.0 runtime. Declaring a profile
+12.2.0; the planned Lini oracle is the pinned 1.1.0 runtime. That runtime comes
+from the immutable `lini-wasm@1.1.0` npm package, built from upstream tag `v1.1.0`
+(commit `0502d381`); `spec/interchange/lini-runtime.json` records the package
+hash and the hash of each file taken from it. Declaring a profile
 must not claim all syntax of these languages or acceptance by an untested version.
 
 ## Normative Surface
