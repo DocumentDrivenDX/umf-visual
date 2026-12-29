@@ -26,4 +26,14 @@ for(const version of versions){
   expect(inspectMark(version,'').diagnostics).toEqual(refusal('EXTENSION_STRUCTURE'));
   expect(inspectMark(version,'  ').diagnostics).toEqual(refusal('VISUAL_FORM_RULE'));
  });
+
+ test(`${version}: an evidence mark or label of only invisible characters is refused`,()=>{
+  for(const mark of ['\u200B','\u200B\u2060','\uFEFF ','\u00AD']){
+   expect(inspectMark(version,mark).diagnostics).toEqual(refusal('VISUAL_FORM_RULE'));
+  }
+  expect(inspectMark(version,'\u200BOK')).toMatchObject({valid:true});
+  const document=createVisualDocument(visual,'test:label',version) as any;
+  document.extensions['umf.visual'].evidenceStates[0].label='\u200B';
+  expect(inspectVisual(document).diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({code:'VISUAL_FORM_RULE',path:'/extensions/umf.visual/evidenceStates/0/label',severity:'error'})]));
+ });
 }

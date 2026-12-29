@@ -4,6 +4,7 @@ Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA25
 tarball is published to npm; see [releasing](docs/releasing.md).
 
 ## Unreleased
+- An architecture evidence state whose `label` or `mark` holds only invisible characters, such as U+200B ZERO WIDTH SPACE, is now refused with `VISUAL_FORM_RULE`, as a blank one already was (CONTRACT-083). Before, `trim()` kept those characters, so such a mark passed and drew nothing. This applies to vocabulary 1.7.0 and 1.8.0 documents.
 - `bun run fetch:lini` takes the Lini 1.1.0 runtime and its license from the immutable `lini-wasm@1.1.0` npm package (upstream tag `v1.1.0`) instead of mutable web addresses; the file hashes are unchanged. The packaged `lini-runtime/runtime-manifest.json` is now profile `umf.diagram.lini.runtime/2`: a `source` block (package URL, hash, tag and commit) and a package `path` per asset replace the per-asset `url`.
 - Mermaid export refuses a flowchart or ER visual with more than 15 nodes (`MERMAID_SIZE`, no text), as DOT and Lini export and Mermaid import already did.
 - `@umf/core` is updated from 0.10.19 to 0.10.24 (UMF release `umf-v0.10.24`). The visual vocabulary and public API are unchanged.

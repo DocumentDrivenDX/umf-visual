@@ -216,7 +216,9 @@ above carries the meaning and a producer has not shown a case it cannot express.
 
 A `flow/architecture` visual may declare an ordered `evidenceStates` array. Each entry
 has an `id` using the ordinary visual ID syntax, a nonblank `label` for the filter, and
-a nonblank `mark` of at most eight characters for the canvas. IDs are unique within
+a nonblank `mark` of at most eight characters for the canvas. Nonblank means at least one
+character that is neither white space nor a default-ignorable code point, so a label or
+mark made only of characters such as U+200B is refused. IDs are unique within
 the array. A node may reference one declaration by setting `evidenceState` to its ID.
 The reference is local to the document and independent of the node’s `status`,
 `statusLabel`, and `maturity`. For example, a node with `maturity: beta` can use
