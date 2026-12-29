@@ -17,4 +17,4 @@ vocabulary, preserve native source and unknown content, and report unsupported m
 
 Comments only for URL-backed external quirks, Rust `// SAFETY:`, non-obvious `@covers`/`ADR-`/`CONTRACT`/`TD-` references, public API docs for externally consumed libraries, license headers and build directives.
 Every suppression carries a reason (`reason = "..."` on attributes); never add a blanket `#[allow]`.
-No history, bead IDs, review findings, dividers, commented-out code or unlinked TODOs; `bun run check:comments` enforces this on changed lines.
+No history, bead IDs, review findings, dividers, commented-out code or unlinked TODOs; `bun run check:comments` enforces this on changed lines, and the CI `comments` job runs it on every pull request.
