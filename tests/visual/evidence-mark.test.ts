@@ -6,8 +6,10 @@ import watershed from '../../fixtures/visual/architecture/watershed-monitoring.j
 const visual=getVisual(readVisualDocument(JSON.stringify(watershed),'json'));
 const versions=['1.7.0','1.8.0'] as const;
 const path='/extensions/umf.visual/evidenceStates/0/mark';
+const bases=new Map<string,unknown>();
+const baseDocument=(version:typeof versions[number])=>{if(!bases.has(version))bases.set(version,createVisualDocument(visual,'test:mark',version));return bases.get(version)};
 const inspectMark=(version:typeof versions[number],mark:string)=>{
- const document=createVisualDocument(visual,'test:mark',version) as any;
+ const document=structuredClone(baseDocument(version)) as any;
  document.extensions['umf.visual'].evidenceStates[0].mark=mark;
  return inspectVisual(document);
 };
@@ -32,7 +34,7 @@ for(const version of versions){
    expect(inspectMark(version,mark).diagnostics).toEqual(refusal('VISUAL_FORM_RULE'));
   }
   expect(inspectMark(version,'\u200BOK')).toMatchObject({valid:true});
-  const document=createVisualDocument(visual,'test:label',version) as any;
+  const document=structuredClone(baseDocument(version)) as any;
   document.extensions['umf.visual'].evidenceStates[0].label='\u200B';
   expect(inspectVisual(document).diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({code:'VISUAL_FORM_RULE',path:'/extensions/umf.visual/evidenceStates/0/label',severity:'error'})]));
  });
