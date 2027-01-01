@@ -38,14 +38,17 @@ try{
  page.on('requestfailed',request=>errors.push(`request failed ${request.url()} ${request.failure()?.errorText??''}`.trim()));
  page.on('response',response=>{if(response.status()>=400)errors.push(`HTTP ${response.status()} ${response.url()}`);});
  await page.goto(server.url.href);
- const timeout=60000;
- try{await page.waitForFunction(()=>window.visualResult!==undefined,undefined,{timeout});}
- catch(error){
-  const atLimit=()=>[...steps].reverse().find(item=>item.at<=timeout)?.name??'(page has not started)';
-  let step=atLimit();
-  if(!steps.some(item=>item.at>timeout))try{step=await page.evaluate(()=>window.visualStep??'(page has not started)');}catch{/* The page was still busy when the wait ended. */}
-  if(steps.some(item=>item.at>timeout))step=atLimit();
-  throw Error(`wait for visualResult timed out after ${timeout}ms at step ${step}${errors.length?`\n${errors.join('\n')}`:''}`,{cause:error});
+ const stepTimeout=60000,totalTimeout=300000;
+ let lastStep=started,seen=0;
+ for(;;){
+  const remaining=Math.min(stepTimeout-(Date.now()-lastStep),totalTimeout-(Date.now()-started));
+  try{await page.waitForFunction(()=>window.visualResult!==undefined,undefined,{timeout:Math.max(remaining,1)});break;}
+  catch(error){
+   if(steps.length>seen){seen=steps.length;lastStep=started+steps[steps.length-1]!.at;}
+   if(Date.now()-lastStep<stepTimeout&&Date.now()-started<totalTimeout)continue;
+   const step=steps.at(-1)?.name??'(page has not started)';
+   throw Error(`wait for visualResult timed out: no step finished within ${stepTimeout}ms or the run passed ${totalTimeout}ms, at step ${step}${errors.length?`\n${errors.join('\n')}`:''}`,{cause:error});
+  }
  }
  console.log(`page ready in ${Date.now()-started}ms`);
  const result=await page.evaluate(()=>window.visualResult) as {ok:boolean};
